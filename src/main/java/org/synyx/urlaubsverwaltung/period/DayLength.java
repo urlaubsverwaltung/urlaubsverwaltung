@@ -39,6 +39,14 @@ public enum DayLength {
         return isHalfDay;
     }
 
+    /**
+     * @param half {@link #MORNING} or {@link #NOON}
+     * @return whether this day length, e.g. of a company closure, includes the given half
+     */
+    public boolean covers(DayLength half) {
+        return this == FULL || this == half;
+    }
+
     public boolean isMorning() {
         return MORNING.equals(this);
     }
