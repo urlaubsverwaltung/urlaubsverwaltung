@@ -44,7 +44,7 @@ class CompanyVacationEventHandlerExtensionTest {
 
     @ParameterizedTest
     @MethodSource("publishEvents")
-    void publishesDtoOnCompanyVacationPublishedEvent(CompanyVacationPublishedEvent event, DayLength expectedDayLength, LocalDate expectedDate, String expectedSourceId) {
+    void publishesDtoOnCompanyVacationPublishedEvent(CompanyVacationPublishedEvent event, DayLength expectedDayLength, Instant expectedDate, String expectedSourceId) {
         sut.on(event);
 
         final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
@@ -59,13 +59,12 @@ class CompanyVacationEventHandlerExtensionTest {
         assertThat(dto.createdAt()).isEqualTo(event.createdAt());
 
         final CompanyVacationPeriodDTO period = dto.period();
-        assertThat(period.startDate()).isEqualTo(localDateToInstant(expectedDate));
-        assertThat(period.endDate()).isEqualTo(localDateToInstant(expectedDate));
+        assertThat(period.startDate()).isEqualTo(expectedDate);
+        assertThat(period.endDate()).isEqualTo(expectedDate);
         assertThat(period.dayLength()).isEqualTo(expectedDayLength);
     }
 
     private static Stream<Arguments> publishEvents() {
-        final int year = LocalDate.now().getYear();
         final UUID id1 = UUID.randomUUID();
         final Instant createdAt1 = Instant.now();
         final CompanyVacationPublishedEvent christmasEvent = new CompanyVacationPublishedEvent(
@@ -73,8 +72,8 @@ class CompanyVacationEventHandlerExtensionTest {
             id1,
             createdAt1,
             org.synyx.urlaubsverwaltung.period.DayLength.NOON,
-            LocalDate.of(year, DECEMBER, 24),
-            LocalDate.of(year, DECEMBER, 24)
+            LocalDate.of(2026, DECEMBER, 24),
+            LocalDate.of(2026, DECEMBER, 24)
         );
 
         final UUID id2 = UUID.randomUUID();
@@ -84,13 +83,13 @@ class CompanyVacationEventHandlerExtensionTest {
             id2,
             createdAt2,
             org.synyx.urlaubsverwaltung.period.DayLength.MORNING,
-            LocalDate.of(year, DECEMBER, 31),
-            LocalDate.of(year, DECEMBER, 31)
+            LocalDate.of(2026, DECEMBER, 31),
+            LocalDate.of(2026, DECEMBER, 31)
         );
 
         return Stream.of(
-            Arguments.of(christmasEvent, DayLength.NOON, LocalDate.of(year, DECEMBER, 24), "settings-christmas-eve"),
-            Arguments.of(newYearsEvent, DayLength.MORNING, LocalDate.of(year, DECEMBER, 31), "settings-new-years-eve")
+            Arguments.of(christmasEvent, DayLength.NOON, Instant.parse("2026-12-24T00:00:00Z"), "settings-christmas-eve"),
+            Arguments.of(newYearsEvent, DayLength.MORNING, Instant.parse("2026-12-31T00:00:00Z"), "settings-new-years-eve")
         );
     }
 
@@ -132,9 +131,5 @@ class CompanyVacationEventHandlerExtensionTest {
             Arguments.of(christmasDeleted, "settings-christmas-eve"),
             Arguments.of(newYearsDeleted, "settings-new-years-eve")
         );
-    }
-
-    private static Instant localDateToInstant(LocalDate localDate) {
-        return localDate.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
     }
 }
