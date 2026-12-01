@@ -212,7 +212,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
             addVersion(id, newVersion.period(), newVersion.dayLength(), newVersion.validFrom(), modifier);
         }
         if (names != null) {
-            renameCompanyClosure(id, names, modifier);
+            rename(id, names, modifier);
         }
         requireNoOverlap(id);
     }
@@ -282,6 +282,10 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     @Override
     @Transactional
     public void renameCompanyClosure(Long id, Map<Locale, String> names, Person modifier) {
+        rename(id, names, modifier);
+    }
+
+    private void rename(Long id, Map<Locale, String> names, Person modifier) {
         final Map<Locale, String> nameByLocale = requireName(names);
         final CompanyClosureEntity entity = getEntity(id);
         entity.setNameByLocale(nameByLocale);

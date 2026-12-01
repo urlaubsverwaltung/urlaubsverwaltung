@@ -52,29 +52,24 @@
           hasErrors=${#fields.hasErrors(field)}
         "
       >
-        <div
-          role="group"
+        <!--/* named by the label of the form row, a legend would have to be inside */-->
+        <fieldset
           th:aria-labelledby="${labelId}"
           th:data-company-closure-period="${field}"
           class="company-closure-period"
         >
-          <!--/* a wrapper per bound, the form spaces sibling groups like fieldsets */-->
           <div class="company-closure-period__bounds">
-            <div>
-              <th:block
-                th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='start', hintId=${hintId}, periodErrorId=${hasErrors} ? |${idPrefix}period-error| : null, required=${required})}"
-              ></th:block>
-            </div>
-            <div>
-              <th:block
-                th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='end', hintId=${hintId}, periodErrorId=${hasErrors} ? |${idPrefix}period-error| : null, required=${required})}"
-              ></th:block>
-            </div>
+            <th:block
+              th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='start', hintId=${hintId}, periodErrorId=${hasErrors} ? |${idPrefix}period-error| : null, required=${required})}"
+            ></th:block>
+            <th:block
+              th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='end', hintId=${hintId}, periodErrorId=${hasErrors} ? |${idPrefix}period-error| : null, required=${required})}"
+            ></th:block>
           </div>
           <p th:id="|${idPrefix}period-error|" class="uv-form__input-error" th:if="${hasErrors}">
             <th:block th:errors="*{__${field}__}">period Error</th:block>
           </p>
-        </div>
+        </fieldset>
       </th:block>
     </th:block>
 
@@ -92,14 +87,10 @@
           hasMonthErrors=${#fields.hasErrors(monthField)}
         "
       >
-        <div role="group" th:aria-labelledby="|${groupId}-label|" class="company-closure-month-day">
-          <p
-            th:id="|${groupId}-label|"
-            class="company-closure-month-day__bound"
-            th:text="#{|company-closure.data.period.${bound}|}"
-          >
+        <fieldset class="company-closure-month-day">
+          <legend class="company-closure-month-day__bound" th:text="#{|company-closure.data.period.${bound}|}">
             Von
-          </p>
+          </legend>
           <div class="company-closure-month-day__fields">
             <div class="company-closure-month-day__field">
               <label
@@ -155,7 +146,7 @@
           <p th:id="|${groupId}-error|" class="uv-form__input-error" th:if="${hasErrors}">
             <th:block th:errors="*{__${field}__}">start Error</th:block>
           </p>
-        </div>
+        </fieldset>
       </th:block>
     </th:block>
 
