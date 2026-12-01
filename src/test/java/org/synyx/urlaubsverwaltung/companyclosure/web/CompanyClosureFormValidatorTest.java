@@ -241,6 +241,19 @@ class CompanyClosureFormValidatorTest {
     }
 
     @Test
+    void rejectsPeriodOverlappingOtherClosureThatClosesAgainInLaterYears() {
+        final List<CompanyClosureVersion> versions = List.of(
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, ZERO, LocalDate.of(2026, JANUARY, 1)),
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2030, JANUARY, 1)));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions)));
+        final CompanyClosureFormDto form = validForm();
+        form.setPeriod(periodForm(MonthDay.of(DECEMBER, 23), MonthDay.of(DECEMBER, 26)));
+
+        assertThat(validateNew(form).getFieldError("period").getCode()).isEqualTo("company-closure.error.period.overlap");
+    }
+
+    @Test
     void acceptsPeriodTouchingOtherClosureWithoutClosureFromCurrentYear() {
         final List<CompanyClosureVersion> versions = List.of(
             new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),

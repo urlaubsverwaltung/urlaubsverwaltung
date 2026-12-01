@@ -67,6 +67,14 @@ public class CompanyClosureFormPage {
         return page.locator("#names-error");
     }
 
+    public Locator periodError() {
+        return page.locator("#period-error");
+    }
+
+    public Locator startDay() {
+        return page.locator("[data-test-id=company-closure-start-day]");
+    }
+
     public Locator startError() {
         return page.locator("#period-start-error");
     }

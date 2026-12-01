@@ -9,7 +9,6 @@ import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
-import org.synyx.urlaubsverwaltung.period.DayLength;
 
 import java.time.Clock;
 import java.time.Instant;
@@ -83,10 +82,9 @@ class CompanyVacationServiceImpl implements CompanyVacationService {
     }
 
     /**
-     * One event for the period valid today, with its days in the current year and the day length of the version valid
-     * at its start. A period over the new year ends in the next year. Its days from 1 January of the current year on
-     * belong to the period that started last year, they get an event of their own, see
-     * {@link #publishDaysFromNewYear(CompanyClosureEntry, String, int)}.
+     * One event for the period valid today, with its days in the current year. A period over the new year ends in the
+     * next year. Its days from 1 January of the current year on belong to the period that started last year, they get
+     * an event of their own, see {@link #publishDaysFromNewYear(CompanyClosureEntry, String, int)}.
      */
     private void convertAndPublishCompanyEvent(CompanyClosureEntry entry) {
         final Optional<String> settingsSourceId = legacySettingsSourceId(entry);
@@ -100,9 +98,8 @@ class CompanyVacationServiceImpl implements CompanyVacationService {
         publishDaysFromNewYear(entry, sourceId, year);
 
         final CompanyClosurePeriod period = entry.periodAt(today);
-        final LocalDate start = period.start().atYear(year);
         final LocalDate end = period.end().atYear(period.crossesNewYear() ? year + 1 : year);
-        publish(sourceId, entry.dayLengthOn(start), start, end);
+        publishFromFirstClosedDay(entry, sourceId, period.start().atYear(year), end);
     }
 
     /**
@@ -114,15 +111,27 @@ class CompanyVacationServiceImpl implements CompanyVacationService {
     private void publishDaysFromNewYear(CompanyClosureEntry entry, String sourceId, int year) {
         final LocalDate newYear = Year.of(year).atDay(1);
         final CompanyClosurePeriod period = entry.periodAt(newYear);
-        final DayLength dayLength = period.crossesNewYear() ? entry.dayLengthOn(newYear) : ZERO;
-        publish(sourceId + "-new-year", dayLength, newYear, period.end().atYear(year));
+        if (period.crossesNewYear()) {
+            publishFromFirstClosedDay(entry, sourceId + "-new-year", newYear, period.end().atYear(year));
+        } else {
+            publishDeleted(sourceId + "-new-year");
+        }
     }
 
-    private void publish(String sourceId, DayLength dayLength, LocalDate start, LocalDate end) {
-        if (dayLength.isZero()) {
+    /**
+     * Publishes the days from the first closed one to the end, with the day length of the first one. A version may
+     * start within the days, e.g. a closure created after its first day, so earlier days may be open. Deletes the event
+     * if no day is closed.
+     */
+    private void publishFromFirstClosedDay(CompanyClosureEntry entry, String sourceId, LocalDate from, LocalDate end) {
+        final Optional<LocalDate> firstClosedDay = from.datesUntil(end.plusDays(1))
+            .filter(date -> entry.dayLengthOn(date) != ZERO)
+            .findFirst();
+        if (firstClosedDay.isEmpty()) {
             publishDeleted(sourceId);
         } else {
-            final CompanyVacationPublishedEvent companyVacationPublishedEvent = new CompanyVacationPublishedEvent(sourceId, UUID.randomUUID(), Instant.now(), dayLength, start, end);
+            final LocalDate start = firstClosedDay.get();
+            final CompanyVacationPublishedEvent companyVacationPublishedEvent = new CompanyVacationPublishedEvent(sourceId, UUID.randomUUID(), Instant.now(), entry.dayLengthOn(start), start, end);
             applicationEventPublisher.publishEvent(companyVacationPublishedEvent);
             LOG.info("Published CompanyVacationPublishedEvent {}", companyVacationPublishedEvent);
         }

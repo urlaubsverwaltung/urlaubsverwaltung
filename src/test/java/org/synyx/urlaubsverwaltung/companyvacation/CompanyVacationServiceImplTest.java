@@ -152,6 +152,46 @@ class CompanyVacationServiceImplTest {
     }
 
     @Test
+    void closureCreatedAfterItsFirstDayStartsAtValidFrom() {
+        final Clock afterFirstDay = Clock.fixed(Instant.parse("2026-12-28T10:00:00Z"), UTC);
+        sut = new CompanyVacationServiceImpl(companyClosureService, afterFirstDay, applicationEventPublisher);
+        final CompanyClosurePeriod betweenTheYears = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 27), MonthDay.of(DECEMBER, 30));
+        final CompanyClosureEntry entry = entry(3L, version(betweenTheYears, FULL, LocalDate.of(2026, DECEMBER, 28)));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry));
+
+        sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
+
+        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
+
+        assertThat(captor.getAllValues().getLast()).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
+            assertThat(event.dayLength()).isEqualTo(FULL);
+            assertThat(event.startDate()).isEqualTo(LocalDate.of(2026, DECEMBER, 28));
+            assertThat(event.endDate()).isEqualTo(LocalDate.of(2026, DECEMBER, 30));
+        });
+    }
+
+    @Test
+    void periodOverNewYearCreatedInJanuaryStartsAtValidFrom() {
+        final Clock januarySecond = Clock.fixed(Instant.parse("2027-01-02T10:00:00Z"), UTC);
+        sut = new CompanyVacationServiceImpl(companyClosureService, januarySecond, applicationEventPublisher);
+        final CompanyClosurePeriod overNewYear = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 24), MonthDay.of(JANUARY, 6));
+        final CompanyClosureEntry entry = entry(3L, version(overNewYear, FULL, LocalDate.of(2027, JANUARY, 2)));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry));
+
+        sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
+
+        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
+
+        assertThat(captor.getAllValues().get(1)).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
+            assertThat(event.sourceId()).isEqualTo("company-closure-3-new-year");
+            assertThat(event.startDate()).isEqualTo(LocalDate.of(2027, JANUARY, 2));
+            assertThat(event.endDate()).isEqualTo(LocalDate.of(2027, JANUARY, 6));
+        });
+    }
+
+    @Test
     void deletesEventOfDayPublishedBeforeClosuresCoveredAPeriod() {
         final CompanyClosureEntry entry = entry(3L, version(CompanyClosurePeriod.of(MonthDay.of(MAY, 15)), FULL, LocalDate.of(2026, JANUARY, 1)));
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry));
