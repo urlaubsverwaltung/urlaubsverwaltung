@@ -84,7 +84,6 @@ class SettingsOvertimeViewControllerTest {
             .andExpect(model().attribute("settings", allOf(
                 hasProperty("overtimeSettings", sameInstance(overtimeSettings))
             )))
-            .andExpect(model().attribute("overtimeSyncActive", false))
             .andExpect(model().attribute("overtimeSyncZeiterfassungSettingsUrl", "https://focus-shift.de/hilfe/zeiterfassung/zeiteintraege/#koennen-zeiteintraege-festgeschrieben-werden"));
     }
 

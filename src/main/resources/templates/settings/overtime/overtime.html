@@ -94,7 +94,7 @@
         </div>
       </div>
 
-      <div th:if="${overtimeSyncActive == false}" class="uv-form__group">
+      <div class="uv-form__group">
         <!-- Overtime Write Privileged Only Settings -->
         <div class="uv-form__input-row">
           <p
@@ -175,7 +175,7 @@
         </p>
 
         <!-- Maximum Overtime Settings -->
-        <div th:if="${overtimeSyncActive == false}" class="uv-form__input-row">
+        <div class="uv-form__input-row">
           <label th:text="|#{settings.overtime.maximum}:|" for="overtimeSettings.maximumOvertime">
             Maximale Anzahl der Überstunden
           </label>
@@ -195,7 +195,7 @@
         </div>
 
         <!-- Minimum Overtime Settings -->
-        <div th:if="${overtimeSyncActive == false}" class="uv-form__input-row">
+        <div class="uv-form__input-row">
           <label th:text="|#{settings.overtime.minimum}:|" for="overtimeSettings.minimumOvertime">
             Maximale Anzahl der Minusstunden
           </label>

@@ -89,7 +89,6 @@ public class SettingsOvertimeViewController implements HasLaunchpad, HasPersonSe
 
     private void fillModel(Model model, SettingsOvertimeDto settingsDto) {
         model.addAttribute("settings", settingsDto);
-        model.addAttribute("overtimeSyncActive", settingsDto.getOvertimeSettings().isOvertimeSyncActive());
         model.addAttribute("overtimeSyncZeiterfassungSettingsUrl", overtimeProperties.getZeiterfassungLockSettingsUrl());
     }
 
