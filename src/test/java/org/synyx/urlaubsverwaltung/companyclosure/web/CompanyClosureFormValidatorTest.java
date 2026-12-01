@@ -12,6 +12,7 @@ import org.springframework.validation.Errors;
 import org.synyx.urlaubsverwaltung.blackoutperiod.BlackoutPeriod;
 import org.synyx.urlaubsverwaltung.blackoutperiod.BlackoutPeriodService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.period.DayLength;
@@ -24,10 +25,12 @@ import java.util.List;
 import java.util.Map;
 
 import static java.time.Month.DECEMBER;
+import static java.time.Month.FEBRUARY;
+import static java.time.Month.JANUARY;
+import static java.time.Month.MAY;
+import static java.time.Month.NOVEMBER;
 import static java.util.Locale.ENGLISH;
 import static java.util.Locale.GERMAN;
-import static java.time.Month.JANUARY;
-import static java.time.Month.NOVEMBER;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
@@ -37,6 +40,8 @@ import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 
 @ExtendWith(MockitoExtension.class)
 class CompanyClosureFormValidatorTest {
+
+    private static final CompanyClosurePeriod CHRISTMAS_EVE = CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 24));
 
     private CompanyClosureFormValidator sut;
 
@@ -132,87 +137,124 @@ class CompanyClosureFormValidatorTest {
     }
 
     @Test
-    void rejectsMissingDayAndMonthOnCreate() {
+    void rejectsMissingStartOnCreate() {
         final CompanyClosureFormDto form = validForm();
-        form.setDay(null);
-        form.setMonth(null);
+        form.getPeriod().setStartDay(null);
+        form.getPeriod().setStartMonth(null);
 
         final Errors errors = validateNew(form);
 
-        assertThat(errors.getFieldError("day").getCode()).isEqualTo("error.entry.mandatory");
-        assertThat(errors.getFieldError("month").getCode()).isEqualTo("error.entry.mandatory");
+        assertThat(errors.getFieldError("period.startDay").getCode()).isEqualTo("error.entry.mandatory");
+        assertThat(errors.getFieldError("period.startMonth").getCode()).isEqualTo("error.entry.mandatory");
+    }
+
+    @Test
+    void rejectsMissingEndOnCreate() {
+        final CompanyClosureFormDto form = validForm();
+        form.getPeriod().setEndDay(null);
+
+        assertThat(validateNew(form).getFieldError("period.endDay").getCode()).isEqualTo("error.entry.mandatory");
     }
 
     @ParameterizedTest
     @ValueSource(ints = {-1, 0, 32})
     void rejectsDayOutOfRange(int day) {
         final CompanyClosureFormDto form = validForm();
-        form.setDay(day);
+        form.getPeriod().setStartDay(day);
 
         final Errors errors = validateNew(form);
 
-        assertThat(errors.getFieldError("day").getCode()).isEqualTo("company-closure.error.day.range");
-        assertThat(errors.hasFieldErrors("month")).isFalse();
+        assertThat(errors.getFieldError("period.startDay").getCode()).isEqualTo("company-closure.error.day.range");
+        assertThat(errors.hasFieldErrors("period.startMonth")).isFalse();
     }
 
     @ParameterizedTest
     @ValueSource(ints = {-1, 0, 13})
     void rejectsMonthOutOfRange(int month) {
         final CompanyClosureFormDto form = validForm();
-        form.setMonth(month);
+        form.getPeriod().setEndMonth(month);
 
         final Errors errors = validateNew(form);
 
-        assertThat(errors.getFieldError("month").getCode()).isEqualTo("company-closure.error.month.range");
-        assertThat(errors.hasFieldErrors("day")).isFalse();
+        assertThat(errors.getFieldError("period.endMonth").getCode()).isEqualTo("company-closure.error.month.range");
+        assertThat(errors.hasFieldErrors("period.endDay")).isFalse();
     }
 
     @Test
     void keepsErrorOfDayThatIsNotANumber() {
         final CompanyClosureFormDto form = validForm();
-        form.setDay(null);
+        form.getPeriod().setStartDay(null);
         final Errors errors = new BeanPropertyBindingResult(form, "companyClosure");
-        errors.rejectValue("day", "typeMismatch");
+        errors.rejectValue("period.startDay", "typeMismatch");
 
         sut.validateNew(form, errors);
 
-        assertThat(errors.getFieldErrors("day")).hasSize(1);
-        assertThat(errors.getFieldError("day").getCode()).isEqualTo("typeMismatch");
+        assertThat(errors.getFieldErrors("period.startDay")).hasSize(1);
+        assertThat(errors.getFieldError("period.startDay").getCode()).isEqualTo("typeMismatch");
     }
 
     @Test
     void rejectsInvalidDate() {
         final CompanyClosureFormDto form = validForm();
-        form.setDay(31);
-        form.setMonth(4);
+        form.getPeriod().setStartDay(31);
+        form.getPeriod().setStartMonth(4);
 
-        assertThat(validateNew(form).getFieldError("monthDay").getCode()).isEqualTo("company-closure.error.monthDay.invalid");
+        assertThat(validateNew(form).getFieldError("period.start").getCode()).isEqualTo("company-closure.error.monthDay.invalid");
     }
 
     @Test
-    void rejectsLeapDay() {
+    void rejectsLeapDayAsEnd() {
         final CompanyClosureFormDto form = validForm();
-        form.setDay(29);
-        form.setMonth(2);
+        form.setPeriod(periodForm(MonthDay.of(FEBRUARY, 27), MonthDay.of(FEBRUARY, 29)));
 
-        assertThat(validateNew(form).getFieldError("monthDay").getCode()).isEqualTo("company-closure.error.monthDay.leapDay");
+        assertThat(validateNew(form).getFieldError("period.end").getCode()).isEqualTo("company-closure.error.monthDay.leapDay");
     }
 
     @Test
-    void rejectsExistingDayOnCreate() {
-        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(
-            new CompanyClosureEntry(MonthDay.of(DECEMBER, 24), locale -> "Heiligabend", Map.of(), List.of(new CompanyClosureVersion(NOON, null)))));
+    void rejectsHalfDayForPeriodOfSeveralDays() {
         final CompanyClosureFormDto form = validForm();
-        form.setDay(24);
-        form.setMonth(12);
+        form.setPeriod(periodForm(MonthDay.of(DECEMBER, 27), MonthDay.of(DECEMBER, 30)));
+        form.setDayLength(NOON);
 
-        assertThat(validateNew(form).getFieldError("monthDay").getCode()).isEqualTo("company-closure.error.monthDay.exists");
+        assertThat(validateNew(form).getFieldError("dayLength").getCode()).isEqualTo("company-closure.error.dayLength.multiDay");
+    }
+
+    @Test
+    void acceptsNoClosureForPeriodOfSeveralDays() {
+        final CompanyClosureFormDto form = validForm();
+        form.setPeriod(periodForm(MonthDay.of(DECEMBER, 27), MonthDay.of(DECEMBER, 30)));
+        form.setDayLength(ZERO);
+
+        assertThat(validateNew(form).hasErrors()).isFalse();
+    }
+
+    @Test
+    void rejectsPeriodOverlappingOtherClosureOnCreate() {
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(christmasEve(NOON)));
+        final CompanyClosureFormDto form = validForm();
+        form.setPeriod(periodForm(MonthDay.of(DECEMBER, 23), MonthDay.of(DECEMBER, 26)));
+
+        final Errors errors = validateNew(form);
+
+        assertThat(errors.getFieldError("period").getCode()).isEqualTo("company-closure.error.period.overlap");
+        assertThat(errors.getFieldError("period").getArguments()).containsExactly("Heiligabend");
+    }
+
+    @Test
+    void acceptsPeriodTouchingOtherClosureWithoutClosureFromCurrentYear() {
+        final List<CompanyClosureVersion> versions = List.of(
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, ZERO, LocalDate.of(2026, JANUARY, 1)));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions)));
+        final CompanyClosureFormDto form = validForm();
+        form.setPeriod(periodForm(MonthDay.of(DECEMBER, 23), MonthDay.of(DECEMBER, 26)));
+
+        assertThat(validateNew(form).hasErrors()).isFalse();
     }
 
     @Test
     void acceptsNewDayOnCreate() {
-        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(
-            new CompanyClosureEntry(MonthDay.of(DECEMBER, 24), locale -> "Heiligabend", Map.of(), List.of(new CompanyClosureVersion(NOON, null)))));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(christmasEve(NOON)));
 
         assertThat(validateNew(validForm()).hasErrors()).isFalse();
     }
@@ -245,13 +287,73 @@ class CompanyClosureFormValidatorTest {
         when(blackoutPeriodService.getAllBlackoutPeriods()).thenReturn(List.of(
             blackout("Weihnachtssperre", LocalDate.of(2027, DECEMBER, 20), LocalDate.of(2027, DECEMBER, 31), true)));
         final CompanyClosureFormDto form = validForm();
-        form.setDay(22);
-        form.setMonth(12);
+        form.setPeriod(periodForm(MonthDay.of(DECEMBER, 22), MonthDay.of(DECEMBER, 22)));
 
         final Errors errors = validateNew(form);
 
         assertThat(errors.getGlobalError().getCode()).isEqualTo("company-closure.error.blackout-period");
         assertThat(errors.getGlobalError().getArguments()).containsExactly("Weihnachtssperre");
+    }
+
+    @Test
+    void rejectsNewPeriodWithCompanyWideBlackoutOnOneOfItsDays() {
+        when(blackoutPeriodService.getAllBlackoutPeriods()).thenReturn(List.of(
+            blackout("Inventur", LocalDate.of(2026, DECEMBER, 29), LocalDate.of(2026, DECEMBER, 29), true)));
+        final CompanyClosureFormDto form = validForm();
+        form.setPeriod(periodForm(MonthDay.of(DECEMBER, 27), MonthDay.of(DECEMBER, 30)));
+
+        assertThat(validateNew(form).getGlobalError().getCode()).isEqualTo("company-closure.error.blackout-period");
+    }
+
+    @Test
+    void rejectsNewVersionWithPeriodOverlappingOtherClosure() {
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(newYearsEve()));
+        final CompanyClosureFormDto form = validForm();
+        form.setPeriod(periodForm(MonthDay.of(DECEMBER, 24), MonthDay.of(DECEMBER, 31)));
+
+        final Errors errors = validateEditAsEntered(christmasEve(NOON), form);
+
+        assertThat(errors.getFieldError("period").getCode()).isEqualTo("company-closure.error.period.overlap");
+        assertThat(errors.getFieldError("period").getArguments()).containsExactly("Silvester");
+    }
+
+    @Test
+    void rejectsChangedVersionWithPeriodOverlappingOtherClosure() {
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(newYearsEve()));
+        final List<CompanyClosureVersion> versions = List.of(
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2027, JANUARY, 1)));
+        final CompanyClosureEntry entry = new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions);
+        final CompanyClosureVersionFormDto planned = new CompanyClosureVersionFormDto(versions.getLast());
+        planned.setPeriod(periodForm(MonthDay.of(DECEMBER, 24), MonthDay.of(DECEMBER, 31)));
+        final CompanyClosureFormDto form = validForm();
+        form.setPeriod(periodForm(MonthDay.of(DECEMBER, 24), MonthDay.of(DECEMBER, 24)));
+        form.setDayLength(NOON);
+        form.setValidFrom(null);
+        form.setVersions(List.of(planned));
+
+        final Errors errors = validateEditAsEntered(entry, form);
+
+        assertThat(errors.getFieldError("versions[0].period").getCode()).isEqualTo("company-closure.error.period.overlap");
+    }
+
+    @Test
+    void rejectsHalfDayForChangedVersionOfSeveralDays() {
+        final List<CompanyClosureVersion> versions = List.of(
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, LocalDate.of(2027, JANUARY, 1)));
+        final CompanyClosureEntry entry = new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions);
+        final CompanyClosureVersionFormDto planned = new CompanyClosureVersionFormDto(versions.getLast());
+        planned.setPeriod(periodForm(MonthDay.of(DECEMBER, 24), MonthDay.of(DECEMBER, 26)));
+        final CompanyClosureFormDto form = validForm();
+        form.setPeriod(periodForm(MonthDay.of(DECEMBER, 24), MonthDay.of(DECEMBER, 24)));
+        form.setDayLength(NOON);
+        form.setValidFrom(null);
+        form.setVersions(List.of(planned));
+
+        final Errors errors = validateEditAsEntered(entry, form);
+
+        assertThat(errors.getFieldError("versions[0].dayLength").getCode()).isEqualTo("company-closure.error.dayLength.multiDay");
     }
 
     @Test
@@ -359,18 +461,32 @@ class CompanyClosureFormValidatorTest {
 
     private static CompanyClosureEntry christmasEveFullUntil(LocalDate zeroFrom) {
         final List<CompanyClosureVersion> versions = List.of(
-            new CompanyClosureVersion(FULL, null),
-            new CompanyClosureVersion(ZERO, zeroFrom));
-        return new CompanyClosureEntry(MonthDay.of(DECEMBER, 24), locale -> "Heiligabend", Map.of(), versions);
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, ZERO, zeroFrom));
+        return new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions);
+    }
+
+    private static CompanyClosureEntry christmasEve(DayLength dayLength) {
+        return new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), List.of(new CompanyClosureVersion(CHRISTMAS_EVE, dayLength, null)));
+    }
+
+    private static CompanyClosureEntry newYearsEve() {
+        final CompanyClosureVersion version = new CompanyClosureVersion(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 31)), NOON, null);
+        return new CompanyClosureEntry(2L, locale -> "Silvester", Map.of(), List.of(version));
+    }
+
+    private static CompanyClosurePeriodFormDto periodForm(MonthDay start, MonthDay end) {
+        return new CompanyClosurePeriodFormDto(new CompanyClosurePeriod(start, end));
     }
 
     /**
      * @return a form that only moves the version starting at {@code originalValidFrom}, without a new version
      */
     private static CompanyClosureFormDto formMovingVersion(LocalDate originalValidFrom, DayLength dayLength, LocalDate validFrom) {
-        final CompanyClosureVersionFormDto version = new CompanyClosureVersionFormDto(dayLength, originalValidFrom);
+        final CompanyClosureVersionFormDto version = new CompanyClosureVersionFormDto(new CompanyClosureVersion(CHRISTMAS_EVE, dayLength, originalValidFrom));
         version.setValidFrom(validFrom);
         final CompanyClosureFormDto form = validForm();
+        form.setPeriod(new CompanyClosurePeriodFormDto(CHRISTMAS_EVE));
         form.setDayLength(FULL);
         form.setValidFrom(null);
         form.setVersions(List.of(version));
@@ -379,12 +495,20 @@ class CompanyClosureFormValidatorTest {
 
     private static CompanyClosureEntry christmasEveWithMorningFrom2028() {
         final List<CompanyClosureVersion> versions = List.of(
-            new CompanyClosureVersion(NOON, null),
-            new CompanyClosureVersion(MORNING, LocalDate.of(2028, JANUARY, 1)));
-        return new CompanyClosureEntry(MonthDay.of(DECEMBER, 24), locale -> "Heiligabend", Map.of(), versions);
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, MORNING, LocalDate.of(2028, JANUARY, 1)));
+        return new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions);
     }
 
+    /**
+     * Validates the form with the period of the closure valid today, as the form starts with it.
+     */
     private Errors validateEdit(CompanyClosureEntry entry, CompanyClosureFormDto form) {
+        form.setPeriod(new CompanyClosurePeriodFormDto(entry.periodAt(LocalDate.of(2026, NOVEMBER, 6))));
+        return validateEditAsEntered(entry, form);
+    }
+
+    private Errors validateEditAsEntered(CompanyClosureEntry entry, CompanyClosureFormDto form) {
         final Errors errors = new BeanPropertyBindingResult(form, "companyClosure");
         sut.validateEdit(entry, form, errors);
         return errors;
@@ -409,16 +533,13 @@ class CompanyClosureFormValidatorTest {
     }
 
     private Errors validateEdit(MonthDay monthDay, DayLength existing, CompanyClosureFormDto form) {
-        final CompanyClosureEntry entry = new CompanyClosureEntry(monthDay, locale -> "Alt", Map.of(), List.of(new CompanyClosureVersion(existing, null)));
-        final Errors errors = new BeanPropertyBindingResult(form, "companyClosure");
-        sut.validateEdit(entry, form, errors);
-        return errors;
+        final CompanyClosureVersion version = new CompanyClosureVersion(CompanyClosurePeriod.of(monthDay), existing, null);
+        return validateEdit(new CompanyClosureEntry(1L, locale -> "Alt", Map.of(), List.of(version)), form);
     }
 
     private static CompanyClosureFormDto validForm() {
         final CompanyClosureFormDto form = new CompanyClosureFormDto();
-        form.setDay(15);
-        form.setMonth(5);
+        form.setPeriod(periodForm(MonthDay.of(MAY, 15), MonthDay.of(MAY, 15)));
         form.setNames(List.of(new CompanyClosureNameFormDto(GERMAN, "Brückentag")));
         form.setDayLength(FULL);
         form.setValidFrom(LocalDate.of(2026, NOVEMBER, 6));

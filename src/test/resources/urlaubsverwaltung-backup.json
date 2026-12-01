@@ -2969,8 +2969,8 @@
       "lastModifiedAt": null,
       "externalIdOfLastModifier": null,
       "versions": [
-        {"dayLength": "NOON", "validFrom": null, "lastModifiedAt": null, "externalIdOfLastModifier": null},
-        {"dayLength": "FULL", "validFrom": "2027-01-01", "lastModifiedAt": "2026-11-06T10:00:00Z", "externalIdOfLastModifier": "office"}
+        {"dayLength": "NOON", "start": "--12-24", "end": "--12-24", "validFrom": null, "lastModifiedAt": null, "externalIdOfLastModifier": null},
+        {"dayLength": "FULL", "start": "--12-24", "end": "--12-26", "validFrom": "2027-01-01", "lastModifiedAt": "2026-11-06T10:00:00Z", "externalIdOfLastModifier": "office"}
       ]
     },
     {
@@ -2984,7 +2984,7 @@
       "lastModifiedAt": null,
       "externalIdOfLastModifier": null,
       "versions": [
-        {"dayLength": "NOON", "validFrom": null, "lastModifiedAt": null, "externalIdOfLastModifier": null}
+        {"dayLength": "NOON", "start": "--12-31", "end": "--12-31", "validFrom": null, "lastModifiedAt": null, "externalIdOfLastModifier": null}
       ]
     }
   ]

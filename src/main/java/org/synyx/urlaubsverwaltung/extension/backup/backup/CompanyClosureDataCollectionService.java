@@ -3,6 +3,7 @@ package org.synyx.urlaubsverwaltung.extension.backup.backup;
 import org.springframework.stereotype.Service;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntity;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureImportService;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersionEntity;
 import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureDTO;
 import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureVersionDTO;
@@ -51,6 +52,7 @@ class CompanyClosureDataCollectionService {
     private static CompanyClosureVersionDTO toVersionDto(CompanyClosureVersionEntity version) {
         final DayLengthDTO dayLength = DayLengthDTO.valueOf(version.getDayLength().name());
         final String externalIdOfLastModifier = optionalExternalUserId(version.getLastModifiedBy());
-        return new CompanyClosureVersionDTO(dayLength, version.getValidFrom(), version.getLastModifiedAt(), externalIdOfLastModifier);
+        final CompanyClosurePeriod period = version.getPeriod();
+        return new CompanyClosureVersionDTO(dayLength, period.start(), period.end(), version.getValidFrom(), version.getLastModifiedAt(), externalIdOfLastModifier);
     }
 }

@@ -210,12 +210,20 @@
   }
 }
 
-/* start in the column of the date, day length in the one of the current day length */
+/* period in the column of the period, day length in the one of the current day length */
 .company-closure-list__version {
   @variant md {
     grid-column: 1 / -1;
     display: grid;
     grid-template-columns: subgrid;
+  }
+}
+
+/* first in the card, in the column of the name in a row */
+.company-closure-list__version-start {
+  @variant md {
+    grid-column: 3;
+    grid-row: 1;
   }
 }
 
@@ -246,7 +254,24 @@
   }
 }
 
-/* day and month of a closure day: one group with two fields */
+/* start and end of a period side by side, one below the other in a narrow column */
+.company-closure-period {
+  display: flex;
+  flex-direction: column;
+  gap: --spacing(2);
+}
+
+.company-closure-period__bounds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: --spacing(4) --spacing(8);
+
+  & > * {
+    flex: 1 1 --spacing(40);
+  }
+}
+
+/* day and month of the start or the end of a period: one group with two fields */
 .company-closure-month-day {
   display: flex;
   flex-direction: column;
@@ -256,6 +281,10 @@
 .company-closure-month-day__fields {
   display: flex;
   gap: --spacing(4);
+}
+
+.company-closure-month-day__bound {
+  font-weight: var(--font-weight-bold);
 }
 
 /* both fields share the width of the input column equally */
@@ -289,6 +318,7 @@
 }
 
 .company-closure-version__valid-from,
+.company-closure-version__period,
 .company-closure-version__day-length {
   display: flex;
   flex-direction: column;

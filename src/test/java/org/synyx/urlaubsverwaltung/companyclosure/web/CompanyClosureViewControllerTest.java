@@ -13,6 +13,7 @@ import org.springframework.validation.BindingResult;
 import org.springframework.web.servlet.FlashMap;
 import org.synyx.urlaubsverwaltung.blackoutperiod.BlackoutPeriodService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.person.Person;
@@ -36,7 +37,6 @@ import java.util.Map;
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
 import static java.time.Month.JULY;
-import static java.time.Month.MAY;
 import static java.time.Month.NOVEMBER;
 import static java.util.Locale.ENGLISH;
 import static java.util.Locale.GERMAN;
@@ -64,7 +64,9 @@ import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 @ExtendWith(MockitoExtension.class)
 class CompanyClosureViewControllerTest {
 
-    private static final MonthDay CHRISTMAS_EVE = MonthDay.of(DECEMBER, 24);
+    private static final CompanyClosurePeriod CHRISTMAS_EVE = CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 24));
+    private static final CompanyClosurePeriod NEW_YEARS_EVE = CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 31));
+    private static final CompanyClosurePeriod BETWEEN_THE_YEARS = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 27), MonthDay.of(DECEMBER, 30));
     private static final LocalDate TODAY = LocalDate.of(2026, NOVEMBER, 6);
     private static final Locale GERMAN_AUSTRIA = forLanguageTag("de-AT");
     private static final Locale GREEK = forLanguageTag("el");
@@ -99,13 +101,13 @@ class CompanyClosureViewControllerTest {
     @Test
     void listShowsCurrentValueAndHistory() throws Exception {
         final List<CompanyClosureVersion> christmasEveVersions = List.of(
-            new CompanyClosureVersion(NOON, null),
-            new CompanyClosureVersion(FULL, LocalDate.of(2026, JANUARY, 1)),
-            new CompanyClosureVersion(ZERO, LocalDate.of(2027, JANUARY, 1)));
-        final List<CompanyClosureVersion> newYearsEveVersions = List.of(new CompanyClosureVersion(NOON, null));
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1)),
+            new CompanyClosureVersion(BETWEEN_THE_YEARS, ZERO, LocalDate.of(2027, JANUARY, 1)));
+        final List<CompanyClosureVersion> newYearsEveVersions = List.of(new CompanyClosureVersion(NEW_YEARS_EVE, NOON, null));
         final List<CompanyClosureEntry> entries = List.of(
-            new CompanyClosureEntry(CHRISTMAS_EVE, locale -> "Heiligabend", Map.of(), christmasEveVersions),
-            new CompanyClosureEntry(MonthDay.of(DECEMBER, 31), locale -> "Silvester", Map.of(), newYearsEveVersions));
+            new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), christmasEveVersions),
+            new CompanyClosureEntry(2L, locale -> "Silvester", Map.of(), newYearsEveVersions));
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(entries);
 
         final MvcResult result = perform(get("/web/company-closure"))
@@ -113,12 +115,12 @@ class CompanyClosureViewControllerTest {
             .andReturn();
 
         final List<CompanyClosureVersion> christmasEveVersionsLatestFirst = List.of(
-            new CompanyClosureVersion(ZERO, LocalDate.of(2027, JANUARY, 1)),
-            new CompanyClosureVersion(FULL, LocalDate.of(2026, JANUARY, 1)),
-            new CompanyClosureVersion(NOON, null));
+            new CompanyClosureVersion(BETWEEN_THE_YEARS, ZERO, LocalDate.of(2027, JANUARY, 1)),
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1)),
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null));
         final List<CompanyClosureListDto> expectedCompanyClosures = List.of(
-            new CompanyClosureListDto("12-24", CHRISTMAS_EVE, "Heiligabend", FULL, christmasEveVersionsLatestFirst),
-            new CompanyClosureListDto("12-31", MonthDay.of(DECEMBER, 31), "Silvester", NOON, newYearsEveVersions));
+            new CompanyClosureListDto(1L, CHRISTMAS_EVE, "Heiligabend", FULL, christmasEveVersionsLatestFirst),
+            new CompanyClosureListDto(2L, NEW_YEARS_EVE, "Silvester", NOON, newYearsEveVersions));
         assertThat(result.getModelAndView().getModel()).containsEntry("companyClosures", expectedCompanyClosures);
     }
 
@@ -144,23 +146,22 @@ class CompanyClosureViewControllerTest {
         assertThat(result.getModelAndView().getModel()).containsEntry("namePlaceholders", expectedNamePlaceholders);
         assertThat(form.getDayLength()).isEqualTo(FULL);
         assertThat(form.getValidFrom()).isEqualTo(TODAY);
-        assertThat(result.getModelAndView().getModel().get("monthDay")).isNull();
+        assertThat(result.getModelAndView().getModel().get("companyClosureId")).isNull();
     }
 
     @Test
     void editPrefillsNamesAndVersionsOfTheCurrentYearOrLater() throws Exception {
         final List<CompanyClosureVersion> versions = List.of(
-            new CompanyClosureVersion(NOON, null),
-            new CompanyClosureVersion(FULL, LocalDate.of(2026, JANUARY, 1)),
-            new CompanyClosureVersion(MORNING, LocalDate.of(2027, JANUARY, 1)),
-            new CompanyClosureVersion(ZERO, LocalDate.of(2028, JANUARY, 1)));
-        final CompanyClosureEntry christmasEve = new CompanyClosureEntry(CHRISTMAS_EVE, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions);
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1)),
+            new CompanyClosureVersion(CHRISTMAS_EVE, MORNING, LocalDate.of(2027, JANUARY, 1)),
+            new CompanyClosureVersion(BETWEEN_THE_YEARS, ZERO, LocalDate.of(2028, JANUARY, 1)));
+        final CompanyClosureEntry christmasEve = new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions);
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(christmasEve));
 
-        final MvcResult result = perform(get("/web/company-closure/12-24/edit"))
+        final MvcResult result = perform(get("/web/company-closure/1/edit"))
             .andExpect(view().name("companyclosure/company_closure_form"))
-            .andExpect(model().attribute("monthDay", CHRISTMAS_EVE))
-            .andExpect(model().attribute("monthDayPath", "12-24"))
+            .andExpect(model().attribute("companyClosureId", 1L))
             .andExpect(model().attribute("companyClosureName", "Christmas Eve"))
             .andExpect(model().attribute("minValidFrom", LocalDate.of(2026, JANUARY, 1)))
             .andExpect(model().attribute("today", TODAY))
@@ -168,7 +169,7 @@ class CompanyClosureViewControllerTest {
             .andReturn();
 
         // only the versions before the current year are shown read only
-        assertThat(result.getModelAndView().getModel()).containsEntry("olderVersions", List.of(new CompanyClosureVersion(NOON, null)));
+        assertThat(result.getModelAndView().getModel()).containsEntry("olderVersions", List.of(new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null)));
 
         final CompanyClosureFormDto form = (CompanyClosureFormDto) result.getModelAndView().getModel().get("companyClosure");
         assertThat(form.getNames()).containsExactly(
@@ -176,24 +177,25 @@ class CompanyClosureViewControllerTest {
             new CompanyClosureNameFormDto(GERMAN_AUSTRIA, "Heiligabend"),
             new CompanyClosureNameFormDto(ENGLISH, "Christmas Eve"),
             new CompanyClosureNameFormDto(GREEK, "Παραμονή Χριστουγέννων"));
-        // the new version starts with the day length valid today, without "valid from"
+        // the new version starts with period and day length valid today, without "valid from"
+        assertThat(form.getPeriod().toPeriod()).isEqualTo(CHRISTMAS_EVE);
         assertThat(form.getDayLength()).isEqualTo(FULL);
         assertThat(form.getValidFrom()).isNull();
         // the versions of the current year or later can be changed, also the one that has started, the latest first
         assertThat(form.getVersions()).satisfiesExactly(
-            version -> assertThat(version).usingRecursiveComparison().isEqualTo(new CompanyClosureVersionFormDto(ZERO, LocalDate.of(2028, JANUARY, 1))),
-            version -> assertThat(version).usingRecursiveComparison().isEqualTo(new CompanyClosureVersionFormDto(MORNING, LocalDate.of(2027, JANUARY, 1))),
-            version -> assertThat(version).usingRecursiveComparison().isEqualTo(new CompanyClosureVersionFormDto(FULL, LocalDate.of(2026, JANUARY, 1))));
+            version -> assertThat(version).usingRecursiveComparison().isEqualTo(new CompanyClosureVersionFormDto(versions.get(3))),
+            version -> assertThat(version).usingRecursiveComparison().isEqualTo(new CompanyClosureVersionFormDto(versions.get(2))),
+            version -> assertThat(version).usingRecursiveComparison().isEqualTo(new CompanyClosureVersionFormDto(versions.get(1))));
     }
 
     @Test
     void editPrefillsNamesGivenByUserAndLeavesOtherLanguagesEmpty() throws Exception {
         final Map<Locale, String> names = Map.of(GERMAN, "Weihnachtsruhe", ENGLISH, "Christmas break");
-        final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(NOON, null));
-        final CompanyClosureEntry christmasEve = new CompanyClosureEntry(CHRISTMAS_EVE, locale -> "Weihnachtsruhe", names, versions);
+        final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null));
+        final CompanyClosureEntry christmasEve = new CompanyClosureEntry(1L, locale -> "Weihnachtsruhe", names, versions);
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(christmasEve));
 
-        final MvcResult result = perform(get("/web/company-closure/12-24/edit")).andReturn();
+        final MvcResult result = perform(get("/web/company-closure/1/edit")).andReturn();
 
         final CompanyClosureFormDto form = (CompanyClosureFormDto) result.getModelAndView().getModel().get("companyClosure");
         assertThat(form.getNames()).containsExactly(
@@ -208,24 +210,24 @@ class CompanyClosureViewControllerTest {
         when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
         givenChristmasEve();
 
-        perform(withNames(post("/web/company-closure/12-24/edit"), "Weihnachten", "", "Christmas", "")
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Weihnachten", "", "Christmas", ""), "", CHRISTMAS_EVE)
             .param("dayLength", "ZERO")
             .param("validFrom", "01.12.2026"))
             .andExpect(redirectedUrl("/web/company-closure"))
             .andExpect(flash().attribute("updatedCompanyClosureName", "Christmas"));
 
-        final CompanyClosureVersion newVersion = new CompanyClosureVersion(ZERO, LocalDate.of(2026, DECEMBER, 1));
-        verify(companyClosureService).updateCompanyClosure(CHRISTMAS_EVE, Map.of(), newVersion, Map.of(GERMAN, "Weihnachten", ENGLISH, "Christmas"), SIGNED_IN_USER);
+        final CompanyClosureVersion newVersion = new CompanyClosureVersion(CHRISTMAS_EVE, ZERO, LocalDate.of(2026, DECEMBER, 1));
+        verify(companyClosureService).updateCompanyClosure(1L, Map.of(), newVersion, Map.of(GERMAN, "Weihnachten", ENGLISH, "Christmas"), SIGNED_IN_USER);
     }
 
     @Test
     void rejectsNewVersionAtTheDateOfAStartedVersion() throws Exception {
         givenChristmasEve();
 
-        final MvcResult rejected = perform(withNames(post("/web/company-closure/12-24/edit"), "Heiligabend", "", "", "")
+        final MvcResult rejected = perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Heiligabend", "", "", ""), "", CHRISTMAS_EVE)
             .param("dayLength", "ZERO")
             .param("validFrom", "01.01.2026"))
-            .andExpect(redirectedUrl("/web/company-closure/12-24/edit"))
+            .andExpect(redirectedUrl("/web/company-closure/1/edit"))
             .andReturn();
 
         final BindingResult errors = (BindingResult) rejected.getFlashMap().get(BindingResult.MODEL_KEY_PREFIX + "companyClosure");
@@ -237,19 +239,21 @@ class CompanyClosureViewControllerTest {
     void savesChangedPlannedVersionWithoutNewVersion() throws Exception {
         when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
         final List<CompanyClosureVersion> versions = List.of(
-            new CompanyClosureVersion(NOON, null),
-            new CompanyClosureVersion(MORNING, LocalDate.of(2027, JANUARY, 1)));
-        final CompanyClosureEntry christmasEve = new CompanyClosureEntry(CHRISTMAS_EVE, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions);
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, MORNING, LocalDate.of(2027, JANUARY, 1)));
+        final CompanyClosureEntry christmasEve = new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions);
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(christmasEve));
 
-        perform(withNames(post("/web/company-closure/12-24/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων")
+        final MockHttpServletRequestBuilder request = withNames(post("/web/company-closure/1/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων");
+        perform(withPeriod(withPeriod(request, "", CHRISTMAS_EVE), "versions[0].", BETWEEN_THE_YEARS)
+            .param("dayLength", "NOON")
             .param("versions[0].originalValidFrom", "2027-01-01")
             .param("versions[0].dayLength", "FULL")
             .param("versions[0].validFrom", "01.07.2027"))
             .andExpect(redirectedUrl("/web/company-closure"));
 
-        final Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom = Map.of(LocalDate.of(2027, JANUARY, 1), new CompanyClosureVersion(FULL, LocalDate.of(2027, JULY, 1)));
-        verify(companyClosureService).updateCompanyClosure(CHRISTMAS_EVE, changesByOldValidFrom, null, null, SIGNED_IN_USER);
+        final Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom = Map.of(LocalDate.of(2027, JANUARY, 1), new CompanyClosureVersion(BETWEEN_THE_YEARS, FULL, LocalDate.of(2027, JULY, 1)));
+        verify(companyClosureService).updateCompanyClosure(1L, changesByOldValidFrom, null, null, SIGNED_IN_USER);
     }
 
     @Test
@@ -257,13 +261,13 @@ class CompanyClosureViewControllerTest {
         when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
         givenChristmasEve();
 
-        perform(withNames(post("/web/company-closure/12-24/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων")
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", CHRISTMAS_EVE)
             .param("dayLength", "ZERO")
             .param("validFrom", "2026-11-06"))
             .andExpect(redirectedUrl("/web/company-closure"))
             .andExpect(flash().attribute("updatedCompanyClosureName", "Christmas Eve"));
 
-        verify(companyClosureService).updateCompanyClosure(CHRISTMAS_EVE, Map.of(), new CompanyClosureVersion(ZERO, TODAY), null, SIGNED_IN_USER);
+        verify(companyClosureService).updateCompanyClosure(1L, Map.of(), new CompanyClosureVersion(CHRISTMAS_EVE, ZERO, TODAY), null, SIGNED_IN_USER);
     }
 
     @Test
@@ -271,29 +275,41 @@ class CompanyClosureViewControllerTest {
         when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
         givenChristmasEve();
 
-        perform(withNames(post("/web/company-closure/12-24/edit"), "  Weihnachten ", " ", "", "")
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "  Weihnachten ", " ", "", ""), "", CHRISTMAS_EVE)
             .param("dayLength", "FULL")
             .param("validFrom", "2026-11-06"))
             .andExpect(redirectedUrl("/web/company-closure"))
             .andExpect(flash().attribute("updatedCompanyClosureName", "Weihnachten"));
 
-        verify(companyClosureService).updateCompanyClosure(CHRISTMAS_EVE, Map.of(), new CompanyClosureVersion(FULL, TODAY), Map.of(GERMAN, "Weihnachten"), SIGNED_IN_USER);
+        verify(companyClosureService).updateCompanyClosure(1L, Map.of(), new CompanyClosureVersion(CHRISTMAS_EVE, FULL, TODAY), Map.of(GERMAN, "Weihnachten"), SIGNED_IN_USER);
     }
 
     @Test
-    void createsNewDay() throws Exception {
+    void savesNewVersionWithChangedPeriod() throws Exception {
         when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
         givenChristmasEve();
 
-        perform(withNames(post("/web/company-closure/new"), "Brückentag", "Fenstertag", "Bridge day", "")
-            .param("day", "15")
-            .param("month", "5")
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", BETWEEN_THE_YEARS)
+            .param("dayLength", "FULL")
+            .param("validFrom", "01.01.2027"))
+            .andExpect(redirectedUrl("/web/company-closure"));
+
+        final CompanyClosureVersion newVersion = new CompanyClosureVersion(BETWEEN_THE_YEARS, FULL, LocalDate.of(2027, JANUARY, 1));
+        verify(companyClosureService).updateCompanyClosure(1L, Map.of(), newVersion, null, SIGNED_IN_USER);
+    }
+
+    @Test
+    void createsNewClosure() throws Exception {
+        when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
+        givenChristmasEve();
+
+        perform(withPeriod(withNames(post("/web/company-closure/new"), "Brückentag", "Fenstertag", "Bridge day", ""), "", BETWEEN_THE_YEARS)
             .param("dayLength", "FULL")
             .param("validFrom", "06.11.2026"))
             .andExpect(redirectedUrl("/web/company-closure"))
             .andExpect(flash().attribute("createdCompanyClosureName", "Bridge day"));
 
-        verify(companyClosureService).createCompanyClosure(MonthDay.of(MAY, 15),
+        verify(companyClosureService).createCompanyClosure(BETWEEN_THE_YEARS,
             Map.of(GERMAN, "Brückentag", GERMAN_AUSTRIA, "Fenstertag", ENGLISH, "Bridge day"), FULL, TODAY, SIGNED_IN_USER);
     }
 
@@ -301,16 +317,16 @@ class CompanyClosureViewControllerTest {
     void showsFormAgainOnErrors() throws Exception {
         givenChristmasEve();
 
-        final MvcResult rejected = perform(withNames(post("/web/company-closure/12-24/edit"), "", " ", "", "")
+        final MvcResult rejected = perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "", " ", "", ""), "", CHRISTMAS_EVE)
             .param("dayLength", "NOON")
             .param("validFrom", "31.12.2025"))
-            .andExpect(redirectedUrl("/web/company-closure/12-24/edit"))
+            .andExpect(redirectedUrl("/web/company-closure/1/edit"))
             .andReturn();
 
-        final MvcResult result = perform(get("/web/company-closure/12-24/edit").flashAttrs(storedInSession(rejected.getFlashMap())))
+        final MvcResult result = perform(get("/web/company-closure/1/edit").flashAttrs(storedInSession(rejected.getFlashMap())))
             .andExpect(view().name("companyclosure/company_closure_form"))
             .andExpect(model().attributeHasFieldErrors("companyClosure", "names", "validFrom"))
-            .andExpect(model().attribute("monthDay", CHRISTMAS_EVE))
+            .andExpect(model().attribute("companyClosureId", 1L))
             .andExpect(model().attribute("companyClosureName", "Christmas Eve"))
             .andExpect(model().attribute("minValidFrom", LocalDate.of(2026, JANUARY, 1)))
             .andExpect(model().attributeExists("namePlaceholders", "dayLengths"))
@@ -329,26 +345,24 @@ class CompanyClosureViewControllerTest {
     void showsCreateFormAgainOnErrors() throws Exception {
         givenChristmasEve();
 
-        final MvcResult rejected = perform(withNames(post("/web/company-closure/new"), "Heiligabend", "", "", "")
-            .param("day", "24")
-            .param("month", "12")
-            .param("dayLength", "NOON")
+        final CompanyClosurePeriod christmas = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 24), MonthDay.of(DECEMBER, 26));
+        final MvcResult rejected = perform(withPeriod(withNames(post("/web/company-closure/new"), "Heiligabend", "", "", ""), "", christmas)
+            .param("dayLength", "FULL")
             .param("validFrom", "06.11.2026"))
             .andExpect(redirectedUrl("/web/company-closure/new"))
             .andReturn();
 
         final MvcResult result = perform(get("/web/company-closure/new").flashAttrs(storedInSession(rejected.getFlashMap())))
             .andExpect(view().name("companyclosure/company_closure_form"))
-            .andExpect(model().attributeHasFieldErrors("companyClosure", "monthDay"))
-            .andExpect(model().attributeDoesNotExist("monthDay"))
+            .andExpect(model().attributeHasFieldErrorCode("companyClosure", "period", "company-closure.error.period.overlap"))
+            .andExpect(model().attributeDoesNotExist("companyClosureId"))
             .andExpect(model().attributeExists("minValidFrom", "namePlaceholders", "dayLengths"))
             .andReturn();
 
         // the form keeps the rejected input instead of the defaults of a new closure day
         final CompanyClosureFormDto form = (CompanyClosureFormDto) result.getModelAndView().getModel().get("companyClosure");
-        assertThat(form.getDay()).isEqualTo(24);
-        assertThat(form.getMonth()).isEqualTo(12);
-        assertThat(form.getDayLength()).isEqualTo(NOON);
+        assertThat(form.getPeriod().toPeriod()).isEqualTo(christmas);
+        assertThat(form.getDayLength()).isEqualTo(FULL);
         assertThat(form.nameFor(GERMAN)).isEqualTo("Heiligabend");
 
         verify(companyClosureService, never()).createCompanyClosure(any(), any(), any(), any(), any());
@@ -358,8 +372,10 @@ class CompanyClosureViewControllerTest {
     void showsCreateFormAgainWhenDayAndMonthAreNotNumbers() throws Exception {
 
         final MvcResult rejected = perform(withNames(post("/web/company-closure/new"), "Brückentag", "", "", "")
-            .param("day", "x")
-            .param("month", "Mai")
+            .param("period.startDay", "x")
+            .param("period.startMonth", "Mai")
+            .param("period.endDay", "15")
+            .param("period.endMonth", "5")
             .param("dayLength", "FULL")
             .param("validFrom", "06.11.2026"))
             .andExpect(redirectedUrl("/web/company-closure/new"))
@@ -367,20 +383,19 @@ class CompanyClosureViewControllerTest {
 
         perform(get("/web/company-closure/new").flashAttrs(storedInSession(rejected.getFlashMap())))
             .andExpect(view().name("companyclosure/company_closure_form"))
-            .andExpect(model().attributeHasFieldErrorCode("companyClosure", "day", "typeMismatch"))
-            .andExpect(model().attributeHasFieldErrorCode("companyClosure", "month", "typeMismatch"))
+            .andExpect(model().attributeHasFieldErrorCode("companyClosure", "period.startDay", "typeMismatch"))
+            .andExpect(model().attributeHasFieldErrorCode("companyClosure", "period.startMonth", "typeMismatch"))
             .andExpect(model().attributeErrorCount("companyClosure", 2));
 
         verify(companyClosureService, never()).createCompanyClosure(any(), any(), any(), any(), any());
     }
 
     @Test
-    void unknownMonthDayIs404() throws Exception {
+    void unknownIdIs404() throws Exception {
         givenChristmasEve();
 
-        perform(get("/web/company-closure/05-15/edit")).andExpect(status().isNotFound());
-        perform(get("/web/company-closure/13-45/edit")).andExpect(status().isNotFound());
-        perform(withNames(post("/web/company-closure/05-15/edit"), "Brückentag", "", "", "")
+        perform(get("/web/company-closure/99/edit")).andExpect(status().isNotFound());
+        perform(withNames(post("/web/company-closure/99/edit"), "Brückentag", "", "", "")
             .param("dayLength", "FULL")
             .param("validFrom", "06.11.2026"))
             .andExpect(status().isNotFound());
@@ -404,9 +419,9 @@ class CompanyClosureViewControllerTest {
 
     private void givenChristmasEve() {
         final List<CompanyClosureVersion> versions = List.of(
-            new CompanyClosureVersion(NOON, null),
-            new CompanyClosureVersion(FULL, LocalDate.of(2026, JANUARY, 1)));
-        final CompanyClosureEntry christmasEve = new CompanyClosureEntry(CHRISTMAS_EVE, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions);
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1)));
+        final CompanyClosureEntry christmasEve = new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions);
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(christmasEve));
     }
 
@@ -443,6 +458,17 @@ class CompanyClosureViewControllerTest {
                 .param("names[%d].name".formatted(index), names.get(index));
         }
         return builder;
+    }
+
+    /**
+     * adds start and end of a period, prefix is the one of the field, e.g. '' or 'versions[0].'
+     */
+    private static MockHttpServletRequestBuilder withPeriod(MockHttpServletRequestBuilder builder, String prefix, CompanyClosurePeriod period) {
+        return builder
+            .param(prefix + "period.startDay", String.valueOf(period.start().getDayOfMonth()))
+            .param(prefix + "period.startMonth", String.valueOf(period.start().getMonthValue()))
+            .param(prefix + "period.endDay", String.valueOf(period.end().getDayOfMonth()))
+            .param(prefix + "period.endMonth", String.valueOf(period.end().getMonthValue()));
     }
 
     private ResultActions perform(MockHttpServletRequestBuilder builder) throws Exception {

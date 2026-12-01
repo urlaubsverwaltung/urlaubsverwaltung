@@ -26,9 +26,7 @@ import org.synyx.urlaubsverwaltung.settings.SupportedLanguages;
 
 import java.time.Clock;
 import java.time.LocalDate;
-import java.time.MonthDay;
 import java.time.Year;
-import java.time.format.DateTimeParseException;
 import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -49,7 +47,7 @@ import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 import static org.synyx.urlaubsverwaltung.security.SecurityRules.IS_BOSS_OR_OFFICE;
 
 /**
- * Controller to manage company closures ("Betriebsruhe") - yearly recurring days on which the company is closed
+ * Controller to manage company closures ("Betriebsruhe") - yearly recurring periods in which the company is closed
  * for everybody.
  */
 @Controller
@@ -142,7 +140,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         }
 
         final Person signedInUser = personService.getSignedInUser();
-        companyClosureService.createCompanyClosure(MonthDay.of(form.getMonth(), form.getDay()), form.getNameByLocale(),
+        companyClosureService.createCompanyClosure(form.getPeriod().toPeriod(), form.getNameByLocale(),
             form.getDayLength(), form.getValidFrom(), signedInUser);
         redirectAttributes.addFlashAttribute("createdCompanyClosureName", form.nameFor(locale));
 
@@ -150,18 +148,20 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     }
 
     @PreAuthorize(IS_BOSS_OR_OFFICE)
-    @GetMapping("/{monthDay}/edit")
-    public String editCompanyClosureForm(@PathVariable("monthDay") String monthDayPath, Model model, Locale locale) {
+    @GetMapping("/{id}/edit")
+    public String editCompanyClosureForm(@PathVariable("id") Long id, Model model, Locale locale) {
 
-        final CompanyClosureEntry entry = getEntry(monthDayPath);
+        final CompanyClosureEntry entry = getEntry(id);
 
         // a rejected form comes back with its errors by the redirect
         if (!model.containsAttribute(COMPANY_CLOSURE)) {
-            // the new version starts with the day length valid today and without "valid from", so saving changed
-            // names keeps the versions as they are
+            // the new version starts with period and day length valid today and without "valid from", so saving
+            // changed names keeps the versions as they are
+            final LocalDate today = LocalDate.now(clock);
             final CompanyClosureFormDto form = new CompanyClosureFormDto();
             form.setNames(namesOf(entry));
-            form.setDayLength(entry.dayLengthAt(LocalDate.now(clock)));
+            form.setPeriod(new CompanyClosurePeriodFormDto(entry.periodAt(today)));
+            form.setDayLength(currentDayLength(entry, today));
             form.setVersions(editableVersionsOf(entry));
             model.addAttribute(COMPANY_CLOSURE, form);
         }
@@ -171,34 +171,36 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     }
 
     @PreAuthorize(IS_BOSS_OR_OFFICE)
-    @PostMapping("/{monthDay}/edit")
-    public String updateCompanyClosure(@PathVariable("monthDay") String monthDayPath,
+    @PostMapping("/{id}/edit")
+    public String updateCompanyClosure(@PathVariable("id") Long id,
                                        @ModelAttribute(COMPANY_CLOSURE) CompanyClosureFormDto form, BindingResult errors,
                                        RedirectAttributes redirectAttributes, Locale locale) {
 
-        final CompanyClosureEntry entry = getEntry(monthDayPath);
+        final CompanyClosureEntry entry = getEntry(id);
 
         validator.validateEdit(entry, form, errors);
         if (errors.hasErrors()) {
             keepFormWithErrors(form, errors, redirectAttributes);
-            return "redirect:/web/company-closure/%s/edit".formatted(toPath(entry.monthDay()));
+            return "redirect:/web/company-closure/%d/edit".formatted(entry.id());
         }
 
         final Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom = new LinkedHashMap<>();
         for (CompanyClosureVersionFormDto version : form.getVersions()) {
-            if (version.isChanged(entry.dayLengthAt(version.getOriginalValidFrom()))) {
-                changesByOldValidFrom.put(version.getOriginalValidFrom(), new CompanyClosureVersion(version.getDayLength(), version.getValidFrom()));
+            final CompanyClosureVersion original = entry.versionAt(version.getOriginalValidFrom()).orElseThrow();
+            if (version.isChanged(original)) {
+                changesByOldValidFrom.put(version.getOriginalValidFrom(), version.toVersion());
             }
         }
-        final CompanyClosureVersion newVersion = form.hasNewVersion(entry.dayLengthAt(LocalDate.now(clock)))
-            ? new CompanyClosureVersion(form.getDayLength(), form.getValidFrom())
+        final LocalDate today = LocalDate.now(clock);
+        final CompanyClosureVersion newVersion = form.hasNewVersion(entry.periodAt(today), currentDayLength(entry, today))
+            ? form.toNewVersion()
             : null;
         // unchanged names keep the translations of a closure provided by the application
         final Map<Locale, String> names = form.getNameByLocale().equals(nameByLocaleOf(entry))
             ? null
             : form.getNameByLocale();
         final Person signedInUser = personService.getSignedInUser();
-        companyClosureService.updateCompanyClosure(entry.monthDay(), changesByOldValidFrom, newVersion, names, signedInUser);
+        companyClosureService.updateCompanyClosure(entry.id(), changesByOldValidFrom, newVersion, names, signedInUser);
         redirectAttributes.addFlashAttribute("updatedCompanyClosureName", form.nameFor(locale));
 
         return REDIRECT_TO_LIST;
@@ -213,9 +215,12 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         redirectAttributes.addFlashAttribute(MODEL_KEY_PREFIX + COMPANY_CLOSURE, errors);
     }
 
+    private static DayLength currentDayLength(CompanyClosureEntry entry, LocalDate today) {
+        return entry.versionAt(today).map(CompanyClosureVersion::dayLength).orElse(ZERO);
+    }
+
     private void addEditModel(Model model, CompanyClosureEntry entry, Locale locale) {
-        model.addAttribute("monthDay", entry.monthDay());
-        model.addAttribute("monthDayPath", toPath(entry.monthDay()));
+        model.addAttribute("companyClosureId", entry.id());
         model.addAttribute("companyClosureName", entry.name(locale));
         model.addAttribute("olderVersions", olderVersionsOf(entry));
         // the label tells planned versions from the ones that have started
@@ -231,12 +236,8 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         return entry.versions().stream()
             .filter(version -> isEditable(version, startOfYear))
             .sorted(comparing(CompanyClosureVersion::validFrom, reverseOrder()))
-            .map(CompanyClosureViewController::toFormDto)
+            .map(CompanyClosureVersionFormDto::new)
             .toList();
-    }
-
-    private static CompanyClosureVersionFormDto toFormDto(CompanyClosureVersion version) {
-        return new CompanyClosureVersionFormDto(version.dayLength(), version.validFrom());
     }
 
     /**
@@ -310,8 +311,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     }
 
     private static CompanyClosureListDto toListDto(CompanyClosureEntry entry, Locale locale, LocalDate today) {
-        final MonthDay monthDay = entry.monthDay();
-        return new CompanyClosureListDto(toPath(monthDay), monthDay, entry.name(locale), entry.dayLengthAt(today), latestFirst(entry.versions()));
+        return new CompanyClosureListDto(entry.id(), entry.periodAt(today), entry.name(locale), currentDayLength(entry, today), latestFirst(entry.versions()));
     }
 
     private static Map<Locale, String> nameByLocaleOf(CompanyClosureEntry entry) {
@@ -327,24 +327,10 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         return Year.now(clock).atDay(1);
     }
 
-    private CompanyClosureEntry getEntry(String monthDayPath) {
-        final MonthDay monthDay;
-        try {
-            monthDay = MonthDay.parse("--" + monthDayPath);
-        } catch (DateTimeParseException _) {
-            throw new ResponseStatusException(NOT_FOUND);
-        }
+    private CompanyClosureEntry getEntry(Long id) {
         return companyClosureService.getCompanyClosureEntries().stream()
-            .filter(entry -> entry.monthDay().equals(monthDay))
+            .filter(entry -> entry.id().equals(id))
             .findFirst()
             .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
-    }
-
-    /**
-     * @return the month day as used in urls, e.g. {@code 12-24}
-     */
-    private static String toPath(MonthDay monthDay) {
-        // MonthDay#toString is "--12-24"
-        return monthDay.toString().substring(2);
     }
 }

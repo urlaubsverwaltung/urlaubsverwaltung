@@ -1,0 +1,38 @@
+<?xml version="1.1" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+  <changeSet author="schneider" id="company-closure-period">
+    <preConditions onFail="HALT">
+      <tableExists tableName="company_closure_version"/>
+    </preConditions>
+
+    <addColumn tableName="company_closure_version">
+      <column name="start_month" type="integer"/>
+      <column name="start_day_of_month" type="integer"/>
+      <column name="end_month" type="integer"/>
+      <column name="end_day_of_month" type="integer"/>
+    </addColumn>
+
+    <sql>
+      UPDATE company_closure_version
+      SET start_month        = company_closure.month,
+          start_day_of_month = company_closure.day_of_month,
+          end_month          = company_closure.month,
+          end_day_of_month   = company_closure.day_of_month
+      FROM company_closure
+      WHERE company_closure.id = company_closure_version.company_closure_id;
+    </sql>
+
+    <addNotNullConstraint tableName="company_closure_version" columnName="start_month" columnDataType="integer"/>
+    <addNotNullConstraint tableName="company_closure_version" columnName="start_day_of_month" columnDataType="integer"/>
+    <addNotNullConstraint tableName="company_closure_version" columnName="end_month" columnDataType="integer"/>
+    <addNotNullConstraint tableName="company_closure_version" columnName="end_day_of_month" columnDataType="integer"/>
+
+    <!-- the period is on the versions now, the day of the closure stays for the previous version until it is dropped -->
+    <dropUniqueConstraint tableName="company_closure" constraintName="uq_company_closure_day"/>
+    <dropNotNullConstraint tableName="company_closure" columnName="month" columnDataType="integer"/>
+    <dropNotNullConstraint tableName="company_closure" columnName="day_of_month" columnDataType="integer"/>
+  </changeSet>
+</databaseChangeLog>
