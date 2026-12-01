@@ -21,10 +21,8 @@ import java.util.Objects;
 import static jakarta.persistence.GenerationType.SEQUENCE;
 
 /**
- * A company closure ("Betriebsruhe") on a yearly recurring day, e.g. 24.12. The closed portion of the day
- * is stored in {@link CompanyClosureVersionEntity}.
- * <p>
- * A closure on 29.02. exists in leap years only, other years have no closure for it.
+ * A company closure ("Betriebsruhe") over a yearly recurring period, e.g. 24.12. or 27.12. to 30.12. The period and
+ * the closed portion of its days are stored in {@link CompanyClosureVersionEntity}.
  */
 @Entity(name = "company_closure")
 public class CompanyClosureEntity extends AbstractTenantAwareEntity {
@@ -35,11 +33,18 @@ public class CompanyClosureEntity extends AbstractTenantAwareEntity {
     @SequenceGenerator(name = "company_closure_generator", sequenceName = "company_closure_id_seq", allocationSize = 1)
     private Long id;
 
-    @Column(nullable = false)
-    private int month;
+    /**
+     * The day of a closure before it covered a period, kept for instances of the previous version during a rolling
+     * deployment and for the source id it was published to extensions with. New closures store the start of their
+     * period. Read the period from the versions.
+     */
+    @Nullable
+    @Column(name = "month")
+    private Integer month;
 
-    @Column(name = "day_of_month", nullable = false)
-    private int dayOfMonth;
+    @Nullable
+    @Column(name = "day_of_month")
+    private Integer dayOfMonth;
 
     /**
      * messageKey can be {@code null} and is only defined for the closures provided by the application.
@@ -76,19 +81,21 @@ public class CompanyClosureEntity extends AbstractTenantAwareEntity {
         this.id = id;
     }
 
-    public int getMonth() {
+    @Nullable
+    public Integer getMonth() {
         return month;
     }
 
-    public void setMonth(int month) {
+    public void setMonth(@Nullable Integer month) {
         this.month = month;
     }
 
-    public int getDayOfMonth() {
+    @Nullable
+    public Integer getDayOfMonth() {
         return dayOfMonth;
     }
 
-    public void setDayOfMonth(int dayOfMonth) {
+    public void setDayOfMonth(@Nullable Integer dayOfMonth) {
         this.dayOfMonth = dayOfMonth;
     }
 

@@ -15,14 +15,15 @@ import org.synyx.urlaubsverwaltung.tenancy.tenant.AbstractTenantAwareEntity;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.MonthDay;
 import java.util.Objects;
 
 import static jakarta.persistence.EnumType.STRING;
 import static jakarta.persistence.GenerationType.SEQUENCE;
 
 /**
- * The closed portion of a company closure, valid from the given date on (or for all years if {@code validFrom}
- * is {@code null}).
+ * The yearly recurring period of a company closure and the closed portion of its days, valid from the given date on
+ * (or for all years if {@code validFrom} is {@code null}).
  */
 @Entity(name = "company_closure_version")
 public class CompanyClosureVersionEntity extends AbstractTenantAwareEntity {
@@ -35,6 +36,18 @@ public class CompanyClosureVersionEntity extends AbstractTenantAwareEntity {
 
     @Column(name = "company_closure_id", nullable = false)
     private Long companyClosureId;
+
+    @Column(name = "start_month", nullable = false)
+    private int startMonth;
+
+    @Column(name = "start_day_of_month", nullable = false)
+    private int startDayOfMonth;
+
+    @Column(name = "end_month", nullable = false)
+    private int endMonth;
+
+    @Column(name = "end_day_of_month", nullable = false)
+    private int endDayOfMonth;
 
     @Enumerated(STRING)
     @Column(name = "day_length", nullable = false)
@@ -71,6 +84,17 @@ public class CompanyClosureVersionEntity extends AbstractTenantAwareEntity {
 
     public void setCompanyClosureId(Long companyClosureId) {
         this.companyClosureId = companyClosureId;
+    }
+
+    public CompanyClosurePeriod getPeriod() {
+        return new CompanyClosurePeriod(MonthDay.of(startMonth, startDayOfMonth), MonthDay.of(endMonth, endDayOfMonth));
+    }
+
+    public void setPeriod(CompanyClosurePeriod period) {
+        this.startMonth = period.start().getMonthValue();
+        this.startDayOfMonth = period.start().getDayOfMonth();
+        this.endMonth = period.end().getMonthValue();
+        this.endDayOfMonth = period.end().getDayOfMonth();
     }
 
     public DayLength getDayLength() {
@@ -113,6 +137,8 @@ public class CompanyClosureVersionEntity extends AbstractTenantAwareEntity {
         return "CompanyClosureVersionEntity{" +
             "id=" + id +
             ", companyClosureId=" + companyClosureId +
+            ", start=" + startDayOfMonth + "." + startMonth + "." +
+            ", end=" + endDayOfMonth + "." + endMonth + "." +
             ", dayLength=" + dayLength +
             ", validFrom=" + validFrom +
             '}';

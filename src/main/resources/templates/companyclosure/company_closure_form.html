@@ -11,7 +11,7 @@
     th:replace="~{_layout::head(title=~{::title}, styles=~{::styles}, scripts=~{::scripts}, scriptsDefer=~{::scriptsDefer}, preload=~{::preload})}"
   >
     <title
-      th:replace="~{fragments/page-title::page-title(${monthDay == null} ? #{company-closure.data.header.title.new} : #{company-closure.data.header.title.edit(${companyClosureName})})}"
+      th:replace="~{fragments/page-title::page-title(${companyClosureId == null} ? #{company-closure.data.header.title.new} : #{company-closure.data.header.title.edit(${companyClosureName})})}"
     ></title>
     <th:block th:fragment="styles">
       <link rel="stylesheet" th:href="@{/css/company-closure.css}" />
@@ -30,7 +30,7 @@
     <main th:fragment="main" class="content-container content--max-w">
       <form
         method="post"
-        th:action="${monthDay == null} ? @{/web/company-closure/new} : @{/web/company-closure/{monthDay}/edit(monthDay=${monthDayPath})}"
+        th:action="${companyClosureId == null} ? @{/web/company-closure/new} : @{/web/company-closure/{id}/edit(id=${companyClosureId})}"
         th:object="${companyClosure}"
         class="uv-form uv-form-grid"
         data-turbo="true"
@@ -42,7 +42,7 @@
           <h2
             id="group-companyclosure-data-label"
             class="uv-form-legend"
-            th:text="${monthDay == null} ? #{company-closure.data.header.title.new} : #{company-closure.data.header.title.edit(${companyClosureName})}"
+            th:text="${companyClosureId == null} ? #{company-closure.data.header.title.new} : #{company-closure.data.header.title.edit(${companyClosureName})}"
           >
             Betriebsruhe
           </h2>
@@ -54,83 +54,23 @@
           ></p>
 
           <div class="uv-form__group">
-            <p th:if="${monthDay == null}" class="uv-form__group-info uv-help-block company-closure-form__info">
+            <p th:if="${companyClosureId == null}" class="uv-form__group-info uv-help-block company-closure-form__info">
               <svg th:replace="~{icon/info::svg(className='uv-help-block-icon')}"></svg>
-              <span id="monthDay-hint" th:text="#{company-closure.data.monthDay.hint}">
-                Zum Beispiel 24 und 12 für den 24. Dezember
+              <span id="period-hint" th:text="#{company-closure.data.period.hint}">
+                Zum Beispiel 27 und 12 bis 30 und 12 für den 27. bis 30. Dezember
               </span>
             </p>
-            <div th:if="${monthDay == null}" class="uv-form__input-row">
+            <div th:if="${companyClosureId == null}" class="uv-form__input-row">
               <p
-                id="monthDay-label"
+                id="period-label"
                 class="uv-form__label uv-form__label--required"
-                th:text="|#{company-closure.data.date}:|"
+                th:text="|#{company-closure.data.period}:|"
               >
-                Datum
+                Zeitraum
               </p>
-              <div
-                role="group"
-                aria-labelledby="monthDay-label"
-                class="company-closure-month-day"
-                th:with="hasMonthDayErrors=${#fields.hasErrors('monthDay')}"
-              >
-                <div class="company-closure-month-day__fields">
-                  <div class="company-closure-month-day__field">
-                    <label for="day" class="company-closure-month-day__label" th:text="#{company-closure.data.day}">
-                      Tag
-                    </label>
-                    <input
-                      required
-                      type="text"
-                      inputmode="numeric"
-                      maxlength="2"
-                      autocomplete="off"
-                      placeholder="24"
-                      th:field="*{day}"
-                      th:errorclass="error"
-                      th:classappend="${hasMonthDayErrors} ? 'error'"
-                      th:aria-invalid="${hasMonthDayErrors or #fields.hasErrors('day')} ? 'true'"
-                      th:aria-describedby="|monthDay-hint${hasMonthDayErrors ? ' monthDay-error' : ''}${#fields.hasErrors('day') ? ' day-error' : ''}|"
-                      data-test-id="company-closure-day"
-                    />
-                    <p id="day-error" class="uv-form__input-error" th:if="${#fields.hasErrors('day')}">
-                      <th:block th:errors="*{day}">day Error</th:block>
-                    </p>
-                  </div>
-                  <div class="company-closure-month-day__field">
-                    <label for="month" class="company-closure-month-day__label" th:text="#{company-closure.data.month}">
-                      Monat
-                    </label>
-                    <input
-                      required
-                      type="text"
-                      inputmode="numeric"
-                      maxlength="2"
-                      autocomplete="off"
-                      placeholder="12"
-                      th:field="*{month}"
-                      th:errorclass="error"
-                      th:classappend="${hasMonthDayErrors} ? 'error'"
-                      th:aria-invalid="${hasMonthDayErrors or #fields.hasErrors('month')} ? 'true'"
-                      th:aria-describedby="|monthDay-hint${hasMonthDayErrors ? ' monthDay-error' : ''}${#fields.hasErrors('month') ? ' month-error' : ''}|"
-                      data-test-id="company-closure-month"
-                    />
-                    <p id="month-error" class="uv-form__input-error" th:if="${#fields.hasErrors('month')}">
-                      <th:block th:errors="*{month}">month Error</th:block>
-                    </p>
-                  </div>
-                </div>
-                <p id="monthDay-error" class="uv-form__input-error" th:if="${hasMonthDayErrors}">
-                  <th:block th:errors="*{monthDay}">monthDay Error</th:block>
-                </p>
-              </div>
-            </div>
-
-            <div th:if="${monthDay != null}" class="uv-form__input-row">
-              <span class="uv-form__label" th:text="|#{company-closure.data.date}:|">Datum</span>
-              <span
-                th:text="${#temporals.format(#temporals.create(2000, monthDay.monthValue, monthDay.dayOfMonth), #messages.msg('company-closure.data.monthDay.pattern'))}"
-              ></span>
+              <th:block
+                th:replace="~{companyclosure/company_closure_version_fields::period(path='', labelId='period-label', hintId='period-hint', required=true)}"
+              ></th:block>
             </div>
           </div>
 
@@ -174,7 +114,7 @@
               </div>
             </div>
 
-            <div th:if="${monthDay == null}" class="uv-form__input-row pt-4">
+            <div th:if="${companyClosureId == null}" class="uv-form__input-row pt-4">
               <p
                 id="dayLength-label"
                 class="uv-form__label uv-form__label--required"
@@ -189,7 +129,7 @@
           </div>
         </div>
 
-        <div th:if="${monthDay == null}" role="group" aria-labelledby="group-companyclosure-validfrom-label">
+        <div th:if="${companyClosureId == null}" role="group" aria-labelledby="group-companyclosure-validfrom-label">
           <h2
             id="group-companyclosure-validfrom-label"
             class="uv-form-legend"
@@ -212,8 +152,8 @@
           </div>
         </div>
 
-        <!--/* the history of an existing closure day: a new change, the ones of this year or later, which can be changed, and older ones */-->
-        <div th:if="${monthDay != null}" role="group" aria-labelledby="group-companyclosure-history-label">
+        <!--/* the history of an existing closure: a new change, the ones of this year or later, which can be changed, and older ones */-->
+        <div th:if="${companyClosureId != null}" role="group" aria-labelledby="group-companyclosure-history-label">
           <h2 id="group-companyclosure-history-label" class="uv-form-legend" th:text="#{company-closure.data.history}">
             Verlauf
           </h2>
@@ -236,6 +176,14 @@
                   <label for="validFrom" th:text="|#{company-closure.data.validFrom}:|">Gültig ab</label>
                   <th:block
                     th:replace="~{companyclosure/company_closure_version_fields::valid-from(path='', id='validFrom', required=false, min=${minValidFrom}, isoValue=${companyClosure.validFromIsoValue})}"
+                  ></th:block>
+                </div>
+                <div class="company-closure-version__period">
+                  <p id="newVersion-period-label" class="uv-form__label" th:text="|#{company-closure.data.period}:|">
+                    Zeitraum
+                  </p>
+                  <th:block
+                    th:replace="~{companyclosure/company_closure_version_fields::period(path='', labelId='newVersion-label newVersion-period-label', hintId=null, required=false)}"
                   ></th:block>
                 </div>
                 <div class="company-closure-version__day-length">
@@ -279,6 +227,18 @@
                     th:replace="~{companyclosure/company_closure_version_fields::valid-from(path=${path}, id=|${idPrefix}.validFrom|, required=true, min=${minValidFrom}, isoValue=${version.validFromIsoValue})}"
                   ></th:block>
                 </div>
+                <div class="company-closure-version__period">
+                  <p
+                    th:id="|${idPrefix}-period-label|"
+                    class="uv-form__label uv-form__label--required"
+                    th:text="|#{company-closure.data.period}:|"
+                  >
+                    Zeitraum
+                  </p>
+                  <th:block
+                    th:replace="~{companyclosure/company_closure_version_fields::period(path=${path}, labelId=|${labelId} ${idPrefix}-period-label|, hintId=null, required=true)}"
+                  ></th:block>
+                </div>
                 <div class="company-closure-version__day-length">
                   <p
                     th:id="|${idPrefix}-dayLength-label|"
@@ -299,11 +259,17 @@
                 Vor diesem Jahr
               </p>
               <ul role="list" aria-labelledby="olderVersions-label" class="company-closure-version__older">
-                <li
-                  th:each="version : ${olderVersions}"
-                  th:with="dayLengthLabel=#{|company-closure.dayLength.${version.dayLength}|}"
-                  th:text="${version.validFrom == null} ? #{company-closure.data.version.initial(${dayLengthLabel})} : #{company-closure.data.version(${{version.validFrom}}, ${dayLengthLabel})}"
-                ></li>
+                <li th:each="version : ${olderVersions}">
+                  <th:block
+                    th:text="${version.validFrom == null} ? #{company-closure.data.version.start.initial} : #{company-closure.data.version.start(${{version.validFrom}})}"
+                  ></th:block
+                  >:
+                  <th:block
+                    th:replace="~{companyclosure/company_closure_version_fields::period-text(period=${version.period})}"
+                  ></th:block
+                  >,
+                  <th:block th:text="#{|company-closure.dayLength.${version.dayLength}|}"></th:block>
+                </li>
               </ul>
             </div>
           </div>

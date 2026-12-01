@@ -47,12 +47,12 @@
     "url": "/web/company-closure",
     "status": "covered"
   },
-  "/web/company-closure/12-24/edit": {
-    "url": "/web/company-closure/12-24/edit",
+  "/web/company-closure/1/edit": {
+    "url": "/web/company-closure/1/edit",
     "status": "covered"
   },
-  "/web/company-closure/12-31/edit": {
-    "url": "/web/company-closure/12-31/edit",
+  "/web/company-closure/2/edit": {
+    "url": "/web/company-closure/2/edit",
     "status": "covered"
   },
   "/web/company-closure/new": {

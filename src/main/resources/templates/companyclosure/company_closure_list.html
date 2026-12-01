@@ -61,23 +61,23 @@
       <div class="company-closure-list">
         <!-- column titles for sighted users, every list item names its values itself for screen readers -->
         <div aria-hidden="true" class="company-closure-list__head">
-          <span th:text="#{company-closure.data.date}">Datum</span>
+          <span th:text="#{company-closure.data.period}">Zeitraum</span>
           <span th:text="#{company-closure.data.current}">Aktuell</span>
           <span th:text="#{company-closure.data.name}">Name</span>
           <span></span>
         </div>
         <ol id="companyclosure-list" role="list" class="company-closure-list__items">
-          <li
-            th:each="companyClosure : ${companyClosures}"
-            th:with="date=${#temporals.format(#temporals.create(2000, companyClosure.monthDay.monthValue, companyClosure.monthDay.dayOfMonth), #messages.msg('company-closure.data.monthDay.pattern'))}"
-            class="company-closure-list__item"
-          >
+          <li th:each="companyClosure : ${companyClosures}" class="company-closure-list__item">
             <!-- the history is collapsed, the summary shows what applies today -->
             <details class="company-closure-list__details">
               <summary class="company-closure-list__summary">
                 <h2 class="company-closure-list__date">
                   <svg th:replace="~{icon/chevron-right::svg(className='company-closure-list__chevron w-4 h-4')}"></svg>
-                  <span th:text="${date}">24. Dezember</span>
+                  <span
+                    ><th:block
+                      th:replace="~{companyclosure/company_closure_version_fields::period-text(period=${companyClosure.period})}"
+                    ></th:block
+                  ></span>
                 </h2>
                 <span class="company-closure-list__name" th:text="${companyClosure.name}"></span>
                 <span class="company-closure-list__current">
@@ -90,26 +90,35 @@
               <div class="company-closure-list__history">
                 <span class="company-closure-list__label" th:text="|#{company-closure.data.history}:|">Verlauf:</span>
                 <ul role="list" class="company-closure-list__versions">
-                  <!-- start and day length in the columns of date and current value of the row, the colon only visible in the card -->
+                  <!-- period and day length in the columns of period and current value of the row, the start in the
+                       last one, the separators only visible in the card -->
                   <li th:each="version : ${companyClosure.versions}" class="company-closure-list__version">
                     <span
+                      class="company-closure-list__version-start"
                       th:text="${version.validFrom == null} ? #{company-closure.data.version.start.initial} : #{company-closure.data.version.start(${{version.validFrom}})}"
                     ></span
                     ><span class="md:sr-only">: </span
+                    ><span
+                      ><th:block
+                        th:replace="~{companyclosure/company_closure_version_fields::period-text(period=${version.period})}"
+                      ></th:block></span
+                    ><span class="md:sr-only">, </span
                     ><span th:text="#{|company-closure.dayLength.${version.dayLength}|}"></span>
                   </li>
                 </ul>
               </div>
             </details>
             <div class="company-closure-list__actions">
-              <a
-                class="button"
-                th:href="@{/web/company-closure/{monthDay}/edit(monthDay=${companyClosure.monthDayPath})}"
-              >
+              <a class="button" th:href="@{/web/company-closure/{id}/edit(id=${companyClosure.id})}">
                 <svg th:replace="~{icon/pencil::svg(className='w-4 h-4 mr-1 md:mr-0 lg:mr-1')}"></svg>
                 <!-- icon only between md and lg, the rows have no space for the text there -->
                 <span class="md:sr-only lg:not-sr-only" th:text="#{action.edit}">Bearbeiten</span>
-                <span class="sr-only" th:text="|${date} ${companyClosure.name}|"></span>
+                <span class="sr-only"
+                  ><th:block
+                    th:replace="~{companyclosure/company_closure_version_fields::period-text(period=${companyClosure.period})}"
+                  ></th:block>
+                  <th:block th:text="${companyClosure.name}"></th:block
+                ></span>
               </a>
             </div>
           </li>

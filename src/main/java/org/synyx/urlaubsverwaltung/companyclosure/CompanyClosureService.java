@@ -5,7 +5,6 @@ import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
 
 import java.time.LocalDate;
-import java.time.MonthDay;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -21,77 +20,82 @@ public interface CompanyClosureService {
     List<CompanyClosure> getCompanyClosures(LocalDate from, LocalDate to);
 
     /**
-     * Adds a version to an existing company closure day.
+     * Adds a version to an existing company closure.
      *
-     * @param monthDay  day of the closure
-     * @param dayLength closed portion of the day
+     * @param id        identifies the closure
+     * @param period    days of the closure
+     * @param dayLength closed portion of each day, a half day only for a single day period
      * @param validFrom first date the new value applies to, not before the start of the current year
      * @param modifier  person who changes the closure
-     * @throws IllegalArgumentException if there is no closure for the month day or validFrom lies before the current year
+     * @throws IllegalArgumentException if there is no closure with the id, validFrom lies before the current year,
+     *                                  the period starts or ends on 29.02., a half day is given for a period of
+     *                                  several days or the closure would overlap another one
      */
-    void changeCompanyClosure(MonthDay monthDay, DayLength dayLength, LocalDate validFrom, Person modifier);
+    void changeCompanyClosure(Long id, CompanyClosurePeriod period, DayLength dayLength, LocalDate validFrom, Person modifier);
 
     /**
-     * Changes versions of an existing company closure day, all at once, so their dates may be moved past each other.
+     * Changes versions of an existing company closure, all at once, so their dates may be moved past each other.
      * Versions starting in the current year or later can be changed, also the ones that have started already: this
      * changes closure days in the past.
      *
-     * @param monthDay              day of the closure
+     * @param id                    identifies the closure
      * @param changesByOldValidFrom the changed versions by the date they started from so far
      * @param modifier              person who changes the versions
-     * @throws IllegalArgumentException if there is no closure for the month day, a version to change does not
-     *                                  exist or starts before the current year, a changed version would start before
-     *                                  the current year or two versions would start at the same date
+     * @throws IllegalArgumentException if there is no closure with the id, a version to change does not exist or
+     *                                  starts before the current year, a changed version would start before the
+     *                                  current year, two versions would start at the same date, or in the cases of
+     *                                  {@link #changeCompanyClosure(Long, CompanyClosurePeriod, DayLength, LocalDate, Person)}
      */
-    void changeCompanyClosureVersions(MonthDay monthDay, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom, Person modifier);
+    void changeCompanyClosureVersions(Long id, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom, Person modifier);
 
     /**
-     * Changes versions, adds a version and renames an existing company closure day in one transaction, so either all
+     * Changes versions, adds a version and renames an existing company closure in one transaction, so either all
      * changes are saved or none of them.
      *
-     * @param monthDay              day of the closure
+     * @param id                    identifies the closure
      * @param changesByOldValidFrom the changed versions by the date they started from so far, empty to change none, see
-     *                              {@link #changeCompanyClosureVersions(MonthDay, Map, Person)}
+     *                              {@link #changeCompanyClosureVersions(Long, Map, Person)}
      * @param newVersion            the version to add, {@code null} to add none, see
-     *                              {@link #changeCompanyClosure(MonthDay, DayLength, LocalDate, Person)}
+     *                              {@link #changeCompanyClosure(Long, CompanyClosurePeriod, DayLength, LocalDate, Person)}
      * @param names                 the new names, {@code null} to keep the names, see
-     *                              {@link #renameCompanyClosure(MonthDay, Map, Person)}
+     *                              {@link #renameCompanyClosure(Long, Map, Person)}
      * @param modifier              person who changes the closure
-     * @throws IllegalArgumentException in the cases of the methods named above
+     * @throws IllegalArgumentException in the cases of the methods named above, checked for the result of all changes
      */
-    void updateCompanyClosure(MonthDay monthDay, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom,
+    void updateCompanyClosure(Long id, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom,
                               @Nullable CompanyClosureVersion newVersion, @Nullable Map<Locale, String> names,
                               Person modifier);
 
     /**
-     * @return all company closure days sorted by month day, from 01.01. to 31.12. The versions of each day are
-     * sorted by {@code validFrom} ascending: the initial version without {@code validFrom} first, the latest
-     * version last. See {@link CompanyClosureEntry#versions()}.
+     * @return all company closures sorted by the start of the period valid today, from 01.01. to 31.12. The versions
+     * of each closure are sorted by {@code validFrom} ascending: the initial version without {@code validFrom} first,
+     * the latest version last. See {@link CompanyClosureEntry#versions()}.
      */
     List<CompanyClosureEntry> getCompanyClosureEntries();
 
     /**
-     * Creates a new yearly company closure day.
+     * Creates a new yearly recurring company closure.
      *
-     * @param monthDay  day of the closure, not 29.02. since it does not exist every year
+     * @param period    days of the closure, neither starting nor ending on 29.02. since it does not exist every year
      * @param names     name of the closure per language, at least one of them not blank. Blank names are not stored,
      *                  these languages show a generic name.
-     * @param dayLength closed portion of the day
+     * @param dayLength closed portion of each day, a half day only for a single day period
      * @param validFrom first date the closure applies to, not before the start of the current year
      * @param creator   person who creates the closure
-     * @throws IllegalArgumentException if there is a closure for the month day already, the month day is 29.02.,
-     *                                  validFrom lies before the current year or all names are blank
+     * @throws IllegalArgumentException if all names are blank or in the cases of
+     *                                  {@link #changeCompanyClosure(Long, CompanyClosurePeriod, DayLength, LocalDate, Person)}
      */
-    void createCompanyClosure(MonthDay monthDay, Map<Locale, String> names, DayLength dayLength, LocalDate validFrom, Person creator);
+    void createCompanyClosure(CompanyClosurePeriod period, Map<Locale, String> names, DayLength dayLength, LocalDate validFrom, Person creator);
 
     /**
-     * Renames a company closure day. Names are not versioned, the new names apply to all years. They replace all
-     * names of the closure, also the translations of a closure provided by the application.
+     * Renames a company closure. Names are not versioned, the new names apply to all years. They replace all names of
+     * the closure, also the translations of a closure provided by the application.
      *
-     * @param names name of the closure per language, at least one of them not blank. Blank names are not stored,
-     *              these languages show a generic name.
+     * @param id       identifies the closure
+     * @param names    name of the closure per language, at least one of them not blank. Blank names are not stored,
+     *                 these languages show a generic name.
      * @param modifier person who renames the closure
-     * @throws IllegalArgumentException if there is no closure for the month day or all names are blank
+     * @throws IllegalArgumentException if there is no closure with the id or all names are blank
      */
-    void renameCompanyClosure(MonthDay monthDay, Map<Locale, String> names, Person modifier);
+    void renameCompanyClosure(Long id, Map<Locale, String> names, Person modifier);
 }
