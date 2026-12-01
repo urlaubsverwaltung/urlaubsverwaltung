@@ -144,6 +144,15 @@ class CompanyClosureUIIT {
         final CompanyClosureFormPage formPage = new CompanyClosureFormPage(page);
 
         formPage.open(port);
+        formPage.start("23", "12");
+        formPage.end("26", "12");
+        formPage.germanName("Weihnachten");
+        formPage.save();
+        // overlaps christmas eve, the fields name the error of the whole period
+        assertThat(formPage.periodError()).isVisible();
+        assertThat(formPage.startDay()).hasAttribute("aria-describedby", Pattern.compile("\\bperiod-error\\b"));
+        assertThat(formPage.startDay()).hasAttribute("aria-invalid", "true");
+
         formPage.start("3", "8");
         formPage.end("3", "8");
         assertThat(formPage.dayLength("vormittags")).isVisible();

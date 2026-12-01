@@ -62,12 +62,12 @@
           <div class="company-closure-period__bounds">
             <div>
               <th:block
-                th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='start', hintId=${hintId}, required=${required})}"
+                th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='start', hintId=${hintId}, periodErrorId=${hasErrors} ? |${idPrefix}period-error| : null, required=${required})}"
               ></th:block>
             </div>
             <div>
               <th:block
-                th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='end', hintId=${hintId}, required=${required})}"
+                th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='end', hintId=${hintId}, periodErrorId=${hasErrors} ? |${idPrefix}period-error| : null, required=${required})}"
               ></th:block>
             </div>
           </div>
@@ -78,8 +78,9 @@
       </th:block>
     </th:block>
 
-    <!--/* day and month of the start or the end of a period, bound is 'start' or 'end' */-->
-    <th:block th:fragment="month-day(path, idPrefix, bound, hintId, required)">
+    <!--/* day and month of the start or the end of a period, bound is 'start' or 'end', periodErrorId the id of the
+           error of the whole period or null */-->
+    <th:block th:fragment="month-day(path, idPrefix, bound, hintId, periodErrorId, required)">
       <th:block
         th:with="
           field=|${path}period.${bound}|,
@@ -117,8 +118,8 @@
                 th:field="*{__${dayField}__}"
                 th:errorclass="error"
                 th:classappend="${hasErrors} ? 'error'"
-                th:aria-invalid="${hasErrors or hasDayErrors} ? 'true'"
-                th:aria-describedby="${#strings.trim((hintId ?: '') + (hasErrors ? ' ' + groupId + '-error' : '') + (hasDayErrors ? ' ' + groupId + '-day-error' : ''))}"
+                th:aria-invalid="${hasErrors or hasDayErrors or periodErrorId != null} ? 'true'"
+                th:aria-describedby="${#strings.trim((hintId ?: '') + (periodErrorId != null ? ' ' + periodErrorId : '') + (hasErrors ? ' ' + groupId + '-error' : '') + (hasDayErrors ? ' ' + groupId + '-day-error' : ''))}"
                 th:data-test-id="${path == ''} ? |company-closure-${bound}-day|"
               />
               <p th:id="|${groupId}-day-error|" class="uv-form__input-error" th:if="${hasDayErrors}">
@@ -142,8 +143,8 @@
                 th:field="*{__${monthField}__}"
                 th:errorclass="error"
                 th:classappend="${hasErrors} ? 'error'"
-                th:aria-invalid="${hasErrors or hasMonthErrors} ? 'true'"
-                th:aria-describedby="${#strings.trim((hintId ?: '') + (hasErrors ? ' ' + groupId + '-error' : '') + (hasMonthErrors ? ' ' + groupId + '-month-error' : ''))}"
+                th:aria-invalid="${hasErrors or hasMonthErrors or periodErrorId != null} ? 'true'"
+                th:aria-describedby="${#strings.trim((hintId ?: '') + (periodErrorId != null ? ' ' + periodErrorId : '') + (hasErrors ? ' ' + groupId + '-error' : '') + (hasMonthErrors ? ' ' + groupId + '-month-error' : ''))}"
                 th:data-test-id="${path == ''} ? |company-closure-${bound}-month|"
               />
               <p th:id="|${groupId}-month-error|" class="uv-form__input-error" th:if="${hasMonthErrors}">
