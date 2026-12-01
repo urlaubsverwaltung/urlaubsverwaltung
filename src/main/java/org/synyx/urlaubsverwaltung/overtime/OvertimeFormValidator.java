@@ -123,7 +123,8 @@ public class OvertimeFormValidator implements Validator {
                 return;
             }
 
-            Duration leftOvertime = overtimeService.getLeftOvertimeForPerson(overtimeFormDto.getPerson());
+            final Duration currentOvertime = overtimeService.getLeftOvertimeForPerson(overtimeFormDto.getPerson());
+            Duration leftOvertime = currentOvertime;
 
             final Long overtimeRecordId = overtimeFormDto.getId();
             if (overtimeRecordId != null) {
@@ -136,10 +137,12 @@ public class OvertimeFormValidator implements Validator {
             final BigInteger leftOvertimeInSeconds = BigInteger.valueOf(leftOvertime.getSeconds());
             final BigInteger numberOfHoursInSeconds = BigInteger.valueOf(numberOfHours.getSeconds());
             final BigInteger totalSeconds = leftOvertimeInSeconds.add(numberOfHoursInSeconds);
+            // a balance outside the limits may still move towards them, e.g. reducing overtime above the maximum
+            final BigInteger currentSeconds = BigInteger.valueOf(currentOvertime.getSeconds());
 
             // left overtime + overtime record must not be greater than maximum overtime
             final BigInteger maxSeconds = BigInteger.valueOf(maximumOvertime.getSeconds());
-            if (totalSeconds.compareTo(maxSeconds) > 0) {
+            if (totalSeconds.compareTo(maxSeconds) > 0 && totalSeconds.compareTo(currentSeconds) > 0) {
                 // maxOvertime is an Integer -> save to extract hours here
                 errors.reject(ERROR_MAX_OVERTIME, new Object[]{maximumOvertime.toHours()}, null);
             }
@@ -147,7 +150,7 @@ public class OvertimeFormValidator implements Validator {
             // left overtime + overtime record must be greater than minimum overtime
             // are missing hours (means negative)
             final BigInteger minNegatedSeconds = BigInteger.valueOf(minimumOvertime.negated().getSeconds());
-            if (totalSeconds.compareTo(minNegatedSeconds) < 0) {
+            if (totalSeconds.compareTo(minNegatedSeconds) < 0 && totalSeconds.compareTo(currentSeconds) < 0) {
                 // minimumOvertime is an Integer -> save to extract hours here
                 errors.reject(ERROR_MIN_OVERTIME, new Object[]{minimumOvertime.toHours()}, null);
             }
