@@ -420,7 +420,65 @@ class OvertimeFormDtoValidatorTest {
         verify(overtimeService).getLeftOvertimeForPerson(overtimeFormDto.getPerson());
     }
 
+    @Test
+    void ensureCanReduceOvertimeIfMaximumOvertimeIsAlreadyExceeded() {
+        final Settings settings = new Settings();
+        settings.getOvertimeSettings().setOvertimeActive(true);
+        settings.getOvertimeSettings().setOvertimeReductionWithoutApplicationActive(true);
+        settings.getOvertimeSettings().setMaximumOvertime(100);
+        when(settingsService.getSettings()).thenReturn(settings);
+
+        when(overtimeService.getLeftOvertimeForPerson(any(Person.class))).thenReturn(Duration.ofHours(120));
+
+        final OvertimeFormDto overtimeFormDto = validOvertimeFormDto();
+        overtimeFormDto.setReduce(true);
+        overtimeFormDto.setHours(BigDecimal.valueOf(5));
+        overtimeFormDto.setMinutes(0);
+
+        sut.validate(overtimeFormDto, errors);
+        verifyNoInteractions(errors);
+    }
+
+    @Test
+    void ensureCanAddOvertimeIfMinimumOvertimeIsAlreadyExceeded() {
+        final Settings settings = new Settings();
+        settings.getOvertimeSettings().setOvertimeActive(true);
+        settings.getOvertimeSettings().setMinimumOvertime(10);
+        when(settingsService.getSettings()).thenReturn(settings);
+
+        when(overtimeService.getLeftOvertimeForPerson(any(Person.class))).thenReturn(Duration.ofHours(-15));
+
+        final OvertimeFormDto overtimeFormDto = validOvertimeFormDto();
+        overtimeFormDto.setHours(BigDecimal.valueOf(2));
+        overtimeFormDto.setMinutes(0);
+
+        sut.validate(overtimeFormDto, errors);
+        verifyNoInteractions(errors);
+    }
+
     // Validate changes in existing overtime record --------------------------------------------------------------------
+
+    @Test
+    void ensureCanNotEditOvertimeRecordRaisingOvertimeThatAlreadyExceedsMaximum() {
+        final Settings settings = new Settings();
+        settings.getOvertimeSettings().setOvertimeActive(true);
+        settings.getOvertimeSettings().setMaximumOvertime(100);
+        when(settingsService.getSettings()).thenReturn(settings);
+
+        when(overtimeService.getLeftOvertimeForPerson(any(Person.class))).thenReturn(Duration.ofHours(120));
+
+        final OvertimeFormDto overtimeFormDto = validOvertimeFormDto();
+        overtimeFormDto.setHours(BigDecimal.valueOf(3));
+        overtimeFormDto.setMinutes(0);
+        overtimeFormDto.setId(42L);
+
+        when(overtimeService.getOvertimeById(any(OvertimeId.class)))
+            .thenReturn(Optional.of(anyOvertime(new OvertimeId(42L), Duration.ofHours(2))));
+
+        sut.validate(overtimeFormDto, errors);
+        verify(errors).reject("overtime.data.numberOfHours.error.maxOvertime", new Object[]{100L}, null);
+    }
+
     @Test
     void foo() {
         final Person person = new Person();
