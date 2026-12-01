@@ -259,6 +259,8 @@
   display: flex;
   flex-direction: column;
   gap: --spacing(2);
+  /* a fieldset does not shrink below its content by default */
+  min-width: 0;
 }
 
 .company-closure-period__bounds {
@@ -276,6 +278,7 @@
   display: flex;
   flex-direction: column;
   gap: --spacing(2);
+  min-width: 0;
 }
 
 .company-closure-month-day__fields {
@@ -283,7 +286,9 @@
   gap: --spacing(4);
 }
 
+/* a floated legend is an ordinary flex item: it gets the gap and gives the baseline the row label aligns to */
 .company-closure-month-day__bound {
+  float: inline-start;
   font-weight: var(--font-weight-bold);
 }
 
