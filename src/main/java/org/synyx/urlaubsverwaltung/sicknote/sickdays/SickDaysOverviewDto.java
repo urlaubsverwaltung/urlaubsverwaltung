@@ -1,6 +1,7 @@
 package org.synyx.urlaubsverwaltung.sicknote.sickdays;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 
 public record SickDaysOverviewDto(
     long personId,
@@ -13,8 +14,17 @@ public record SickDaysOverviewDto(
     BigDecimal amountSickDays,
     BigDecimal amountSickDaysWithAUB,
     BigDecimal amountChildSickDays,
-    BigDecimal amountChildSickDaysWithAUB
+    BigDecimal amountChildSickDaysWithAUB,
+    BemEligibilityDto bemEligibility
 ) {
+
+    /**
+     * @param since                  day on which the person became eligible for a BEM
+     * @param continuousCalendarDays calendar days of the longest continuous incapacity, {@code null} if not eligible by it
+     * @param repeatedWeeks          weeks of incapacity, {@code null} if not eligible by them
+     */
+    public record BemEligibilityDto(LocalDate since, Long continuousCalendarDays, BigDecimal repeatedWeeks) {
+    }
 
     public static SickDaysOverviewDto.Builder builder() {
         return new Builder();
@@ -32,6 +42,7 @@ public record SickDaysOverviewDto(
         private BigDecimal amountSickDaysWithAU;
         private BigDecimal amountChildSickDays;
         private BigDecimal amountChildSickDaysWithAU;
+        private BemEligibilityDto bemEligibility;
 
         public Builder personId(long personId) {
             this.personId = personId;
@@ -88,10 +99,15 @@ public record SickDaysOverviewDto(
             return this;
         }
 
+        public Builder bemEligibility(BemEligibilityDto bemEligibility) {
+            this.bemEligibility = bemEligibility;
+            return this;
+        }
+
         public SickDaysOverviewDto build() {
             return new SickDaysOverviewDto(personId, personAvatarUrl, personnelNumber, personFirstName, personLastName,
                 personNiceName, personInitials, amountSickDays, amountSickDaysWithAU, amountChildSickDays,
-                amountChildSickDaysWithAU);
+                amountChildSickDaysWithAU, bemEligibility);
         }
     }
 }

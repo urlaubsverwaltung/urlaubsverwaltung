@@ -23,11 +23,17 @@ import org.springframework.test.web.servlet.assertj.MockMvcTester;
 import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
+import org.synyx.urlaubsverwaltung.person.Role;
+import org.synyx.urlaubsverwaltung.department.DepartmentService;
+import org.synyx.urlaubsverwaltung.settings.SettingsService;
+import org.springframework.security.access.AccessDeniedException;
+import org.junit.jupiter.params.provider.EnumSource;
 import org.synyx.urlaubsverwaltung.search.PageableSearchQuery;
 import org.synyx.urlaubsverwaltung.search.SearchContext;
 import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
 import org.synyx.urlaubsverwaltung.search.PersonSuggestionUrlStrategy;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNote;
+import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNotePermissionEvaluator;
 import org.synyx.urlaubsverwaltung.sicknote.sicknotetype.SickNoteType;
 import org.synyx.urlaubsverwaltung.web.DateFormatAware;
 import org.synyx.urlaubsverwaltung.web.FilterPeriod;
@@ -61,6 +67,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.data.domain.Sort.Direction.ASC;
@@ -98,8 +105,9 @@ class SickDaysOverviewViewControllerTest {
         pageableProperties.setPageParameter("page");
         lenient().when(dataWebProperties.getPageable()).thenReturn(pageableProperties);
 
+        final SickNotePermissionEvaluator sickNotePermissionEvaluator = new SickNotePermissionEvaluator(mock(DepartmentService.class), mock(SettingsService.class));
         sut = new SickDaysOverviewViewController(sickDaysStatisticsService, personService, dateFormatAware,
-            personSearchUiFragmentSupplier, dataWebProperties, clock);
+            personSearchUiFragmentSupplier, dataWebProperties, sickNotePermissionEvaluator, clock);
     }
 
     @Nested
@@ -145,6 +153,8 @@ class SickDaysOverviewViewControllerTest {
     @Test
     void ensureErrorHandlingWhenStartDateIsAfterToDate() {
 
+        when(personService.getSignedInUser()).thenReturn(new Person());
+
         final Locale locale = Locale.GERMAN;
         final int year = clockYear();
 
@@ -184,6 +194,8 @@ class SickDaysOverviewViewControllerTest {
     @Test
     void ensureErrorHandlingWhenPeriodIsLongerThanThreeYears() {
 
+        when(personService.getSignedInUser()).thenReturn(new Person());
+
         final Locale locale = Locale.GERMAN;
 
         final String fromDateIsoString = "2026-01-01";
@@ -216,6 +228,8 @@ class SickDaysOverviewViewControllerTest {
     @MethodSource("dateInputAndIsoDateTuple")
     void correctlyMapsCustomFormatOfFromDate(String givenDateString, LocalDate givenDate) {
 
+        when(personService.getSignedInUser()).thenReturn(new Person());
+
         final Locale locale = Locale.GERMAN;
         final int year = clockYear();
 
@@ -241,6 +255,8 @@ class SickDaysOverviewViewControllerTest {
     @ParameterizedTest
     @MethodSource("dateInputAndIsoDateTuple")
     void correctlyMapsCustomFormatOfToDate(String givenDateString, LocalDate givenDate) {
+
+        when(personService.getSignedInUser()).thenReturn(new Person());
 
         final Locale locale = Locale.GERMAN;
 
@@ -270,6 +286,8 @@ class SickDaysOverviewViewControllerTest {
 
     @Test
     void correctlySetsDefaultFilterInViewModel() {
+
+        when(personService.getSignedInUser()).thenReturn(new Person());
 
         final int year = Year.now(clock).getValue();
 
@@ -390,9 +408,9 @@ class SickDaysOverviewViewControllerTest {
             .extractingByKey("statisticsPagination")
             .extracting("page")
             .extracting("content", as(InstanceOfAssertFactories.LIST))
-            .contains(new SickDaysOverviewDto(1L, "", "0000001337", "FirstName one", "LastName one", "FirstName one LastName one", "FO", BigDecimal.valueOf(15), BigDecimal.valueOf(6), ZERO, ZERO))
-            .contains(new SickDaysOverviewDto(2L, "", "0000000042", "FirstName two", "LastName two", "FirstName two LastName two", "FT", ZERO, ZERO, BigDecimal.valueOf(19), BigDecimal.valueOf(5)))
-            .contains(new SickDaysOverviewDto(3L, "", "0000000021", "FirstName three", "LastName three", "FirstName three LastName three", "FT", ZERO, ZERO, ZERO, ZERO));
+            .contains(new SickDaysOverviewDto(1L, "", "0000001337", "FirstName one", "LastName one", "FirstName one LastName one", "FO", BigDecimal.valueOf(15), BigDecimal.valueOf(6), ZERO, ZERO, null))
+            .contains(new SickDaysOverviewDto(2L, "", "0000000042", "FirstName two", "LastName two", "FirstName two LastName two", "FT", ZERO, ZERO, BigDecimal.valueOf(19), BigDecimal.valueOf(5), null))
+            .contains(new SickDaysOverviewDto(3L, "", "0000000021", "FirstName three", "LastName three", "FirstName three LastName three", "FT", ZERO, ZERO, ZERO, ZERO, null));
     }
 
     @Test
@@ -468,6 +486,160 @@ class SickDaysOverviewViewControllerTest {
             .hasViewName("sicknote/sick_days")
             .model()
             .containsEntry("showPersonnelNumberColumn", false);
+    }
+
+    @Test
+    void ensureBemFilterIsOfferedToPersonsAllowedToViewTheSickNotesOfAllPersons() {
+
+        final Person office = new Person();
+        office.setId(1L);
+        office.setPermissions(List.of(USER, OFFICE));
+        when(personService.getSignedInUser()).thenReturn(office);
+        when(sickDaysStatisticsService.getAll(eq(office), any(), any(), any())).thenReturn(new PageImpl<>(List.of()));
+
+        final MvcTestResult result = mockmvc().get().uri("/web/sickdays").exchange();
+
+        assertThat(result)
+            .hasStatusOk()
+            .model()
+            .containsEntry("bem", false)
+            .containsEntry("bemFilterAllowed", true);
+    }
+
+    @Test
+    void ensureBemFilterWithoutPeriodStartsWithTheLastTwelveMonths() {
+
+        final Person office = new Person();
+        office.setId(1L);
+        office.setPermissions(List.of(USER, OFFICE));
+        when(personService.getSignedInUser()).thenReturn(office);
+
+        // twelve months, today included
+        final LocalDate today = LocalDate.now(clock);
+        final LocalDate twelveMonthsAgo = today.minusYears(1).plusDays(1);
+        when(sickDaysStatisticsService.getAllBemEligible(eq(office), eq(twelveMonthsAgo), eq(today), any())).thenReturn(new PageImpl<>(List.of()));
+
+        final MvcTestResult result = mockmvc().get().uri("/web/sickdays").param("bem", "true").exchange();
+
+        assertThat(result)
+            .hasStatusOk()
+            .model()
+            .containsEntry("period", new FilterPeriod(twelveMonthsAgo, today))
+            .containsEntry("bemPeriodLongerThanAYear", false);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "SICK_NOTE_VIEW"})
+    void ensureBemFilterIsNotOfferedToPersonsNotAllowedToViewTheSickNotesOfAllPersons(Role role) {
+
+        final Person person = new Person();
+        person.setId(1L);
+        person.setPermissions(List.of(USER, role));
+        when(personService.getSignedInUser()).thenReturn(person);
+        when(sickDaysStatisticsService.getAll(eq(person), any(), any(), any())).thenReturn(new PageImpl<>(List.of()));
+
+        final MvcTestResult result = mockmvc().get().uri("/web/sickdays").exchange();
+
+        assertThat(result)
+            .hasStatusOk()
+            .model()
+            .containsEntry("bemFilterAllowed", false);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "SICK_NOTE_VIEW"})
+    void ensureBemFilterIsForbiddenForPersonsNotAllowedToViewTheSickNotesOfAllPersons(Role role) {
+
+        final Person person = new Person();
+        person.setId(1L);
+        person.setPermissions(List.of(USER, role));
+        when(personService.getSignedInUser()).thenReturn(person);
+
+        final MvcTestResult result = mockmvc().get().uri("/web/sickdays").param("bem", "true").exchange();
+
+        assertThat(result).hasFailed().failure().hasCauseInstanceOf(AccessDeniedException.class);
+        verifyNoInteractions(sickDaysStatisticsService);
+    }
+
+    @Test
+    void ensureBemFilterShowsEligiblePersonsWithReasonAndSince() {
+
+        final Locale locale = Locale.GERMAN;
+
+        final Person office = new Person();
+        office.setId(1L);
+        office.setPermissions(List.of(USER, OFFICE));
+        when(personService.getSignedInUser()).thenReturn(office);
+
+        final Person person = new Person();
+        person.setId(2L);
+        person.setFirstName("Anna");
+        person.setLastName("Doe");
+
+        final LocalDate requestStartDate = LocalDate.of(2018, DECEMBER, 2);
+        final LocalDate requestEndDate = LocalDate.of(2019, DECEMBER, 1);
+        when(dateFormatAware.parse(requestStartDate.toString(), locale)).thenReturn(Optional.of(requestStartDate));
+        when(dateFormatAware.parse(requestEndDate.toString(), locale)).thenReturn(Optional.of(requestEndDate));
+
+        final BemEligibility bemEligibility = new BemEligibility(43, LocalDate.of(2019, APRIL, 13), new BigDecimal("6.142857"), LocalDate.of(2019, APRIL, 12));
+        final SickDaysDetailedStatistics statistics = new SickDaysDetailedStatistics("", person, List.of(), List.of(), bemEligibility);
+
+        final PageableSearchQuery pageableSearchQuery = new PageableSearchQuery(PageRequest.of(2, 50, Sort.by(ASC, "person.firstName")), "");
+        when(sickDaysStatisticsService.getAllBemEligible(office, requestStartDate, requestEndDate, pageableSearchQuery))
+            .thenReturn(new PageImpl<>(List.of(statistics)));
+
+        final MvcTestResult result = mockmvc().get()
+            .uri("/web/sickdays")
+            .locale(locale)
+            .param("bem", "true")
+            .param("from", requestStartDate.toString())
+            .param("to", requestEndDate.toString())
+            .param("page", "2")
+            .param("size", "50")
+            .exchange();
+
+        final SickDaysOverviewDto.BemEligibilityDto expectedBemEligibility =
+            new SickDaysOverviewDto.BemEligibilityDto(LocalDate.of(2019, APRIL, 12), 43L, new BigDecimal("6.1"));
+
+        assertThat(result)
+            .hasStatusOk()
+            .model()
+            .containsEntry("bem", true)
+            .containsEntry("bemPeriodLongerThanAYear", false)
+            .extractingByKey("statisticsPagination")
+            .extracting("page")
+            .extracting("content", as(InstanceOfAssertFactories.LIST))
+            .containsExactly(new SickDaysOverviewDto(2L, "", "", "Anna", "Doe", "Anna Doe", "AD", ZERO, ZERO, ZERO, ZERO, expectedBemEligibility));
+    }
+
+    @Test
+    void ensureBemFilterHintsAtAPeriodLongerThanAYear() {
+
+        final Locale locale = Locale.GERMAN;
+
+        final Person office = new Person();
+        office.setId(1L);
+        office.setPermissions(List.of(USER, OFFICE));
+        when(personService.getSignedInUser()).thenReturn(office);
+
+        final LocalDate requestStartDate = LocalDate.of(2018, DECEMBER, 1);
+        final LocalDate requestEndDate = LocalDate.of(2019, DECEMBER, 1);
+        when(dateFormatAware.parse(requestStartDate.toString(), locale)).thenReturn(Optional.of(requestStartDate));
+        when(dateFormatAware.parse(requestEndDate.toString(), locale)).thenReturn(Optional.of(requestEndDate));
+        when(sickDaysStatisticsService.getAllBemEligible(eq(office), eq(requestStartDate), eq(requestEndDate), any())).thenReturn(new PageImpl<>(List.of()));
+
+        final MvcTestResult result = mockmvc().get()
+            .uri("/web/sickdays")
+            .locale(locale)
+            .param("bem", "true")
+            .param("from", requestStartDate.toString())
+            .param("to", requestEndDate.toString())
+            .exchange();
+
+        assertThat(result)
+            .hasStatusOk()
+            .model()
+            .containsEntry("bemPeriodLongerThanAYear", true);
     }
 
     private Pageable defaultSickDaysPageable() {

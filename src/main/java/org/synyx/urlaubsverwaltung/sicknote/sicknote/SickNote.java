@@ -107,6 +107,10 @@ public final class SickNote {
         return status;
     }
 
+    public WorkingTimeCalendar getWorkingTimeCalendar() {
+        return workingTimeCalendar;
+    }
+
     public BigDecimal getWorkDays() {
         return workingTime(workingTimeCalendar, new DateRange(getStartDate(), getEndDate()), getDayLength());
     }

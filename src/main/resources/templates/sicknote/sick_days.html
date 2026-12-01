@@ -77,7 +77,7 @@
         </th:block>
       </div>
 
-      <div class="flex flex-col @3xl/main:flex-row gap-4">
+      <div class="flex flex-col @3xl/main:flex-row @3xl/main:items-start gap-4">
         <div
           class="flex flex-col @3xl/main:grid @3xl/main:grid-rows-2 @5xl/main:flex @5xl/main:flex-row gap-4 @3xl/main:gap-2"
         >
@@ -100,6 +100,7 @@
               id="form-date-from-to"
             >
               <div id="statistics-filter-inputs">
+                <input th:if="${bem}" type="hidden" name="bem" value="true" />
                 <input type="hidden" name="sort" th:value="${sortQuery}" />
                 <input type="hidden" name="query" th:value="${query}" />
               </div>
@@ -142,6 +143,7 @@
             data-turbo-action="advance"
           >
             <div id="statistics-form-query-inputs">
+              <input th:if="${bem}" type="hidden" name="bem" value="true" />
               <input type="hidden" name="from" th:value="${period.startDateIsoValue}" />
               <input type="hidden" name="to" th:value="${period.endDateIsoValue}" />
               <input type="hidden" name="size" th:value="${statisticsPagination.page.size}" />
@@ -177,7 +179,35 @@
             </div>
           </form>
         </div>
-        <div class="@3xl/main:ml-auto">
+        <div class="@3xl/main:ml-auto flex flex-col gap-4 @7xl/main:flex-row">
+          <form th:if="${bemFilterAllowed}" action="#" th:action="@{/web/sickdays}" method="get">
+            <div id="statistics-form-filter-inputs">
+              <!-- without a period the BEM filter starts with the last twelve months, deselecting it keeps the period -->
+              <th:block th:if="${bem}">
+                <input type="hidden" name="from" th:value="${period.startDateIsoValue}" />
+                <input type="hidden" name="to" th:value="${period.endDateIsoValue}" />
+              </th:block>
+              <input type="hidden" name="size" th:value="${statisticsPagination.page.size}" />
+              <input type="hidden" name="sort" th:value="${sortQuery}" />
+              <input type="hidden" name="query" th:value="${query}" />
+            </div>
+            <div class="flex flex-col @3xl/main:flex-row @3xl/main:items-center @3xl/main:gap-2">
+              <label for="filter-select" th:text="|#{sicknotes.daysOverview.filter.label}:|">Filter:</label>
+              <select
+                id="filter-select"
+                name="bem"
+                th:replace="~{fragments/select::one(id='filter-select', name='bem', options=~{::filter-select-options}, autosubmit='filter-submit', className='@7xl/main:w-max')}"
+              >
+                <th:block th:ref="filter-select-options">
+                  <option value="false" th:selected="${!bem}" th:text="#{sicknotes.daysOverview.filter.all}"></option>
+                  <option value="true" th:selected="${bem}" th:text="#{sicknotes.daysOverview.bem.filter}"></option>
+                </th:block>
+              </select>
+              <button type="submit" id="filter-submit" class="button-main" th:text="#{action.confirm}" data-js-hidden>
+                Bestätigen
+              </button>
+            </div>
+          </form>
           <form
             action="#"
             th:action="@{/web/sickdays}"
@@ -186,6 +216,7 @@
             data-turbo-action="advance"
           >
             <div id="statistics-form-sort-inputs">
+              <input th:if="${bem}" type="hidden" name="bem" value="true" />
               <input type="hidden" name="from" th:value="${period.startDateIsoValue}" />
               <input type="hidden" name="to" th:value="${period.endDateIsoValue}" />
               <input type="hidden" name="size" th:value="${statisticsPagination.page.size}" />
@@ -243,6 +274,9 @@
           <turbo-stream target="pagination" action="replace">
             <template th:insert="~{::#pagination}"></template>
           </turbo-stream>
+          <turbo-stream th:if="${bemFilterAllowed}" target="statistics-form-filter-inputs" action="replace">
+            <template th:insert="~{::#statistics-form-filter-inputs}"></template>
+          </turbo-stream>
           <turbo-stream target="pagination-form-size-inputs" action="replace">
             <template th:insert="~{::#pagination-form-size-inputs}"></template>
           </turbo-stream>
@@ -252,6 +286,11 @@
         </th:block>
 
         <div th:if="${errorPeriod}" th:text="#{__${errorPeriod}__}" class="mt-8 alert alert-danger"></div>
+        <div
+          th:if="${bem and bemPeriodLongerThanAYear and errorPeriod == null}"
+          th:text="#{sicknotes.daysOverview.bem.periodLongerThanAYear}"
+          class="mt-8 alert alert-warning"
+        ></div>
 
         <table
           th:unless="${errorPeriod}"
@@ -279,6 +318,7 @@
               <th scope="col" th:text="#{sicknotes.daysOverview.sickDays.title}"></th>
               <th scope="col" th:text="#{sicknotes.daysOverview.sickDays.child.title}"></th>
               <th scope="col" class="hidden"><!-- placeholder for sick days column in xs screen--></th>
+              <th scope="col" th:if="${bem}" th:text="#{sicknotes.daysOverview.bem.title}"></th>
             </tr>
           </thead>
           <tbody>
@@ -401,6 +441,34 @@
                     )
                   </th:block>
                 </div>
+                <div
+                  th:if="${bem}"
+                  class="mt-2"
+                  th:insert="~{::bem-eligibility(${sickDaysStatistic.bemEligibility})}"
+                ></div>
+              </td>
+              <td
+                th:if="${bem}"
+                th:with="eligibility=${sickDaysStatistic.bemEligibility}"
+                class="hidden @3xl/main:table-cell"
+              >
+                <div
+                  th:fragment="bem-eligibility(eligibility)"
+                  th:with="since=${{eligibility.since}}"
+                  th:object="${eligibility}"
+                >
+                  <span th:text="#{sicknotes.daysOverview.bem.since(${since})}"></span>
+                  <p class="list-table--second-row flex flex-col">
+                    <span
+                      th:if="*{continuousCalendarDays != null}"
+                      th:text="#{sicknotes.daysOverview.bem.continuous(*{continuousCalendarDays})}"
+                    ></span>
+                    <span
+                      th:if="*{repeatedWeeks != null}"
+                      th:text="#{sicknotes.daysOverview.bem.repeated(*{repeatedWeeks})}"
+                    ></span>
+                  </p>
+                </div>
               </td>
             </tr>
           </tbody>
@@ -422,6 +490,7 @@
           data-turbo-action="advance"
         >
           <div id="pagination-form-size-inputs">
+            <input th:if="${bem}" type="hidden" name="bem" value="true" />
             <input type="hidden" name="from" th:value="${period.startDateIsoValue}" />
             <input type="hidden" name="to" th:value="${period.endDateIsoValue}" />
             <input type="hidden" name="sort" th:value="${sortQuery}" />

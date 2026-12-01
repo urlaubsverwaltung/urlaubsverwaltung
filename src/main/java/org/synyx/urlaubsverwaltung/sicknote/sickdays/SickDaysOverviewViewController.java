@@ -7,6 +7,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.web.SortDefault;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -21,6 +22,7 @@ import org.synyx.urlaubsverwaltung.search.HasPersonSearch;
 import org.synyx.urlaubsverwaltung.search.PageableSearchQuery;
 import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
 import org.synyx.urlaubsverwaltung.search.PersonSuggestionUrlStrategy;
+import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNotePermissionEvaluator;
 import org.synyx.urlaubsverwaltung.web.DateFormatAware;
 import org.synyx.urlaubsverwaltung.web.FilterPeriod;
 import org.synyx.urlaubsverwaltung.web.html.HtmlOptgroupDto;
@@ -29,6 +31,7 @@ import org.synyx.urlaubsverwaltung.web.html.HtmlSelectDto;
 import org.synyx.urlaubsverwaltung.web.html.PaginationDto;
 import org.synyx.urlaubsverwaltung.web.html.PaginationPageLinkBuilder.QueryParam;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Year;
@@ -38,6 +41,7 @@ import java.util.Locale;
 import java.util.stream.IntStream;
 
 import static java.net.URLEncoder.encode;
+import static java.math.RoundingMode.HALF_UP;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.temporal.TemporalAdjusters.lastDayOfYear;
 import static java.util.stream.Collectors.joining;
@@ -63,6 +67,7 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
     private final DateFormatAware dateFormatAware;
     private final PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier;
     private final DataWebProperties dataWebProperties;
+    private final SickNotePermissionEvaluator sickNotePermissionEvaluator;
     private final Clock clock;
 
     SickDaysOverviewViewController(
@@ -71,6 +76,7 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
         DateFormatAware dateFormatAware,
         PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier,
         DataWebProperties dataWebProperties,
+        SickNotePermissionEvaluator sickNotePermissionEvaluator,
         Clock clock
     ) {
         this.sickDaysStatisticsService = sickDaysStatisticsService;
@@ -78,6 +84,7 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
         this.dateFormatAware = dateFormatAware;
         this.personSearchUiFragmentSupplier = personSearchUiFragmentSupplier;
         this.dataWebProperties = dataWebProperties;
+        this.sickNotePermissionEvaluator = sickNotePermissionEvaluator;
         this.clock = clock;
     }
 
@@ -98,16 +105,23 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
         @RequestParam(value = "from", defaultValue = "") String from,
         @RequestParam(value = "to", defaultValue = "") String to,
         @RequestParam(value = SEARCH_PARAM, required = false, defaultValue = "") String query,
+        @RequestParam(value = "bem", defaultValue = "false") boolean bem,
         @SortDefault(sort = PersonPageRequest.DEFAULT_PERSON_SORT_KEY, direction = Sort.Direction.ASC) Pageable pageable,
         @RequestHeader(name = "Turbo-Frame", required = false) String turboFrame,
         Model model, Locale locale
     ) {
-        final LocalDate firstDayOfYear = Year.now(clock).atDay(1);
-        final LocalDate startDate = dateFormatAware.parse(from, locale).orElse(firstDayOfYear);
-        final LocalDate endDate = dateFormatAware.parse(to, locale).orElseGet(() -> firstDayOfYear.with(lastDayOfYear()));
+        final LocalDate today = LocalDate.now(clock);
+        final FilterPeriod defaultPeriod = bem ? lastTwelveMonths(today) : calendarYear(today);
+        final LocalDate startDate = dateFormatAware.parse(from, locale).orElse(defaultPeriod.startDate());
+        final LocalDate endDate = dateFormatAware.parse(to, locale).orElse(defaultPeriod.endDate());
         final FilterPeriod period = new FilterPeriod(startDate, endDate);
 
         final Person signedInUser = personService.getSignedInUser();
+
+        final boolean bemFilterAllowed = sickNotePermissionEvaluator.isAllowedToViewSickNotesOfAllPersons(signedInUser);
+        if (bem && !bemFilterAllowed) {
+            throw new AccessDeniedException("Person id=%s is not allowed to filter persons eligible for a BEM".formatted(signedInUser.getId()));
+        }
 
         final Page<SickDaysDetailedStatistics> sickDaysStatisticsPage;
         final List<SickDaysOverviewDto> sickDaysOverviewDtos;
@@ -123,7 +137,11 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
         } else {
 
             final PageableSearchQuery searchQuery = new PageableSearchQuery(pageable, query);
-            sickDaysStatisticsPage = sickDaysStatisticsService.getAll(signedInUser, period.startDate(), period.endDate(), searchQuery);
+            if (bem) {
+                sickDaysStatisticsPage = sickDaysStatisticsService.getAllBemEligible(signedInUser, period.startDate(), period.endDate(), searchQuery);
+            } else {
+                sickDaysStatisticsPage = sickDaysStatisticsService.getAll(signedInUser, period.startDate(), period.endDate(), searchQuery);
+            }
 
             sickDaysOverviewDtos = sickDaysStatisticsPage.stream()
                 .map(statistic -> toSickDaysOverviewDto(statistic, period.startDate(), period.endDate()))
@@ -131,11 +149,15 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
         }
 
         final PageImpl<SickDaysOverviewDto> statisticsPage = new PageImpl<>(sickDaysOverviewDtos, pageable, sickDaysStatisticsPage.getTotalElements());
-        final String pageLinkPrefix = buildPageLinkPrefix(sickDaysStatisticsPage.getPageable(), List.of(
+        final List<QueryParam> pageLinkParameters = new ArrayList<>(List.of(
             new QueryParam("from", from),
             new QueryParam("to", to),
             new QueryParam(SEARCH_PARAM, query)
         ));
+        if (bem) {
+            pageLinkParameters.add(new QueryParam("bem", "true"));
+        }
+        final String pageLinkPrefix = buildPageLinkPrefix(sickDaysStatisticsPage.getPageable(), pageLinkParameters);
 
         model.addAttribute("statisticsPagination", new PaginationDto<>(statisticsPage, pageLinkPrefix, dataWebProperties.getPageable()));
         model.addAttribute("paginationPageNumbers", IntStream.range(0, sickDaysStatisticsPage.getTotalPages()).boxed().toList());
@@ -146,10 +168,14 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
 
         model.addAttribute("query", query);
 
-        model.addAttribute("today", LocalDate.now(clock));
+        model.addAttribute("today", today);
         model.addAttribute("from", period.startDate());
         model.addAttribute("to", period.endDate());
         model.addAttribute("period", period);
+
+        model.addAttribute("bem", bem);
+        model.addAttribute("bemFilterAllowed", bemFilterAllowed);
+        model.addAttribute("bemPeriodLongerThanAYear", !period.endDate().isBefore(period.startDate().plusYears(1)));
 
         model.addAttribute("showPersonnelNumberColumn", personnelNumberAvailable(sickDaysStatisticsPage.getContent()));
 
@@ -160,6 +186,16 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
         } else {
             return "sicknote/sick_days";
         }
+    }
+
+    private static FilterPeriod calendarYear(LocalDate today) {
+        final LocalDate firstDayOfYear = Year.from(today).atDay(1);
+        return new FilterPeriod(firstDayOfYear, firstDayOfYear.with(lastDayOfYear()));
+    }
+
+    private static FilterPeriod lastTwelveMonths(LocalDate today) {
+        // BEM considers twelve months, today included
+        return new FilterPeriod(today.minusYears(1).plusDays(1), today);
     }
 
     private static HtmlSelectDto sortSelectDto(Sort originalPersonSort) {
@@ -211,7 +247,14 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
             .amountSickDaysWithAUB(sickDays.getDays().get(WITH_AUB.name()))
             .amountChildSickDays(childSickDays.getDays().get(TOTAL.name()))
             .amountChildSickNoteDaysWithAUB(childSickDays.getDays().get(WITH_AUB.name()))
+            .bemEligibility(statistics.getBemEligibility().map(SickDaysOverviewViewController::toBemEligibilityDto).orElse(null))
             .build();
+    }
+
+    private static SickDaysOverviewDto.BemEligibilityDto toBemEligibilityDto(BemEligibility bemEligibility) {
+        final Long continuousCalendarDays = bemEligibility.continuousSince() == null ? null : bemEligibility.continuousCalendarDays();
+        final BigDecimal repeatedWeeks = bemEligibility.repeatedSince() == null ? null : bemEligibility.repeatedWeeks().setScale(1, HALF_UP);
+        return new SickDaysOverviewDto.BemEligibilityDto(bemEligibility.since(), continuousCalendarDays, repeatedWeeks);
     }
 
     private boolean personnelNumberAvailable(List<SickDaysDetailedStatistics> sickDaysStatistics) {

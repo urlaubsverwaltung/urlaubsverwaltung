@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.department.DepartmentService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonId;
@@ -19,6 +20,8 @@ import org.synyx.urlaubsverwaltung.search.SortComparator;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNote;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNotePermissionEvaluator;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteService;
+import org.synyx.urlaubsverwaltung.workingtime.WorkingTime;
+import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeService;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -36,6 +39,7 @@ import static java.util.stream.Collectors.toMap;
 import static org.synyx.urlaubsverwaltung.person.PersonPageRequest.PERSON_PREFIX;
 import static org.synyx.urlaubsverwaltung.sicknote.sickdays.SickDays.SickDayType.TOTAL;
 import static org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteStatus.ACTIVE;
+import static org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteStatus.activeStatuses;
 
 @Service
 @Transactional
@@ -51,15 +55,18 @@ public class SickDaysStatisticsService {
     private final PersonBasedataService personBasedataService;
     private final PersonService personService;
     private final SickNotePermissionEvaluator sickNotePermissionEvaluator;
+    private final WorkingTimeService workingTimeService;
 
     @Autowired
     SickDaysStatisticsService(SickNoteService sickNoteService, DepartmentService departmentService, PersonBasedataService personBasedataService,
-                              PersonService personService, SickNotePermissionEvaluator sickNotePermissionEvaluator) {
+                              PersonService personService, SickNotePermissionEvaluator sickNotePermissionEvaluator,
+                              WorkingTimeService workingTimeService) {
         this.sickNoteService = sickNoteService;
         this.departmentService = departmentService;
         this.personBasedataService = personBasedataService;
         this.personService = personService;
         this.sickNotePermissionEvaluator = sickNotePermissionEvaluator;
+        this.workingTimeService = workingTimeService;
     }
 
     /**
@@ -87,7 +94,7 @@ public class SickDaysStatisticsService {
         final Map<PersonId, List<String>> departmentsByPersonId = departmentService.getDepartmentNamesByMembers(relevantMembers);
 
         final List<SickDaysDetailedStatistics> statistics = relevantMembers.stream()
-            .map(member -> toSickDaysDetailedStatistics(member, sickNotesByPerson, basedataByPersonId, departmentsByPersonId))
+            .map(member -> toSickDaysDetailedStatistics(member, sickNotesByPerson, basedataByPersonId, departmentsByPersonId, Map.of()))
             .toList();
 
         if (relevantMembersPage.getPageable().isPaged()) {
@@ -104,13 +111,80 @@ public class SickDaysStatisticsService {
         return new PageImpl<>(content, pageable, relevantMembersPage.getTotalElements());
     }
 
+    /**
+     * Returns a page of the sick notes detailed statistics of the persons eligible for a BEM within the period, see
+     * {@link BemEligibility}. Only a person allowed to view the sick notes of all persons gets them, any other person
+     * an empty page.
+     * <p>
+     * The page is sorted like the one of {@link #getAll(Person, LocalDate, LocalDate, PageableSearchQuery)}. The sick
+     * days of the statistics count the active sick notes only, like there, the eligibility counts submitted ones as well.
+     *
+     * @param person to ask for the statistics
+     * @param from   a specific date
+     * @param to     a specific date
+     * @return page of {@link SickDaysDetailedStatistics} with their {@link BemEligibility}
+     */
+    Page<SickDaysDetailedStatistics> getAllBemEligible(Person person, LocalDate from, LocalDate to, PageableSearchQuery pageableSearchQuery) {
+
+        final Pageable pageable = pageableSearchQuery.getPageable();
+
+        if (!sickNotePermissionEvaluator.isAllowedToViewSickNotesOfAllPersons(person)) {
+            return Page.empty(pageable);
+        }
+
+        final DateRange period = new DateRange(from, to);
+
+        // eligibility is known after the calculation only, all persons are fetched and the page is cut out afterwards
+        final List<Person> persons = personService.getActivePersons(PersonPageRequest.unpaged(), pageableSearchQuery.getQuery()).getContent();
+        final Map<Person, List<SickNote>> sickNotesByPerson = sickNoteService.getForStatesAndPerson(activeStatuses(), persons, from, to).stream()
+            .collect(groupingBy(SickNote::getPerson));
+
+        final List<Person> personsWithSickNotes = persons.stream().filter(sickNotesByPerson::containsKey).toList();
+        final Map<Person, Map<DateRange, WorkingTime>> workingTimesByPerson = workingTimeService.getWorkingTimesByPersonsAndDateRange(personsWithSickNotes, period);
+
+        final Map<Person, BemEligibility> eligibilityByPerson = personsWithSickNotes.stream()
+            .collect(toMap(identity(), sickPerson -> bemEligibility(sickPerson, sickNotesByPerson, workingTimesByPerson, period)));
+
+        final List<Person> eligiblePersons = personsWithSickNotes.stream()
+            .filter(sickPerson -> eligibilityByPerson.get(sickPerson).isEligible())
+            .toList();
+        final List<Long> eligiblePersonIds = eligiblePersons.stream().map(Person::getId).toList();
+        final Map<PersonId, PersonBasedata> basedataByPersonId = personBasedataService.getBasedataByPersonId(eligiblePersonIds);
+        final Map<PersonId, List<String>> departmentsByPersonId = departmentService.getDepartmentNamesByMembers(eligiblePersons);
+
+        final Map<Person, List<SickNote>> activeSickNotesByPerson = sickNotesByPerson.values().stream()
+            .flatMap(List::stream)
+            .filter(sickNote -> sickNote.getStatus() == ACTIVE)
+            .collect(groupingBy(SickNote::getPerson));
+
+        final List<SickDaysDetailedStatistics> statistics = eligiblePersons.stream()
+            .map(eligiblePerson -> toSickDaysDetailedStatistics(eligiblePerson, activeSickNotesByPerson, basedataByPersonId, departmentsByPersonId, eligibilityByPerson))
+            .sorted(new SortComparator<>(SickDaysDetailedStatistics.class, pageable.getSort()))
+            .toList();
+
+        final List<SickDaysDetailedStatistics> content = sortedBySickDays(statistics, pageable.getSort(), from, to).stream()
+            .skip(pageable.getOffset())
+            .limit(pageable.getPageSize())
+            .toList();
+
+        return new PageImpl<>(content, pageable, statistics.size());
+    }
+
+    private static BemEligibility bemEligibility(Person person, Map<Person, List<SickNote>> sickNotesByPerson,
+                                                 Map<Person, Map<DateRange, WorkingTime>> workingTimesByPerson, DateRange period) {
+        final Map<DateRange, WorkingTime> workingTimes = workingTimesByPerson.getOrDefault(person, Map.of());
+        return BemEligibility.of(sickNotesByPerson.get(person), workingTimes, period);
+    }
+
     private static SickDaysDetailedStatistics toSickDaysDetailedStatistics(Person person, Map<Person, List<SickNote>> sickNotesByPerson,
                                                                            Map<PersonId, PersonBasedata> basedataByPersonId,
-                                                                           Map<PersonId, List<String>> departmentsByPersonId) {
+                                                                           Map<PersonId, List<String>> departmentsByPersonId,
+                                                                           Map<Person, BemEligibility> eligibilityByPerson) {
         final PersonId personId = person.getIdAsPersonId();
         final String personnelNumber = basedataByPersonId.getOrDefault(personId, new PersonBasedata(personId, "", "")).personnelNumber();
         final List<String> departments = departmentsByPersonId.getOrDefault(personId, List.of());
-        return new SickDaysDetailedStatistics(personnelNumber, person, sickNotesByPerson.getOrDefault(person, List.of()), departments);
+        final List<SickNote> sickNotes = sickNotesByPerson.getOrDefault(person, List.of());
+        return new SickDaysDetailedStatistics(personnelNumber, person, sickNotes, departments, eligibilityByPerson.get(person));
     }
 
     private static List<SickDaysDetailedStatistics> sortedBySickDays(List<SickDaysDetailedStatistics> statistics, Sort sort, LocalDate from, LocalDate to) {
