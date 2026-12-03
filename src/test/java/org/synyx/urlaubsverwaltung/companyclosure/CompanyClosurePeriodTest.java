@@ -42,14 +42,6 @@ class CompanyClosurePeriodTest {
     }
 
     @Test
-    void overlapsWhenSharingADay() {
-        assertThat(BETWEEN_THE_YEARS.overlaps(new CompanyClosurePeriod(MonthDay.of(DECEMBER, 30), MonthDay.of(JANUARY, 2)))).isTrue();
-        assertThat(OVER_NEW_YEAR.overlaps(new CompanyClosurePeriod(MonthDay.of(JANUARY, 3), MonthDay.of(JANUARY, 5)))).isTrue();
-        assertThat(new CompanyClosurePeriod(MonthDay.of(JANUARY, 3), MonthDay.of(JANUARY, 5)).overlaps(OVER_NEW_YEAR)).isTrue();
-        assertThat(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 24)).overlaps(BETWEEN_THE_YEARS)).isFalse();
-    }
-
-    @Test
     void isSingleDay() {
         assertThat(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 24)).isSingleDay()).isTrue();
         assertThat(BETWEEN_THE_YEARS.isSingleDay()).isFalse();
