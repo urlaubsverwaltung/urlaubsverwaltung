@@ -2,11 +2,13 @@ package org.synyx.urlaubsverwaltung.account;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.config.CronTask;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService;
 import org.synyx.urlaubsverwaltung.companyvacation.CompanyVacationService;
 import org.synyx.urlaubsverwaltung.config.ScheduleLocking;
 
@@ -16,6 +18,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.AdditionalAnswers.returnsSecondArg;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -37,7 +40,8 @@ class TurnOfTheYearAccountUpdaterConfigurationTest {
         final AccountProperties properties = new AccountProperties();
         final TurnOfTheYearAccountUpdaterService service = mock(TurnOfTheYearAccountUpdaterService.class);
         final CompanyVacationService companyVacationService = mock(CompanyVacationService.class);
-        final TurnOfTheYearAccountUpdaterConfiguration sut = new TurnOfTheYearAccountUpdaterConfiguration(properties, service, companyVacationService, scheduleLocking, taskScheduler);
+        final CompanyClosureApplicationService companyClosureApplicationService = mock(CompanyClosureApplicationService.class);
+        final TurnOfTheYearAccountUpdaterConfiguration sut = new TurnOfTheYearAccountUpdaterConfiguration(properties, service, companyVacationService, companyClosureApplicationService, scheduleLocking, taskScheduler);
 
         final ScheduledTaskRegistrar taskRegistrar = new ScheduledTaskRegistrar();
         sut.configureTasks(taskRegistrar);
@@ -53,5 +57,11 @@ class TurnOfTheYearAccountUpdaterConfigurationTest {
         cronTask.getRunnable().run();
         verify(service).updateAccountsForNextPeriod();
         verify(companyVacationService).publishCompanyEvents();
+
+        // the sync follows the account update so the new year's applications see the new accounts
+        final InOrder inOrder = inOrder(service, companyVacationService, companyClosureApplicationService);
+        inOrder.verify(service).updateAccountsForNextPeriod();
+        inOrder.verify(companyVacationService).publishCompanyEvents();
+        inOrder.verify(companyClosureApplicationService).syncAll();
     }
 }

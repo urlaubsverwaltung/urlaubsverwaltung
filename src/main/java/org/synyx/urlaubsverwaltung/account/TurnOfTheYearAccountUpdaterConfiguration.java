@@ -5,6 +5,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.annotation.SchedulingConfigurer;
 import org.springframework.scheduling.config.ScheduledTaskRegistrar;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService;
 import org.synyx.urlaubsverwaltung.companyvacation.CompanyVacationService;
 import org.synyx.urlaubsverwaltung.config.ScheduleLocking;
 import org.synyx.urlaubsverwaltung.tenancy.configuration.single.ConditionalOnSingleTenantMode;
@@ -18,17 +19,20 @@ class TurnOfTheYearAccountUpdaterConfiguration implements SchedulingConfigurer {
     private final ScheduleLocking scheduleLocking;
     private final TaskScheduler taskScheduler;
     private final CompanyVacationService companyVacationService;
+    private final CompanyClosureApplicationService companyClosureApplicationService;
 
     @Autowired
     TurnOfTheYearAccountUpdaterConfiguration(
         AccountProperties accountProperties, TurnOfTheYearAccountUpdaterService turnOfTheYearAccountUpdaterService,
-        CompanyVacationService companyVacationService, ScheduleLocking scheduleLocking, TaskScheduler taskScheduler
+        CompanyVacationService companyVacationService,
+        CompanyClosureApplicationService companyClosureApplicationService, ScheduleLocking scheduleLocking, TaskScheduler taskScheduler
     ) {
         this.accountProperties = accountProperties;
         this.turnOfTheYearAccountUpdaterService = turnOfTheYearAccountUpdaterService;
         this.scheduleLocking = scheduleLocking;
         this.taskScheduler = taskScheduler;
         this.companyVacationService = companyVacationService;
+        this.companyClosureApplicationService = companyClosureApplicationService;
     }
 
     @Override
@@ -38,6 +42,7 @@ class TurnOfTheYearAccountUpdaterConfiguration implements SchedulingConfigurer {
             scheduleLocking.withLock("UpdateAccountsForNextPeriod", () -> {
                 turnOfTheYearAccountUpdaterService.updateAccountsForNextPeriod();
                 companyVacationService.publishCompanyEvents();
+                companyClosureApplicationService.syncAll();
             }),
             accountProperties.getUpdate().getCron()
         );
