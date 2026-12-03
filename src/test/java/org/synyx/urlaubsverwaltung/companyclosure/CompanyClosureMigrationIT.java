@@ -22,7 +22,7 @@ import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 /**
  * Verifies the data migration SQL of {@code changelog-6.24.0-add-company-closure.xml}: the working duration of the
  * settings is converted into the inverse closed day length. And the one of
- * {@code changelog-6.27.0-company-closure-period.xml}: the day of a closure becomes the period of each version.
+ * {@code changelog-6.28.0-company-closure-period.xml}: the day of a closure becomes the period of each version.
  */
 @SpringBootTest
 @Transactional
