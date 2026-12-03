@@ -32,6 +32,7 @@ import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCateg
 import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.OVERTIME;
 import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.SPECIALLEAVE;
 import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeColor.BLUE;
+import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeColor.CYAN;
 import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeColor.YELLOW;
 
 @ExtendWith(MockitoExtension.class)
@@ -368,6 +369,30 @@ class VacationTypeServiceImplTest {
     }
 
     @Test
+    void insertsCompanyVacationType() {
+
+        when(vacationTypeRepository.findAll()).thenReturn(emptyList());
+        when(vacationTypeRepository.saveAll(anyList())).thenReturn(emptyList());
+
+        sut.insertDefaultVacationTypes();
+
+        @SuppressWarnings("unchecked") final ArgumentCaptor<List<VacationTypeEntity>> captor = ArgumentCaptor.forClass(List.class);
+        verify(vacationTypeRepository).saveAll(captor.capture());
+
+        assertThat(captor.getValue())
+            .filteredOn(entity -> "application.data.vacationType.companyvacation".equals(entity.getMessageKey()))
+            .singleElement()
+            .satisfies(entity -> {
+                assertThat(entity.getCategory()).isEqualTo(HOLIDAY);
+                assertThat(entity.getColor()).isEqualTo(CYAN);
+                assertThat(entity.isActive()).isTrue();
+                assertThat(entity.isRequiresApprovalToApply()).isFalse();
+                assertThat(entity.isRequiresApprovalToCancel()).isTrue();
+                assertThat(entity.isVisibleToEveryone()).isTrue();
+            });
+    }
+
+    @Test
     void ensureInsertsOnlyMissingDefaultVacationType() {
 
         when(vacationTypeRepository.findAll()).thenReturn(existingProvidedDefaultsExcept("application.data.vacationType.mobileOffice"));
@@ -418,7 +443,8 @@ class VacationTypeServiceImplTest {
                 "application.data.vacationType.outOfOffice",
                 "application.data.vacationType.training",
                 "application.data.vacationType.employmentBan",
-                "application.data.vacationType.educationalLeave"
+                "application.data.vacationType.educationalLeave",
+                "application.data.vacationType.companyvacation"
             )
             .filter(messageKey -> !messageKey.equals(excludedMessageKey))
             .map(messageKey -> {
