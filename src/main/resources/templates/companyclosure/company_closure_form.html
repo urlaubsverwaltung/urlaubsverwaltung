@@ -127,11 +127,11 @@
               ></th:block>
             </div>
             <div th:if="${companyClosureId == null}" class="uv-form__input-row pt-4">
-              <p id="vacationType-label" class="uv-form__label" th:text="|#{company-closure.data.vacationType}:|">
+              <label for="vacationTypeId" class="uv-form__label" th:text="|#{company-closure.data.vacationType}:|">
                 Abwesenheitsart
-              </p>
+              </label>
               <th:block
-                th:replace="~{companyclosure/company_closure_version_fields::vacation-type(path='', labelId='vacationType-label')}"
+                th:replace="~{companyclosure/company_closure_version_fields::vacation-type(path='')}"
               ></th:block>
             </div>
           </div>
@@ -207,15 +207,11 @@
                   ></th:block>
                 </div>
                 <div class="company-closure-version__vacation-type">
-                  <p
-                    id="newVersion-vacationType-label"
-                    class="uv-form__label"
-                    th:text="|#{company-closure.data.vacationType}:|"
-                  >
+                  <label for="vacationTypeId" class="uv-form__label" th:text="|#{company-closure.data.vacationType}:|">
                     Abwesenheitsart
-                  </p>
+                  </label>
                   <th:block
-                    th:replace="~{companyclosure/company_closure_version_fields::vacation-type(path='', labelId='newVersion-label newVersion-vacationType-label')}"
+                    th:replace="~{companyclosure/company_closure_version_fields::vacation-type(path='')}"
                   ></th:block>
                 </div>
               </div>
@@ -272,15 +268,15 @@
                   ></th:block>
                 </div>
                 <div class="company-closure-version__vacation-type">
-                  <p
-                    th:id="|${idPrefix}-vacationType-label|"
+                  <label
+                    th:for="|${idPrefix}.vacationTypeId|"
                     class="uv-form__label"
                     th:text="|#{company-closure.data.vacationType}:|"
                   >
                     Abwesenheitsart
-                  </p>
+                  </label>
                   <th:block
-                    th:replace="~{companyclosure/company_closure_version_fields::vacation-type(path=${path}, labelId=|${labelId} ${idPrefix}-vacationType-label|)}"
+                    th:replace="~{companyclosure/company_closure_version_fields::vacation-type(path=${path})}"
                   ></th:block>
                 </div>
               </div>

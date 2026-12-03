@@ -293,6 +293,61 @@ class CompanyClosureViewControllerTest {
     }
 
     @Test
+    void editPrefillsTheTypeValidToday() throws Exception {
+        final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null, 42L));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions)));
+
+        final MvcResult result = perform(get("/web/company-closure/1/edit")).andReturn();
+
+        final CompanyClosureFormDto form = (CompanyClosureFormDto) result.getModelAndView().getModel().get("companyClosure");
+        assertThat(form.getVacationTypeId()).isEqualTo(42L);
+    }
+
+    @Test
+    void savesChangedTypeAsNewVersion() throws Exception {
+        givenHolidayType(43L);
+        when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
+        final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null, 42L));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions)));
+
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", CHRISTMAS_EVE)
+            .param("dayLength", "FULL")
+            .param("vacationTypeId", "43")
+            .param("validFrom", "01.01.2027"))
+            .andExpect(redirectedUrl("/web/company-closure"));
+
+        final CompanyClosureVersion newVersion = new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2027, JANUARY, 1), 43L);
+        verify(companyClosureService).updateCompanyClosure(1L, Map.of(), newVersion, null, SIGNED_IN_USER);
+    }
+
+    @Test
+    void savesChangedTypeOfPlannedVersion() throws Exception {
+        givenHolidayType(42L);
+        when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
+        final List<CompanyClosureVersion> versions = List.of(
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2027, JANUARY, 1), 41L));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions)));
+
+        final MockHttpServletRequestBuilder request = withNames(post("/web/company-closure/1/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων");
+        perform(withPeriod(withPeriod(request, "", CHRISTMAS_EVE), "versions[0].", CHRISTMAS_EVE)
+            .param("dayLength", "NOON")
+            .param("versions[0].originalValidFrom", "2027-01-01")
+            .param("versions[0].dayLength", "FULL")
+            .param("versions[0].vacationTypeId", "42")
+            .param("versions[0].validFrom", "01.01.2027"))
+            .andExpect(redirectedUrl("/web/company-closure"));
+
+        final Map<LocalDate, CompanyClosureVersion> changes = Map.of(LocalDate.of(2027, JANUARY, 1), new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2027, JANUARY, 1), 42L));
+        verify(companyClosureService).updateCompanyClosure(1L, changes, null, null, SIGNED_IN_USER);
+    }
+
+    private void givenHolidayType(Long id) {
+        final VacationType<?> holiday = ProvidedVacationType.builder(messageSource()).id(id).category(HOLIDAY).build();
+        when(vacationTypeService.getById(id)).thenReturn(Optional.of(holiday));
+    }
+
+    @Test
     void savesWithoutRenamingWhenNameIsUnchanged() throws Exception {
         when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
         givenChristmasEve();
