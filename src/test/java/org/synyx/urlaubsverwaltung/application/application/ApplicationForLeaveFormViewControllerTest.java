@@ -1395,6 +1395,27 @@ class ApplicationForLeaveFormViewControllerTest {
     }
 
     @Test
+    void newApplicationFormDoesNotOfferCompanyVacation() throws Exception {
+
+        final Locale locale = GERMAN;
+        final VacationType<?> holiday = ProvidedVacationType.builder(messageSourceForVacationType("holiday-key", "holiday", locale))
+            .id(1L).active(true).category(HOLIDAY).messageKey("holiday-key").build();
+        final VacationType<?> companyVacation = ProvidedVacationType.builder(new StaticMessageSource())
+            .id(2L).active(true).category(HOLIDAY).messageKey(ProvidedVacationType.COMPANY_VACATION_MESSAGE_KEY).build();
+
+        final Person person = new Person();
+        when(personService.getSignedInUser()).thenReturn(person);
+        final Account account = new Account(person, LocalDate.of(2014, JANUARY, 1), LocalDate.of(2014, DECEMBER, 31), true, LocalDate.of(2014, APRIL, 1), TEN, TEN, TEN, "comment");
+        when(accountService.getHolidaysAccount(Year.now(clock).getValue(), person)).thenReturn(Optional.of(account));
+        when(settingsService.getSettings()).thenReturn(new Settings());
+        when(vacationTypeService.getActiveVacationTypesWithoutCategory(OVERTIME)).thenReturn(List.of(holiday, companyVacation));
+
+        perform(get("/web/application/new").locale(locale))
+            .andExpect(status().isOk())
+            .andExpect(model().attribute("vacationTypes", contains(hasProperty("id", is(1L)))));
+    }
+
+    @Test
     void editApplicationFormKeepsInactiveVacationTypeOfApplicationSelectable() throws Exception {
 
         final Locale locale = GERMAN;

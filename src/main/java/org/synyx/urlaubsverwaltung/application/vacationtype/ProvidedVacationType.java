@@ -7,6 +7,8 @@ import org.springframework.context.MessageSource;
  */
 public final class ProvidedVacationType extends VacationType<ProvidedVacationType> {
 
+    public static final String COMPANY_VACATION_MESSAGE_KEY = "application.data.vacationType.companyvacation";
+
     private final String messageKey;
 
     private ProvidedVacationType(Builder builder) {
@@ -16,6 +18,11 @@ public final class ProvidedVacationType extends VacationType<ProvidedVacationTyp
 
     public String getMessageKey() {
         return messageKey;
+    }
+
+    @Override
+    public boolean isCompanyVacation() {
+        return COMPANY_VACATION_MESSAGE_KEY.equals(messageKey);
     }
 
     @Override
