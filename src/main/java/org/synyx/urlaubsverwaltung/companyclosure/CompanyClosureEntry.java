@@ -84,6 +84,35 @@ public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale
     }
 
     /**
+     * @return the id of the absence type of the version valid at the given date, empty if the day is not in its period
+     * or the version has no type
+     */
+    public Optional<Long> vacationTypeIdOn(LocalDate date) {
+        if (dayLengthOn(date) == ZERO) {
+            return Optional.empty();
+        }
+        return versionAt(date).map(CompanyClosureVersion::vacationTypeId);
+    }
+
+    /**
+     * @return {@link DayLength#ZERO} for a typed day, its days are given as vacation instead of closed. Otherwise
+     * {@link #dayLengthOn(LocalDate)}.
+     */
+    public DayLength closedDayLengthOn(LocalDate date) {
+        return vacationTypeIdOn(date).isPresent() ? ZERO : dayLengthOn(date);
+    }
+
+    /**
+     * @return the year the occurrence of the closure belongs to the date belongs to: the year before for a date in the
+     * new year part of a period over the new year, the year of the date otherwise
+     */
+    public int occurrenceYear(LocalDate date) {
+        final CompanyClosurePeriod period = periodAt(date);
+        final boolean inNewYearPart = period.crossesNewYear() && !date.isAfter(period.end().atYear(date.getYear()));
+        return inNewYearPart ? date.getYear() - 1 : date.getYear();
+    }
+
+    /**
      * @return the period valid at the given date, the one of the first version before it starts
      */
     public CompanyClosurePeriod periodAt(LocalDate date) {

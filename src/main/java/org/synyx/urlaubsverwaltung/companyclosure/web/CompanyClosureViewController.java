@@ -140,7 +140,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
 
         final Person signedInUser = personService.getSignedInUser();
         companyClosureService.createCompanyClosure(form.getPeriod().toPeriod(), form.getNameByLocale(),
-            form.getDayLength(), form.getValidFrom(), signedInUser);
+            form.getDayLength(), form.getValidFrom(), null, signedInUser);
         redirectAttributes.addFlashAttribute("createdCompanyClosureName", form.nameFor(locale));
 
         return REDIRECT_TO_LIST;

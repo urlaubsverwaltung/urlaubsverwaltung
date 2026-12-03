@@ -39,7 +39,8 @@ public interface CompanyClosureService {
      *                                  starts before the current year, a version would start before the current year,
      *                                  two versions would start at the same date, a period starts or ends on 29.02.,
      *                                  a half day is given for a period of several days, all names are blank or the
-     *                                  resulting closure would overlap another one
+     *                                  resulting closure would overlap another one, or a version that has started
+     *                                  would lose its absence type
      */
     void updateCompanyClosure(Long id, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom,
                               @Nullable CompanyClosureVersion newVersion, @Nullable Map<Locale, String> names,
@@ -60,10 +61,12 @@ public interface CompanyClosureService {
      *                  these languages show a generic name.
      * @param dayLength closed portion of each day, a half day only for a single day period
      * @param validFrom first date the closure applies to, not before the start of the current year
+     * @param vacationTypeId id of the absence type the days are given as vacation with, {@code null} for closed days
      * @param creator   person who creates the closure
+     * @return the id of the new closure
      * @throws IllegalArgumentException if validFrom lies before the current year, the period starts or ends on 29.02.,
      *                                  a half day is given for a period of several days, all names are blank or the
      *                                  closure would overlap another one
      */
-    void createCompanyClosure(CompanyClosurePeriod period, Map<Locale, String> names, DayLength dayLength, LocalDate validFrom, Person creator);
+    Long createCompanyClosure(CompanyClosurePeriod period, Map<Locale, String> names, DayLength dayLength, LocalDate validFrom, @Nullable Long vacationTypeId, Person creator);
 }
