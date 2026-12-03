@@ -497,6 +497,24 @@ class CompanyClosureViewControllerTest {
     }
 
     @Test
+    void unconfirmedCreateWithShortfallShowsHint() throws Exception {
+        final VacationType<?> holiday = ProvidedVacationType.builder(messageSource()).id(42L).category(HOLIDAY).build();
+        when(vacationTypeService.getById(42L)).thenReturn(Optional.of(holiday));
+        givenChristmasEve();
+        final Shortfall shortfall = new Shortfall(SIGNED_IN_USER, 2026, BigDecimal.ONE, BigDecimal.ZERO);
+        when(companyClosureApplicationService.shortfalls(any(CompanyClosureEntry.class), eq(LocalDate.of(2026, JANUARY, 1)))).thenReturn(List.of(shortfall));
+
+        perform(withPeriod(withNames(post("/web/company-closure/new"), "Brückentag", "", "", ""), "", BETWEEN_THE_YEARS)
+            .param("dayLength", "FULL")
+            .param("vacationTypeId", "42")
+            .param("validFrom", "06.11.2026"))
+            .andExpect(redirectedUrl("/web/company-closure/new"))
+            .andExpect(flash().attribute("shortfalls", List.of(shortfall)));
+
+        verify(companyClosureService, never()).createCompanyClosure(any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
     void createWithoutTypeSyncsNothing() throws Exception {
         when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
         givenChristmasEve();

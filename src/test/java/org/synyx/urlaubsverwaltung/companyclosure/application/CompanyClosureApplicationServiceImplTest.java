@@ -345,7 +345,7 @@ class CompanyClosureApplicationServiceImplTest {
 
         final List<Shortfall> shortfalls = sut.shortfalls(ENTRY, JANUARY_FIRST);
 
-        assertThat(shortfalls).containsExactly(new Shortfall(anne, 2026, BigDecimal.valueOf(5), BigDecimal.valueOf(3)));
+        assertThat(shortfalls).containsExactly(new Shortfall(anne, 2026, BigDecimal.valueOf(4), BigDecimal.valueOf(3)));
     }
 
     @Test
@@ -366,6 +366,45 @@ class CompanyClosureApplicationServiceImplTest {
 
         assertThat(sut.shortfalls(untyped, JANUARY_FIRST)).isEmpty();
         verifyNoInteractions(applicationService);
+    }
+
+    @Test
+    void cancelledApplicationsAreCreditedBack() {
+        final Person anne = person(1L);
+        when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
+        givenWorkingMondayToFriday(List.of(anne));
+        final Account account2026 = account(anne, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, DECEMBER, 31));
+        final Account account2027 = account(anne, LocalDate.of(2027, JANUARY, 1), LocalDate.of(2027, DECEMBER, 31));
+        account2026.setExpiryDateLocally(LocalDate.of(2026, APRIL, 1));
+        account2027.setExpiryDateLocally(LocalDate.of(2027, APRIL, 1));
+        when(accountService.getHolidaysAccount(2026, List.of(anne))).thenReturn(List.of(account2026));
+        when(accountService.getHolidaysAccount(2027, List.of(anne))).thenReturn(List.of(account2027));
+        when(vacationDaysService.getVacationDaysLeft(List.of(account2026), Year.of(2026), List.of(account2027)))
+            .thenReturn(Map.of(account2026, left(account2026, 1)));
+        when(vacationDaysService.getVacationDaysLeft(List.of(account2027), Year.of(2027), List.of()))
+            .thenReturn(Map.of(account2027, left(account2027, 10)));
+        final Application existing = new Application();
+        existing.setId(5L);
+        existing.setPerson(anne);
+        existing.setStartDate(LocalDate.of(2026, DECEMBER, 28));
+        existing.setEndDate(LocalDate.of(2026, DECEMBER, 30));
+        existing.setDayLength(FULL);
+        existing.setVacationType(companyVacation);
+        existing.setStatus(ALLOWED);
+        existing.setCompanyClosureId(1L);
+        when(applicationService.getForStatesAndPerson(any(), eq(List.of(anne)), any(), any())).thenReturn(List.of(existing));
+
+        assertThat(sut.shortfalls(ENTRY, JANUARY_FIRST)).isEmpty();
+    }
+
+    @Test
+    void runOverNewYearCountsDaysPerYear() {
+        final Person anne = person(1L);
+        when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
+        givenWorkingMondayToFriday(List.of(anne));
+
+        assertThat(sut.shortfalls(ENTRY, JANUARY_FIRST)).extracting(Shortfall::year, Shortfall::neededDays)
+            .containsExactly(tuple(2026, BigDecimal.valueOf(4)), tuple(2027, BigDecimal.valueOf(1 + 5)));
     }
 
     private static HolidayAccountVacationDays left(Account account, int days) {
