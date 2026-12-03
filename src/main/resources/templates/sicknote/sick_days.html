@@ -180,7 +180,7 @@
           </form>
         </div>
         <div class="@3xl/main:ml-auto flex flex-col gap-4 @7xl/main:flex-row">
-          <form th:if="${bemFilterAllowed}" action="#" th:action="@{/web/sickdays}" method="get">
+          <form th:if="${bemFilterAllowed}" action="#" th:action="@{/web/sickdays}" method="get" data-turbo="false">
             <div id="statistics-form-filter-inputs">
               <!-- without a period the BEM filter starts with the last twelve months, deselecting it keeps the period -->
               <th:block th:if="${bem}">
