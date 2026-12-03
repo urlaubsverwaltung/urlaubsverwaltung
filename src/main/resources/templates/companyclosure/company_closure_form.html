@@ -334,7 +334,7 @@
             </thead>
             <tbody>
               <tr th:each="shortfall : ${shortfalls}">
-                <td th:text="${shortfall.person().niceName}">Marlene Muster</td>
+                <td th:text="${shortfall.personName()}">Marlene Muster</td>
                 <td th:text="${shortfall.year()}">2026</td>
                 <td th:text="${shortfall.neededDays()}">5</td>
                 <td th:text="${shortfall.remainingDays()}">3</td>

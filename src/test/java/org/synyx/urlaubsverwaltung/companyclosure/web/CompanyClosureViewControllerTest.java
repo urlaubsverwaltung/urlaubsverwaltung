@@ -454,7 +454,7 @@ class CompanyClosureViewControllerTest {
             .param("vacationTypeId", "42")
             .param("validFrom", ""))
             .andExpect(redirectedUrl("/web/company-closure/1/edit"))
-            .andExpect(flash().attribute("shortfalls", List.of(shortfall)));
+            .andExpect(flash().attribute("shortfalls", List.of(CompanyClosureShortfallDto.of(shortfall))));
 
         verify(companyClosureService, never()).updateCompanyClosure(any(), any(), any(), any(), any());
     }
@@ -523,7 +523,7 @@ class CompanyClosureViewControllerTest {
             .param("vacationTypeId", "42")
             .param("validFrom", "06.11.2026"))
             .andExpect(redirectedUrl("/web/company-closure/new"))
-            .andExpect(flash().attribute("shortfalls", List.of(shortfall)));
+            .andExpect(flash().attribute("shortfalls", List.of(CompanyClosureShortfallDto.of(shortfall))));
 
         verify(companyClosureService, never()).createCompanyClosure(any(), any(), any(), any(), any(), any());
     }
