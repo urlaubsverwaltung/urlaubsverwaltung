@@ -55,7 +55,7 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
 
         final Person office = personService.create("office", "Marlene", "Muster", "muster@example.org", List.of(), List.of(USER, OFFICE));
 
-        sut.changeCompanyClosure(christmasEveId(), CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 24)), FULL, year.atDay(1), office);
+        sut.updateCompanyClosure(christmasEveId(), Map.of(), new CompanyClosureVersion(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 24)), FULL, year.atDay(1)), null, office);
 
         final LocalDate christmasEve = year.atMonthDay(MonthDay.of(DECEMBER, 24));
         final LocalDate lastYearsChristmasEve = year.minusYears(1).atMonthDay(MonthDay.of(DECEMBER, 24));
@@ -74,7 +74,7 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
         final Year year = Year.now();
         final Person office = personService.create("office", "Marlene", "Muster", "muster@example.org", List.of(), List.of(USER, OFFICE));
         final Person admin = personService.create("admin", "Max", "Muster", "max@example.org", List.of(), List.of(USER, OFFICE));
-        sut.changeCompanyClosure(christmasEveId(), CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 24)), FULL, year.atDay(1), office);
+        sut.updateCompanyClosure(christmasEveId(), Map.of(), new CompanyClosureVersion(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 24)), FULL, year.atDay(1)), null, office);
 
         personService.delete(office.getIdAsPersonId(), admin.getIdAsPersonId());
 
@@ -93,7 +93,7 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
     void renamePersistsNamesPerLanguage() {
         final Person office = personService.create("office", "Marlene", "Muster", "muster@example.org", List.of(), List.of(USER, OFFICE));
 
-        sut.renameCompanyClosure(christmasEveId(), Map.of(GERMAN, "Weihnachtsruhe", forLanguageTag("el"), "Χριστούγεννα"), office);
+        sut.updateCompanyClosure(christmasEveId(), Map.of(), null, Map.of(GERMAN, "Weihnachtsruhe", forLanguageTag("el"), "Χριστούγεννα"), office);
 
         assertThat(sut.getCompanyClosureEntries())
             .filteredOn(entry -> entry.id().equals(christmasEveId()))
@@ -109,7 +109,7 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
     void createsClosureOverNewYear() {
         final Year year = Year.now();
         final Person office = personService.create("office", "Marlene", "Muster", "muster@example.org", List.of(), List.of(USER, OFFICE));
-        sut.changeCompanyClosure(newYearsEveId(), CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 31)), ZERO, year.atDay(1), office);
+        sut.updateCompanyClosure(newYearsEveId(), Map.of(), new CompanyClosureVersion(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 31)), ZERO, year.atDay(1)), null, office);
 
         final CompanyClosurePeriod betweenTheYears = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 27), MonthDay.of(JANUARY, 6));
         sut.createCompanyClosure(betweenTheYears, Map.of(GERMAN, "Zwischen den Jahren"), FULL, year.atDay(1), office);

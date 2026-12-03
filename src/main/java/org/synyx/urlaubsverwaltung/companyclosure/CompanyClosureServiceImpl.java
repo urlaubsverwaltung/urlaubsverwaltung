@@ -111,13 +111,6 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
             .toList();
     }
 
-    @Override
-    @Transactional
-    public void changeCompanyClosure(Long id, CompanyClosurePeriod period, DayLength dayLength, LocalDate validFrom, Person modifier) {
-        addVersion(id, period, dayLength, validFrom, modifier);
-        requireNoOverlap(id);
-    }
-
     private void addVersion(Long id, CompanyClosurePeriod period, DayLength dayLength, LocalDate validFrom, Person modifier) {
         requireNotBeforeCurrentYear(validFrom);
         requireValid(period, dayLength);
@@ -143,13 +136,6 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
 
     private static boolean isSame(CompanyClosureVersionEntity version, CompanyClosurePeriod period, DayLength dayLength) {
         return dayLength.equals(version.getDayLength()) && period.equals(version.getPeriod());
-    }
-
-    @Override
-    @Transactional
-    public void changeCompanyClosureVersions(Long id, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom, Person modifier) {
-        changeVersions(id, changesByOldValidFrom, modifier);
-        requireNoOverlap(id);
     }
 
     private void changeVersions(Long id, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom, Person modifier) {
@@ -259,12 +245,6 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
 
         requireNoOverlap(saved.getId());
         applicationEventPublisher.publishEvent(new CompanyClosureChangedEvent(saved.getId()));
-    }
-
-    @Override
-    @Transactional
-    public void renameCompanyClosure(Long id, Map<Locale, String> names, Person modifier) {
-        rename(id, names, modifier);
     }
 
     private void rename(Long id, Map<Locale, String> names, Person modifier) {
