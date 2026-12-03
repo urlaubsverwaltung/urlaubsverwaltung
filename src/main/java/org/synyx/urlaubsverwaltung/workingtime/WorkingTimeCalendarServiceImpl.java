@@ -203,8 +203,8 @@ class WorkingTimeCalendarServiceImpl implements WorkingTimeCalendarService {
         final DayLength publicHolidayLength = publicHoliday == null ? ZERO : publicHoliday.dayLength();
         final DayLength closureLength = companyClosuresByDate.getOrDefault(date, ZERO);
 
-        final WorkingTimeCalendarEntryType morningType = halfType(configured.isFull() || configured.isMorning(), covers(publicHolidayLength, MORNING), covers(closureLength, MORNING));
-        final WorkingTimeCalendarEntryType noonType = halfType(configured.isFull() || configured.isNoon(), covers(publicHolidayLength, NOON), covers(closureLength, NOON));
+        final WorkingTimeCalendarEntryType morningType = halfType(configured.isFull() || configured.isMorning(), publicHolidayLength.covers(MORNING), closureLength.covers(MORNING));
+        final WorkingTimeCalendarEntryType noonType = halfType(configured.isFull() || configured.isNoon(), publicHolidayLength.covers(NOON), closureLength.covers(NOON));
 
         final boolean morningWork = morningType == WORKDAY;
         final boolean noonWork = noonType == WORKDAY;
@@ -220,10 +220,6 @@ class WorkingTimeCalendarServiceImpl implements WorkingTimeCalendarService {
         }
 
         return new WorkingDayInformation(dayLength, morningType, noonType);
-    }
-
-    private static boolean covers(DayLength closedOrHoliday, DayLength half) {
-        return closedOrHoliday == FULL || closedOrHoliday == half;
     }
 
     private static WorkingTimeCalendarEntryType halfType(boolean configuredWorkingHalf, boolean publicHoliday, boolean companyClosure) {
