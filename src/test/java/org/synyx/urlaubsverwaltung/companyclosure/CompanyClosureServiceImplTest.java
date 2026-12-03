@@ -21,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 import static java.time.Month.DECEMBER;
 import static java.time.Month.FEBRUARY;
@@ -270,7 +271,7 @@ class CompanyClosureServiceImplTest {
 
     @Test
     void allowsValidFromAtStartOfCurrentYear() {
-        givenChristmasEve(version(NOON, null));
+        givenChristmasEveToChange(version(NOON, null));
 
         sut.changeCompanyClosure(CHRISTMAS_EVE_ID, CHRISTMAS_EVE_PERIOD, FULL, LocalDate.of(2026, JANUARY, 1), MODIFIER);
 
@@ -282,7 +283,7 @@ class CompanyClosureServiceImplTest {
     void replacesVersionWithSameValidFrom() {
         final LocalDate validFrom = LocalDate.of(2026, NOVEMBER, 6);
         final CompanyClosureVersionEntity existing = version(NOON, validFrom);
-        givenChristmasEve(version(NOON, null), existing);
+        givenChristmasEveToChange(version(NOON, null), existing);
 
         sut.changeCompanyClosure(CHRISTMAS_EVE_ID, CHRISTMAS_EVE_PERIOD, FULL, validFrom, MODIFIER);
 
@@ -295,7 +296,7 @@ class CompanyClosureServiceImplTest {
 
     @Test
     void unchangedValueSavesNothing() {
-        givenChristmasEve(version(NOON, null));
+        givenChristmasEveToChange(version(NOON, null));
 
         sut.changeCompanyClosure(CHRISTMAS_EVE_ID, CHRISTMAS_EVE_PERIOD, NOON, LocalDate.of(2026, NOVEMBER, 6), MODIFIER);
 
@@ -305,7 +306,7 @@ class CompanyClosureServiceImplTest {
 
     @Test
     void changedPeriodIsANewVersion() {
-        givenChristmasEve(version(NOON, null));
+        givenChristmasEveToChange(version(NOON, null));
 
         sut.changeCompanyClosure(CHRISTMAS_EVE_ID, BETWEEN_THE_YEARS, FULL, LocalDate.of(2026, NOVEMBER, 6), MODIFIER);
 
@@ -329,7 +330,7 @@ class CompanyClosureServiceImplTest {
         final CompanyClosureVersionEntity newYearsEve = version(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 31)), NOON, null);
         newYearsEve.setCompanyClosureId(2L);
         givenStoredVersions(version(NOON, null), newYearsEve);
-        when(companyClosureRepository.findAll()).thenReturn(List.of(christmasEveEntity()));
+        when(companyClosureRepository.findById(CHRISTMAS_EVE_ID)).thenReturn(Optional.of(christmasEveEntity()));
         final CompanyClosurePeriod untilNewYear = new CompanyClosurePeriod(CHRISTMAS_EVE, MonthDay.of(JANUARY, 1));
         final LocalDate validFrom = LocalDate.of(2026, NOVEMBER, 6);
 
@@ -338,7 +339,6 @@ class CompanyClosureServiceImplTest {
 
     @Test
     void rejectsUnknownId() {
-        when(companyClosureRepository.findAll()).thenReturn(List.of(christmasEveEntity()));
         final LocalDate validFrom = LocalDate.of(2026, NOVEMBER, 6);
 
         assertThatIllegalArgumentException().isThrownBy(() -> sut.changeCompanyClosure(99L, CHRISTMAS_EVE_PERIOD, FULL, validFrom, MODIFIER));
@@ -347,7 +347,7 @@ class CompanyClosureServiceImplTest {
 
     @Test
     void newVersionRecordsTheModifier() {
-        givenChristmasEve(version(NOON, null));
+        givenChristmasEveToChange(version(NOON, null));
 
         sut.changeCompanyClosure(CHRISTMAS_EVE_ID, CHRISTMAS_EVE_PERIOD, FULL, LocalDate.of(2026, NOVEMBER, 6), MODIFIER);
 
@@ -501,7 +501,7 @@ class CompanyClosureServiceImplTest {
     void changedVersionsRecordTheModifier() {
         final CompanyClosureVersionEntity initial = version(NOON, null);
         final CompanyClosureVersionEntity planned = version(MORNING, LocalDate.of(2027, JANUARY, 1));
-        givenChristmasEve(initial, planned);
+        givenChristmasEveToChange(initial, planned);
 
         sut.changeCompanyClosureVersions(CHRISTMAS_EVE_ID,
             Map.of(LocalDate.of(2027, JANUARY, 1), new CompanyClosureVersion(BETWEEN_THE_YEARS, FULL, LocalDate.of(2027, JULY, 1))), MODIFIER);
@@ -518,7 +518,7 @@ class CompanyClosureServiceImplTest {
     void updateChangesVersionsAddsVersionAndRenames() {
         final CompanyClosureVersionEntity planned = version(MORNING, LocalDate.of(2027, JANUARY, 1));
         final CompanyClosureEntity christmasEve = christmasEveEntity();
-        when(companyClosureRepository.findAll()).thenReturn(List.of(christmasEve));
+        when(companyClosureRepository.findById(CHRISTMAS_EVE_ID)).thenReturn(Optional.of(christmasEve));
         when(companyClosureVersionRepository.findAll()).thenReturn(List.of(version(NOON, null), planned));
 
         final Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom = Map.of(LocalDate.of(2027, JANUARY, 1), new CompanyClosureVersion(CHRISTMAS_EVE_PERIOD, FULL, LocalDate.of(2027, JULY, 1)));
@@ -539,7 +539,7 @@ class CompanyClosureServiceImplTest {
     @Test
     void updateWithoutNewVersionAndNamesKeepsThem() {
         final CompanyClosureEntity christmasEve = christmasEveEntity();
-        when(companyClosureRepository.findAll()).thenReturn(List.of(christmasEve));
+        when(companyClosureRepository.findById(CHRISTMAS_EVE_ID)).thenReturn(Optional.of(christmasEve));
         when(companyClosureVersionRepository.findAll()).thenReturn(List.of(version(NOON, null), version(MORNING, LocalDate.of(2027, JANUARY, 1))));
 
         final Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom = Map.of(LocalDate.of(2027, JANUARY, 1), new CompanyClosureVersion(CHRISTMAS_EVE_PERIOD, FULL, LocalDate.of(2027, JULY, 1)));
@@ -553,7 +553,7 @@ class CompanyClosureServiceImplTest {
     @Test
     void renamesEntry() {
         final CompanyClosureEntity christmasEve = christmasEveEntity();
-        when(companyClosureRepository.findAll()).thenReturn(List.of(christmasEve));
+        when(companyClosureRepository.findById(CHRISTMAS_EVE_ID)).thenReturn(Optional.of(christmasEve));
 
         sut.renameCompanyClosure(CHRISTMAS_EVE_ID, Map.of(GERMAN, "Weihnachten", ENGLISH, "Christmas"), MODIFIER);
 
@@ -566,7 +566,6 @@ class CompanyClosureServiceImplTest {
 
     @Test
     void renameRejectsUnknownId() {
-        when(companyClosureRepository.findAll()).thenReturn(List.of(christmasEveEntity()));
         final Map<Locale, String> names = Map.of(GERMAN, "Tag der Arbeit");
 
         assertThatIllegalArgumentException().isThrownBy(() -> sut.renameCompanyClosure(99L, names, MODIFIER));
@@ -615,6 +614,11 @@ class CompanyClosureServiceImplTest {
 
     private void givenChristmasEve(CompanyClosureVersionEntity... versions) {
         when(companyClosureRepository.findAll()).thenReturn(List.of(christmasEveEntity()));
+        when(companyClosureVersionRepository.findAll()).thenReturn(List.of(versions));
+    }
+
+    private void givenChristmasEveToChange(CompanyClosureVersionEntity... versions) {
+        when(companyClosureRepository.findById(CHRISTMAS_EVE_ID)).thenReturn(Optional.of(christmasEveEntity()));
         when(companyClosureVersionRepository.findAll()).thenReturn(List.of(versions));
     }
 

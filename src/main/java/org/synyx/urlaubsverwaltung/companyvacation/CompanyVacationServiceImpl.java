@@ -111,10 +111,11 @@ class CompanyVacationServiceImpl implements CompanyVacationService {
      * @return the first day after these days, 1 January without them
      */
     private LocalDate publishDaysFromNewYear(CompanyClosureEntry entry, String sourceId, int year) {
+        final String newYearSourceId = sourceId + "-new-year";
         final LocalDate newYear = Year.of(year).atDay(1);
         final CompanyClosurePeriod period = entry.periodAt(newYear);
         if (!period.crossesNewYear()) {
-            publishDeleted(sourceId + "-new-year");
+            publishDeleted(newYearSourceId);
             return newYear;
         }
         final LocalDate end = period.end().atYear(year);
@@ -122,9 +123,9 @@ class CompanyVacationServiceImpl implements CompanyVacationService {
             .filter(date -> entry.dayLengthOn(date) != ZERO)
             .findFirst();
         if (firstClosedDay.isEmpty()) {
-            publishDeleted(sourceId + "-new-year");
+            publishDeleted(newYearSourceId);
         } else {
-            publish(entry, sourceId + "-new-year", firstClosedDay.get(), end);
+            publish(entry, newYearSourceId, firstClosedDay.get(), end);
         }
         return end.plusDays(1);
     }

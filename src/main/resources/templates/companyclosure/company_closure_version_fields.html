@@ -79,12 +79,8 @@
       <th:block
         th:with="
           field=|${path}period.${bound}|,
-          dayField=|${path}period.${bound}Day|,
-          monthField=|${path}period.${bound}Month|,
           groupId=|${idPrefix}period-${bound}|,
-          hasErrors=${#fields.hasErrors(field)},
-          hasDayErrors=${#fields.hasErrors(dayField)},
-          hasMonthErrors=${#fields.hasErrors(monthField)}
+          hasErrors=${#fields.hasErrors(field)}
         "
       >
         <fieldset class="company-closure-month-day">
@@ -92,11 +88,19 @@
             Von
           </legend>
           <div class="company-closure-month-day__fields">
-            <div class="company-closure-month-day__field">
+            <!--/* part is 'day' or 'month', the field e.g. 'startDay' */-->
+            <div
+              th:each="part : ${ {'day', 'month'} }"
+              th:with="
+                partField=|${path}period.${bound}${#strings.capitalize(part)}|,
+                hasPartErrors=${#fields.hasErrors(partField)}
+              "
+              class="company-closure-month-day__field"
+            >
               <label
-                th:for="|${idPrefix}period.${bound}Day|"
+                th:for="|${idPrefix}period.${bound}${#strings.capitalize(part)}|"
                 class="company-closure-month-day__label"
-                th:text="#{company-closure.data.day}"
+                th:text="#{|company-closure.data.${part}|}"
               >
                 Tag
               </label>
@@ -106,40 +110,15 @@
                 inputmode="numeric"
                 maxlength="2"
                 autocomplete="off"
-                th:field="*{__${dayField}__}"
+                th:field="*{__${partField}__}"
                 th:errorclass="error"
                 th:classappend="${hasErrors} ? 'error'"
-                th:aria-invalid="${hasErrors or hasDayErrors or periodErrorId != null} ? 'true'"
-                th:aria-describedby="${#strings.trim((hintId ?: '') + (periodErrorId != null ? ' ' + periodErrorId : '') + (hasErrors ? ' ' + groupId + '-error' : '') + (hasDayErrors ? ' ' + groupId + '-day-error' : ''))}"
-                th:data-test-id="${path == ''} ? |company-closure-${bound}-day|"
+                th:aria-invalid="${hasErrors or hasPartErrors or periodErrorId != null} ? 'true'"
+                th:aria-describedby="${#strings.trim((hintId ?: '') + (periodErrorId != null ? ' ' + periodErrorId : '') + (hasErrors ? ' ' + groupId + '-error' : '') + (hasPartErrors ? ' ' + groupId + '-' + part + '-error' : ''))}"
+                th:data-test-id="${path == ''} ? |company-closure-${bound}-${part}|"
               />
-              <p th:id="|${groupId}-day-error|" class="uv-form__input-error" th:if="${hasDayErrors}">
-                <th:block th:errors="*{__${dayField}__}">day Error</th:block>
-              </p>
-            </div>
-            <div class="company-closure-month-day__field">
-              <label
-                th:for="|${idPrefix}period.${bound}Month|"
-                class="company-closure-month-day__label"
-                th:text="#{company-closure.data.month}"
-              >
-                Monat
-              </label>
-              <input
-                th:required="${required}"
-                type="text"
-                inputmode="numeric"
-                maxlength="2"
-                autocomplete="off"
-                th:field="*{__${monthField}__}"
-                th:errorclass="error"
-                th:classappend="${hasErrors} ? 'error'"
-                th:aria-invalid="${hasErrors or hasMonthErrors or periodErrorId != null} ? 'true'"
-                th:aria-describedby="${#strings.trim((hintId ?: '') + (periodErrorId != null ? ' ' + periodErrorId : '') + (hasErrors ? ' ' + groupId + '-error' : '') + (hasMonthErrors ? ' ' + groupId + '-month-error' : ''))}"
-                th:data-test-id="${path == ''} ? |company-closure-${bound}-month|"
-              />
-              <p th:id="|${groupId}-month-error|" class="uv-form__input-error" th:if="${hasMonthErrors}">
-                <th:block th:errors="*{__${monthField}__}">month Error</th:block>
+              <p th:id="|${groupId}-${part}-error|" class="uv-form__input-error" th:if="${hasPartErrors}">
+                <th:block th:errors="*{__${partField}__}">day Error</th:block>
               </p>
             </div>
           </div>

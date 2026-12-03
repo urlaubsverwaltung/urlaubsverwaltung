@@ -61,6 +61,14 @@ public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale
     }
 
     /**
+     * @return closed portion of the days of the version valid at the given date, {@link DayLength#ZERO} without one.
+     * Unlike {@link #dayLengthOn(LocalDate)} regardless of whether the date is in its period.
+     */
+    public DayLength dayLengthAt(LocalDate date) {
+        return versionAt(date).map(CompanyClosureVersion::dayLength).orElse(ZERO);
+    }
+
+    /**
      * The version valid at the date decides each day on its own, so a version from 1 January changes the days of a
      * period over the new year from 1 January on and keeps the days before.
      *
@@ -89,7 +97,7 @@ public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale
         // after the last "valid from" of both every year is the same, so one more year contains every closed day
         final LocalDate lastValidFrom = latestValidFrom(this, other, from);
         return from.datesUntil(lastValidFrom.plusYears(1).plusDays(1))
-            .anyMatch(date -> closesBothOn(date, this, other));
+            .anyMatch(date -> dayLengthOn(date) != ZERO && other.dayLengthOn(date) != ZERO);
     }
 
     private static LocalDate latestValidFrom(CompanyClosureEntry entry, CompanyClosureEntry other, LocalDate from) {
@@ -99,9 +107,5 @@ public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale
             .filter(from::isBefore)
             .max(naturalOrder())
             .orElse(from);
-    }
-
-    private static boolean closesBothOn(LocalDate date, CompanyClosureEntry entry, CompanyClosureEntry other) {
-        return entry.dayLengthOn(date) != ZERO && other.dayLengthOn(date) != ZERO;
     }
 }

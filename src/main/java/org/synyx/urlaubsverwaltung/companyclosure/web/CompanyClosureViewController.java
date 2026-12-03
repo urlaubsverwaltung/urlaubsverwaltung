@@ -161,7 +161,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
             final CompanyClosureFormDto form = new CompanyClosureFormDto();
             form.setNames(namesOf(entry));
             form.setPeriod(new CompanyClosurePeriodFormDto(entry.periodAt(today)));
-            form.setDayLength(currentDayLength(entry, today));
+            form.setDayLength(entry.dayLengthAt(today));
             form.setVersions(editableVersionsOf(entry));
             model.addAttribute(COMPANY_CLOSURE, form);
         }
@@ -192,7 +192,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
             }
         }
         final LocalDate today = LocalDate.now(clock);
-        final CompanyClosureVersion newVersion = form.hasNewVersion(entry.periodAt(today), currentDayLength(entry, today))
+        final CompanyClosureVersion newVersion = form.hasNewVersion(entry.periodAt(today), entry.dayLengthAt(today))
             ? form.toNewVersion()
             : null;
         // unchanged names keep the translations of a closure provided by the application
@@ -213,10 +213,6 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     private static void keepFormWithErrors(CompanyClosureFormDto form, BindingResult errors, RedirectAttributes redirectAttributes) {
         redirectAttributes.addFlashAttribute(COMPANY_CLOSURE, form);
         redirectAttributes.addFlashAttribute(MODEL_KEY_PREFIX + COMPANY_CLOSURE, errors);
-    }
-
-    private static DayLength currentDayLength(CompanyClosureEntry entry, LocalDate today) {
-        return entry.versionAt(today).map(CompanyClosureVersion::dayLength).orElse(ZERO);
     }
 
     private void addEditModel(Model model, CompanyClosureEntry entry, Locale locale) {
@@ -311,7 +307,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     }
 
     private static CompanyClosureListDto toListDto(CompanyClosureEntry entry, Locale locale, LocalDate today) {
-        return new CompanyClosureListDto(entry.id(), entry.periodAt(today), entry.name(locale), currentDayLength(entry, today), latestFirst(entry.versions()));
+        return new CompanyClosureListDto(entry.id(), entry.periodAt(today), entry.name(locale), entry.dayLengthAt(today), latestFirst(entry.versions()));
     }
 
     private static Map<Locale, String> nameByLocaleOf(CompanyClosureEntry entry) {

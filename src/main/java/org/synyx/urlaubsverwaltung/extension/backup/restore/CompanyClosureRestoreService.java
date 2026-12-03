@@ -10,7 +10,6 @@ import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureVersionD
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 
-import java.time.MonthDay;
 import java.util.List;
 import java.util.Optional;
 
@@ -39,20 +38,12 @@ class CompanyClosureRestoreService {
         for (CompanyClosureDTO dto : companyClosures) {
             final CompanyClosureEntity closure = dto.toEntity(findLastModifier(dto.externalIdOfLastModifier()));
             final List<CompanyClosureVersionEntity> versions = dto.versions().stream()
-                .map(version -> toEntity(version, dto))
+                .map(version -> version.toEntity(findLastModifier(version.externalIdOfLastModifier()), closure.getLegacyDay()))
                 .toList();
             companyClosureImportService.importCompanyClosure(closure, versions);
         }
 
         LOG.info("Restored {} companyClosures.", companyClosures.size());
-    }
-
-    private CompanyClosureVersionEntity toEntity(CompanyClosureVersionDTO version, CompanyClosureDTO closure) {
-        // a backup written before closures covered a period has the day of the closure only
-        final MonthDay dayOfClosure = closure.month() == null || closure.dayOfMonth() == null
-            ? null
-            : MonthDay.of(closure.month(), closure.dayOfMonth());
-        return version.toEntity(findLastModifier(version.externalIdOfLastModifier()), dayOfClosure);
     }
 
     /**

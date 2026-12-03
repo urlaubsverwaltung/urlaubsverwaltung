@@ -14,6 +14,7 @@ import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.tenancy.tenant.AbstractTenantAwareEntity;
 
 import java.time.Instant;
+import java.time.MonthDay;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
@@ -97,6 +98,14 @@ public class CompanyClosureEntity extends AbstractTenantAwareEntity {
 
     public void setDayOfMonth(@Nullable Integer dayOfMonth) {
         this.dayOfMonth = dayOfMonth;
+    }
+
+    /**
+     * @return month and day of month, see {@link #month}, {@code null} without them
+     */
+    @Nullable
+    public MonthDay getLegacyDay() {
+        return month == null || dayOfMonth == null ? null : MonthDay.of(month, dayOfMonth);
     }
 
     public String getMessageKey() {
