@@ -19,4 +19,25 @@
                              referencedTableName="vacation_type"
                              referencedColumnNames="id"/>
   </changeSet>
+
+  <changeSet author="schneider" id="application-company-closure">
+    <preConditions onFail="HALT">
+      <tableExists tableName="application"/>
+      <tableExists tableName="company_closure"/>
+    </preConditions>
+
+    <addColumn tableName="application">
+      <column name="company_closure_id" type="bigint"/>
+    </addColumn>
+
+    <addForeignKeyConstraint baseTableName="application"
+                             baseColumnNames="company_closure_id"
+                             constraintName="fk_application_company_closure"
+                             referencedTableName="company_closure"
+                             referencedColumnNames="id"/>
+
+    <createIndex tableName="application" indexName="idx_application_company_closure_id">
+      <column name="company_closure_id"/>
+    </createIndex>
+  </changeSet>
 </databaseChangeLog>

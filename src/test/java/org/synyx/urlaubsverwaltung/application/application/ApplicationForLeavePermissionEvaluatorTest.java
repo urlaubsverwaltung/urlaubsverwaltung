@@ -730,6 +730,49 @@ class ApplicationForLeavePermissionEvaluatorTest {
         return sut.of(person(SIGNED_IN_USER_ID, roles), application(person(OTHER_PERSON_ID, USER), status));
     }
 
+    @Nested
+    class OfCompanyClosure {
+
+        @Test
+        void ensurePersonMayNotCancelOrRequestCancellationOfLinkedApplication() {
+            final Person person = person(SIGNED_IN_USER_ID, USER);
+            final ApplicationForLeavePermissions permissions = sut.of(person, linked(applicationRequiringApprovalToCancel(person, ALLOWED)));
+
+            assertThat(permissions.isAllowedToCancelInAnyWay()).isFalse();
+        }
+
+        @Test
+        void ensurePersonMayNotCancelLinkedApplicationDirectly() {
+            final Person person = person(SIGNED_IN_USER_ID, USER);
+            assertThat(sut.of(person, linked(application(person, ALLOWED))).isAllowedToCancelInAnyWay()).isFalse();
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = Role.class, names = {"OFFICE", "BOSS"})
+        void ensureOfficeAndBossMayCancelLinkedApplication(Role role) {
+            final Person user = person(SIGNED_IN_USER_ID, role, APPLICATION_CANCEL);
+            final ApplicationForLeavePermissions permissions = sut.of(user, linked(application(person(OTHER_PERSON_ID, USER), ALLOWED)));
+
+            assertThat(permissions.isAllowedToCancel()).isTrue();
+            assertThat(permissions.isAllowedToCancelDirectly()).isFalse();
+            assertThat(permissions.isAllowedToStartCancellationRequest()).isFalse();
+        }
+
+        @Test
+        void ensureDepartmentHeadMayNotCancelLinkedApplication() {
+            final Person departmentHead = person(SIGNED_IN_USER_ID, DEPARTMENT_HEAD, APPLICATION_CANCEL);
+            final Person member = person(OTHER_PERSON_ID, USER);
+            when(departmentService.isDepartmentHeadAllowedToManagePerson(departmentHead, member)).thenReturn(true);
+
+            assertThat(sut.of(departmentHead, linked(application(member, ALLOWED))).isAllowedToCancelInAnyWay()).isFalse();
+        }
+
+        private Application linked(Application application) {
+            application.setCompanyClosureId(1L);
+            return application;
+        }
+    }
+
     private static Person person(long id, Role... roles) {
         final Person person = new Person();
         person.setId(id);

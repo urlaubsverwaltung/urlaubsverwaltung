@@ -142,7 +142,8 @@ public final class ApplicationForLeavePermissions {
      */
     public boolean isAllowedToCancel() {
         return (application.hasStatus(ALLOWED) || application.hasStatus(TEMPORARY_ALLOWED) || application.hasStatus(ALLOWED_CANCELLATION_REQUESTED))
-            && isAllowedToAdminister(APPLICATION_CANCEL);
+            && isAllowedToAdminister(APPLICATION_CANCEL)
+            && (!isOfCompanyClosure() || signedInUser.hasRole(OFFICE) || signedInUser.hasRole(BOSS));
     }
 
     /**
@@ -151,6 +152,7 @@ public final class ApplicationForLeavePermissions {
     public boolean isAllowedToCancelDirectly() {
         return (application.hasStatus(WAITING) || application.hasStatus(ALLOWED) || application.hasStatus(TEMPORARY_ALLOWED) || application.hasStatus(ALLOWED_CANCELLATION_REQUESTED))
             && !requiresApprovalToCancel()
+            && !isOfCompanyClosure()
             && (isOwnApplication() || isAllowedToAdminister(APPLICATION_CANCEL));
     }
 
@@ -176,6 +178,7 @@ public final class ApplicationForLeavePermissions {
     public boolean isAllowedToStartCancellationRequest() {
         return application.hasStatus(ALLOWED)
             && requiresApprovalToCancel()
+            && !isOfCompanyClosure()
             && (isOwnApplication() || signedInUser.hasRole(BOSS) || isManagerOfPerson())
             && !isAllowedToCancel();
     }
@@ -272,6 +275,10 @@ public final class ApplicationForLeavePermissions {
 
     private boolean requiresApprovalToCancel() {
         return application.getVacationType().isRequiresApprovalToCancel();
+    }
+
+    private boolean isOfCompanyClosure() {
+        return application.getCompanyClosureId() != null;
     }
 
     private boolean isOwnApplication() {
