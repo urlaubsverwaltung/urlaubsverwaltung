@@ -562,11 +562,10 @@ class CompanyClosureFormValidatorTest {
 
     @Test
     void acceptsTypeRemovedFromPlannedVersion() {
-        final CompanyClosureEntry entry = typedChristmasEveFrom(LocalDate.of(2027, JANUARY, 1));
-        final CompanyClosureFormDto form = formMovingVersion(LocalDate.of(2027, JANUARY, 1), FULL, LocalDate.of(2027, JANUARY, 1));
+        final CompanyClosureFormDto form = unchangedPlannedTypedVersionForm(42L);
         form.getVersions().getFirst().setVacationTypeId(null);
 
-        assertThat(validateEditAsEntered(entry, form).hasErrors()).isFalse();
+        assertThat(validateEditAsEntered(plannedTypedChristmasEve(42L), form).hasErrors()).isFalse();
     }
 
     @Test
@@ -620,6 +619,67 @@ class CompanyClosureFormValidatorTest {
         when(blackoutPeriodService.getAllBlackoutPeriods()).thenReturn(List.of(blackout));
 
         assertThat(validateNew(christmasForm(42L)).hasErrors()).isFalse();
+    }
+
+    @Test
+    void rejectsChangedTypeOfPlannedVersionInsideCompanyWideBlackoutAtTheVersion() {
+        givenType(42L, HOLIDAY);
+        coveringChristmasEve2027(true);
+        final CompanyClosureFormDto form = unchangedPlannedTypedVersionForm(41L);
+        form.getVersions().getFirst().setVacationTypeId(42L);
+
+        final Errors errors = validateEditAsEntered(plannedTypedChristmasEve(41L), form);
+
+        assertThat(errors.getFieldError("versions[0].vacationTypeId").getCode()).isEqualTo("company-closure.error.vacationType.blackout");
+        assertThat(errors.getFieldError("vacationTypeId")).isNull();
+    }
+
+    @Test
+    void acceptsUnchangedTypedDayInsideCompanyWideBlackout() {
+        givenType(42L, HOLIDAY);
+        coveringChristmasEve2027(true);
+
+        final Errors errors = validateEditAsEntered(plannedTypedChristmasEve(42L), unchangedPlannedTypedVersionForm(42L));
+
+        assertThat(errors.getAllErrors()).isEmpty();
+    }
+
+    @Test
+    void rejectsNewVersionWithTheValidFromOfAStartedTypedVersion() {
+        final CompanyClosureFormDto form = new CompanyClosureFormDto();
+        form.setNames(List.of(new CompanyClosureNameFormDto(GERMAN, "Heiligabend")));
+        form.setPeriod(new CompanyClosurePeriodFormDto(CHRISTMAS_EVE));
+        form.setDayLength(FULL);
+        form.setValidFrom(LocalDate.of(2026, JANUARY, 1));
+
+        final Errors errors = validateEditAsEntered(typedChristmasEveFrom(LocalDate.of(2026, JANUARY, 1)), form);
+
+        assertThat(errors.getFieldError("validFrom").getCode()).isEqualTo("company-closure.error.validFrom.duplicate");
+    }
+
+    private void coveringChristmasEve2027(boolean allTypes) {
+        final BlackoutPeriod blackout = blackout("Weihnachtssperre", LocalDate.of(2027, DECEMBER, 24), LocalDate.of(2027, DECEMBER, 24), true);
+        blackout.setAllVacationTypes(allTypes);
+        when(blackoutPeriodService.getAllBlackoutPeriods()).thenReturn(List.of(blackout));
+    }
+
+    private static CompanyClosureEntry plannedTypedChristmasEve(Long typeId) {
+        final List<CompanyClosureVersion> versions = List.of(
+            new CompanyClosureVersion(CHRISTMAS_EVE, ZERO, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2027, JANUARY, 1), typeId));
+        return new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions);
+    }
+
+    /**
+     * @return a form of {@link #plannedTypedChristmasEve} that enters no new version and keeps its planned version
+     */
+    private static CompanyClosureFormDto unchangedPlannedTypedVersionForm(Long typeId) {
+        final CompanyClosureFormDto form = new CompanyClosureFormDto();
+        form.setNames(List.of(new CompanyClosureNameFormDto(GERMAN, "Heiligabend")));
+        form.setPeriod(new CompanyClosurePeriodFormDto(CHRISTMAS_EVE));
+        form.setDayLength(ZERO);
+        form.setVersions(List.of(new CompanyClosureVersionFormDto(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2027, JANUARY, 1), typeId))));
+        return form;
     }
 
     private VacationType<?> givenType(Long id, org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory category) {
