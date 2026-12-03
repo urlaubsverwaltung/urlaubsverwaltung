@@ -37,11 +37,4 @@ public record CompanyClosurePeriod(MonthDay start, MonthDay end) {
     public boolean contains(LocalDate date) {
         return contains(MonthDay.from(date));
     }
-
-    /**
-     * @return whether both periods share at least one day
-     */
-    public boolean overlaps(CompanyClosurePeriod other) {
-        return contains(other.start) || other.contains(start);
-    }
 }
