@@ -387,6 +387,17 @@ class CompanyClosureServiceImplTest {
     }
 
     @Test
+    void lastModifierOfVersionAtIsTheOneOfTheVersionValidAtTheDate() {
+        final CompanyClosureVersionEntity initial = version(NOON, null);
+        final CompanyClosureVersionEntity changed = version(FULL, LocalDate.of(2026, NOVEMBER, 6));
+        changed.setLastModifiedBy(MODIFIER);
+        when(companyClosureVersionRepository.findAll()).thenReturn(List.of(initial, changed));
+
+        assertThat(sut.lastModifierOfVersionAt(CHRISTMAS_EVE_ID, LocalDate.of(2026, DECEMBER, 24))).contains(MODIFIER);
+        assertThat(sut.lastModifierOfVersionAt(CHRISTMAS_EVE_ID, LocalDate.of(2026, NOVEMBER, 5))).isEmpty();
+    }
+
+    @Test
     void newVersionRecordsTheModifier() {
         givenChristmasEveToChange(version(NOON, null));
 

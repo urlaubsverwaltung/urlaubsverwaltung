@@ -19,6 +19,7 @@ import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
@@ -84,6 +85,8 @@ class CompanyClosureViewControllerTest {
     @Mock
     private CompanyClosureService companyClosureService;
     @Mock
+    private CompanyClosureApplicationService companyClosureApplicationService;
+    @Mock
     private BlackoutPeriodService blackoutPeriodService;
     @Mock
     private VacationTypeService vacationTypeService;
@@ -98,7 +101,7 @@ class CompanyClosureViewControllerTest {
     void setUp() {
         final Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.of("UTC")).toInstant(), ZoneId.of("UTC"));
         sut = new CompanyClosureViewController(companyClosureService, new CompanyClosureFormValidator(companyClosureService, blackoutPeriodService, vacationTypeService, clock),
-            personService, vacationTypeService, defaultPersonSuggestionUrlStrategy, personSearchUiFragmentSupplier, messageSource(), clock);
+            companyClosureApplicationService, personService, vacationTypeService, defaultPersonSuggestionUrlStrategy, personSearchUiFragmentSupplier, messageSource(), clock);
     }
 
     @Test
@@ -387,6 +390,33 @@ class CompanyClosureViewControllerTest {
 
         final CompanyClosureVersion newVersion = new CompanyClosureVersion(BETWEEN_THE_YEARS, FULL, LocalDate.of(2027, JANUARY, 1));
         verify(companyClosureService).updateCompanyClosure(1L, Map.of(), newVersion, null, SIGNED_IN_USER);
+    }
+
+    @Test
+    void updateSyncsEntry() throws Exception {
+        when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
+        givenChristmasEve();
+
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", CHRISTMAS_EVE)
+            .param("dayLength", "FULL")
+            .param("validFrom", ""))
+            .andExpect(redirectedUrl("/web/company-closure"));
+
+        verify(companyClosureApplicationService).syncEntry(1L, SIGNED_IN_USER);
+    }
+
+    @Test
+    void createSyncsEntry() throws Exception {
+        when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
+        when(companyClosureService.createCompanyClosure(any(), any(), any(), any(), any(), any())).thenReturn(7L);
+        givenChristmasEve();
+
+        perform(withPeriod(withNames(post("/web/company-closure/new"), "Brückentag", "", "", ""), "", BETWEEN_THE_YEARS)
+            .param("dayLength", "FULL")
+            .param("validFrom", "06.11.2026"))
+            .andExpect(redirectedUrl("/web/company-closure"));
+
+        verify(companyClosureApplicationService).syncEntry(7L, SIGNED_IN_USER);
     }
 
     @Test
