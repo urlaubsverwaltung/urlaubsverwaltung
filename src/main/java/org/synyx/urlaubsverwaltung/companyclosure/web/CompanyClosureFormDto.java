@@ -1,5 +1,6 @@
 package org.synyx.urlaubsverwaltung.companyclosure.web;
 
+import jakarta.annotation.Nullable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.util.StringUtils;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
@@ -14,6 +15,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 import static java.util.Locale.forLanguageTag;
 import static java.util.Optional.ofNullable;
@@ -40,6 +42,8 @@ public class CompanyClosureFormDto implements Serializable {
      */
     private CompanyClosurePeriodFormDto period = new CompanyClosurePeriodFormDto();
     private DayLength dayLength;
+    @Nullable
+    private Long vacationTypeId;
     @DateTimeFormat(pattern = DD_MM_YYYY, fallbackPatterns = {D_M_YY, D_M_YYYY, ISO_DATE})
     private LocalDate validFrom;
     /**
@@ -95,6 +99,15 @@ public class CompanyClosureFormDto implements Serializable {
         this.dayLength = dayLength;
     }
 
+    @Nullable
+    public Long getVacationTypeId() {
+        return vacationTypeId;
+    }
+
+    public void setVacationTypeId(@Nullable Long vacationTypeId) {
+        this.vacationTypeId = vacationTypeId;
+    }
+
     public LocalDate getValidFrom() {
         return validFrom;
     }
@@ -119,17 +132,20 @@ public class CompanyClosureFormDto implements Serializable {
      * @return the new closure or the new version as entered, its period {@code null} while it is incomplete
      */
     public CompanyClosureVersion toNewVersion() {
-        return new CompanyClosureVersion(period.toPeriod(), dayLength, validFrom);
+        return new CompanyClosureVersion(period.toPeriod(), dayLength, validFrom, vacationTypeId);
     }
 
     /**
      * @param currentPeriod    the period valid today, which the form starts with
      * @param currentDayLength the day length valid today, which the form starts with
-     * @return whether a new version is entered, i.e. "valid from" is given or another period or day length is chosen
+     * @param currentVacationTypeId the absence type valid today, which the form starts with
+     * @return whether a new version is entered, i.e. "valid from" is given or another period, day length or absence
+     * type is chosen
      */
-    public boolean hasNewVersion(CompanyClosurePeriod currentPeriod, DayLength currentDayLength) {
+    public boolean hasNewVersion(CompanyClosurePeriod currentPeriod, DayLength currentDayLength, @Nullable Long currentVacationTypeId) {
         return validFrom != null
             || (dayLength != null && dayLength != currentDayLength)
+            || !Objects.equals(vacationTypeId, currentVacationTypeId)
             || !currentPeriod.equals(period.toPeriod());
     }
 }
