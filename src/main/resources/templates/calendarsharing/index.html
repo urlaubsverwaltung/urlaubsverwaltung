@@ -83,7 +83,7 @@
                   </label>
                 </div>
               </div>
-              <button type="submit" class="button-main">
+              <button type="submit" class="button-main whitespace-normal">
                 <th:block th:if="${isSignedInUser}" th:text="#{calendar.share.me.form.submit.text}"></th:block>
                 <th:block
                   th:if="${not isSignedInUser}"
@@ -205,7 +205,7 @@
                     </label>
                   </div>
                 </div>
-                <button type="submit" class="button-main">
+                <button type="submit" class="button-main whitespace-normal">
                   <th:block
                     th:if="${isSignedInUser}"
                     th:text="#{calendar.share.department.form.submit.text(${departmentCal.departmentName})}"
@@ -341,7 +341,7 @@
                   </label>
                 </div>
               </div>
-              <button type="submit" class="button-main">
+              <button type="submit" class="button-main whitespace-normal">
                 <th:block th:if="${isSignedInUser}" th:text="#{calendar.share.company.form.submit.text}"></th:block>
                 <th:block
                   th:if="${not isSignedInUser}"
