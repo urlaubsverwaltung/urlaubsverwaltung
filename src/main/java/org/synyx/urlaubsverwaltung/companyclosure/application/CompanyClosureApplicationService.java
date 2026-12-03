@@ -52,4 +52,21 @@ public interface CompanyClosureApplicationService {
      */
     record Shortfall(Person person, int year, BigDecimal neededDays, BigDecimal remainingDays) {
     }
+
+    /**
+     * Tells for the current and the next year who got the applications of the closure and who has none because the
+     * office cancelled one.
+     *
+     * @return the years with applications or exceptions, the earlier first
+     */
+    List<YearSummary> summaries(Long closureId);
+
+    /**
+     * @param personsWithApplications persons with at least one active application of the occurrence
+     */
+    record YearSummary(int year, int personsWithApplications, List<ExceptionLink> exceptions) {
+    }
+
+    record ExceptionLink(String personName, Long applicationId) {
+    }
 }

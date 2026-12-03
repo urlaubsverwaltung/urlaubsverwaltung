@@ -50,11 +50,14 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 import static java.time.Month.DECEMBER;
 import static java.util.Comparator.comparing;
 import static java.util.Comparator.naturalOrder;
+import static java.util.stream.Collectors.collectingAndThen;
 import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toSet;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.ALLOWED;
@@ -256,6 +259,30 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         }
         shortfalls.sort(comparing((Shortfall shortfall) -> shortfall.person().getNiceName()).thenComparing(Shortfall::year));
         return shortfalls;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<YearSummary> summaries(Long closureId) {
+        final CompanyClosureEntry entry = getEntry(closureId);
+        final int currentYear = Year.now(clock).getValue();
+
+        final Map<Integer, Long> personsByYear = applicationService.getForCompanyClosure(closureId, ACTIVE_STATUSES, Year.of(currentYear).atDay(1)).stream()
+            .filter(application -> entry.occurrenceYear(application.getStartDate()) >= currentYear)
+            .collect(groupingBy(application -> entry.occurrenceYear(application.getStartDate()),
+                collectingAndThen(mapping(Application::getPerson, toSet()), persons -> (long) persons.size())));
+        final List<CompanyClosureExceptionEntity> exceptions = companyClosureExceptionRepository.findByCompanyClosureIdAndOccurrenceYearGreaterThanEqual(closureId, currentYear);
+        final Map<Long, String> nameByPersonId = personService.getAllPersonsByIds(exceptions.stream().map(exception -> new PersonId(exception.getPersonId())).toList()).stream()
+            .collect(toMap(Person::getId, Person::getNiceName));
+
+        return Stream.of(currentYear, currentYear + 1)
+            .map(year -> new YearSummary(year, personsByYear.getOrDefault(year, 0L).intValue(), exceptions.stream()
+                .filter(exception -> exception.getOccurrenceYear() == year)
+                .map(exception -> new ExceptionLink(nameByPersonId.getOrDefault(exception.getPersonId(), ""), exception.getApplicationId()))
+                .sorted(comparing(ExceptionLink::personName))
+                .toList()))
+            .filter(summary -> summary.personsWithApplications() > 0 || !summary.exceptions().isEmpty())
+            .toList();
     }
 
     private static final class Demand {

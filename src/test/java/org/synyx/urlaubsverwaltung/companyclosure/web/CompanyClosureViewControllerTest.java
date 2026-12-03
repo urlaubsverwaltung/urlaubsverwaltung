@@ -20,7 +20,9 @@ import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.ExceptionLink;
 import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.Shortfall;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.YearSummary;
 import java.math.BigDecimal;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
@@ -188,6 +190,18 @@ class CompanyClosureViewControllerTest {
         assertThat(form.getDayLength()).isEqualTo(FULL);
         assertThat(form.getValidFrom()).isEqualTo(TODAY);
         assertThat(result.getModelAndView().getModel().get("companyClosureId")).isNull();
+    }
+
+    @Test
+    void editPageShowsSummaries() throws Exception {
+        final CompanyClosureEntry christmasEve = new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(),
+            List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null)));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(christmasEve));
+        final List<YearSummary> summaries = List.of(new YearSummary(2026, 3, List.of(new ExceptionLink("Marlene Muster", 7L))));
+        when(companyClosureApplicationService.summaries(1L)).thenReturn(summaries);
+
+        perform(get("/web/company-closure/1/edit"))
+            .andExpect(model().attribute("summaries", summaries));
     }
 
     @Test

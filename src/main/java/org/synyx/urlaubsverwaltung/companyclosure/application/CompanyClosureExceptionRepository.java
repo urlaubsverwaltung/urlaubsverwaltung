@@ -6,5 +6,7 @@ import java.util.List;
 
 interface CompanyClosureExceptionRepository extends JpaRepository<CompanyClosureExceptionEntity, Long> {
 
+    List<CompanyClosureExceptionEntity> findByCompanyClosureIdAndOccurrenceYearGreaterThanEqual(Long companyClosureId, int occurrenceYear);
+
     List<CompanyClosureExceptionEntity> findByOccurrenceYearGreaterThanEqual(int occurrenceYear);
 }

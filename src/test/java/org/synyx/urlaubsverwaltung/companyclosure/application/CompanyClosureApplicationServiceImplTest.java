@@ -13,7 +13,9 @@ import org.synyx.urlaubsverwaltung.account.AccountService;
 import org.synyx.urlaubsverwaltung.account.HolidayAccountVacationDays;
 import org.synyx.urlaubsverwaltung.account.VacationDaysLeft;
 import org.synyx.urlaubsverwaltung.account.VacationDaysService;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.ExceptionLink;
 import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.Shortfall;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.YearSummary;
 import java.time.Year;
 import org.synyx.urlaubsverwaltung.application.application.Application;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationInteractionService;
@@ -71,6 +73,8 @@ import static org.mockito.Mockito.when;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.ALLOWED;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.ALLOWED_CANCELLATION_REQUESTED;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.CANCELLED;
+import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.TEMPORARY_ALLOWED;
+import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.WAITING;
 import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.HOLIDAY;
 import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.OTHER;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
@@ -325,6 +329,43 @@ class CompanyClosureApplicationServiceImplTest {
 
         verify(applicationInteractionService).cancelForCompanyClosure(future, office, "Betriebsruhe geändert");
         verify(applicationInteractionService, never()).allowForCompanyClosure(any(), any(), any());
+    }
+
+    @Test
+    void summaryCountsPersonsAndListsExceptions() {
+        final Person anne = person(1L);
+        final Person bob = person(2L);
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(ENTRY));
+        // Anne has two applications of 2026 (days either side of the new year) and Bob one of 2027
+        when(applicationService.getForCompanyClosure(1L, List.of(WAITING, TEMPORARY_ALLOWED, ALLOWED, ALLOWED_CANCELLATION_REQUESTED), JANUARY_FIRST))
+            .thenReturn(List.of(linkedApplication(anne, LocalDate.of(2026, DECEMBER, 28)), linkedApplication(anne, LocalDate.of(2026, DECEMBER, 27)),
+                linkedApplication(bob, LocalDate.of(2027, DECEMBER, 27))));
+        final CompanyClosureExceptionEntity exception = new CompanyClosureExceptionEntity();
+        exception.setPersonId(2L);
+        exception.setOccurrenceYear(2026);
+        exception.setApplicationId(7L);
+        when(companyClosureExceptionRepository.findByCompanyClosureIdAndOccurrenceYearGreaterThanEqual(1L, 2026)).thenReturn(List.of(exception));
+        when(personService.getAllPersonsByIds(List.of(new PersonId(2L)))).thenReturn(List.of(bob));
+
+        assertThat(sut.summaries(1L)).containsExactly(
+            new YearSummary(2026, 1, List.of(new ExceptionLink(bob.getNiceName(), 7L))),
+            new YearSummary(2027, 1, List.of()));
+    }
+
+    @Test
+    void summaryOmitsYearsWithoutApplicationsAndExceptions() {
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(ENTRY));
+
+        assertThat(sut.summaries(1L)).isEmpty();
+    }
+
+    private static Application linkedApplication(Person person, LocalDate start) {
+        final Application application = new Application();
+        application.setPerson(person);
+        application.setStartDate(start);
+        application.setEndDate(start);
+        application.setCompanyClosureId(1L);
+        return application;
     }
 
     @Test
