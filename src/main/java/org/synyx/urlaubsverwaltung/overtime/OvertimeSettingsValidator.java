@@ -17,8 +17,11 @@ public final class OvertimeSettingsValidator {
             return;
         }
 
-        validateOvertimeLimit(overtimeSettings.getMaximumOvertime(), "overtimeSettings.maximumOvertime", errors);
-        validateOvertimeLimit(overtimeSettings.getMinimumOvertime(), "overtimeSettings.minimumOvertime", errors);
+        // the overtime transfer hides the limits, an error at them could not be shown
+        if (!overtimeSettings.isOvertimeSyncActive()) {
+            validateOvertimeLimit(overtimeSettings.getMaximumOvertime(), "overtimeSettings.maximumOvertime", errors);
+            validateOvertimeLimit(overtimeSettings.getMinimumOvertime(), "overtimeSettings.minimumOvertime", errors);
+        }
 
         final Integer minimumOvertimeReduction = overtimeSettings.getMinimumOvertimeReduction();
         if (minimumOvertimeReduction == null || minimumOvertimeReduction < 0) {

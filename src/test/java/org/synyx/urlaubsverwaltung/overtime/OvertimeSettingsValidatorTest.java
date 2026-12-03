@@ -45,4 +45,20 @@ class OvertimeSettingsValidatorTest {
 
         verifyNoInteractions(errors);
     }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(ints = -1)
+    void ensureOvertimeLimitsAreNotValidatedIfOvertimeSyncIsActive(Integer givenLimit) {
+
+        final OvertimeSettings overtimeSettings = new OvertimeSettings();
+        overtimeSettings.setOvertimeActive(true);
+        overtimeSettings.setOvertimeSyncActive(true);
+        overtimeSettings.setMaximumOvertime(givenLimit);
+        overtimeSettings.setMinimumOvertime(givenLimit);
+
+        OvertimeSettingsValidator.validateOvertimeSettings(overtimeSettings, errors);
+
+        verifyNoInteractions(errors);
+    }
 }

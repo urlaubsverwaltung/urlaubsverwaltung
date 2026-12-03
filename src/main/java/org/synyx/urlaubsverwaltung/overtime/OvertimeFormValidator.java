@@ -65,7 +65,11 @@ public class OvertimeFormValidator implements Validator {
 
         validatePeriod(overtimeFormDto, errors);
         validateNumberOfHours(overtimeSettings, overtimeFormDto, errors);
-        validateMaximumOvertimeNotReached(overtimeSettings, overtimeFormDto, errors);
+
+        // the overtime transfer takes any balance from the time tracking, so records of the office are not limited either
+        if (!overtimeSettings.isOvertimeSyncActive()) {
+            validateMaximumOvertimeNotReached(overtimeSettings, overtimeFormDto, errors);
+        }
     }
 
     private void validatePeriod(OvertimeFormDto overtimeFormDto, Errors errors) {
@@ -101,7 +105,7 @@ public class OvertimeFormValidator implements Validator {
         final BigDecimal hours = overtimeFormDto.getHours();
         final Integer minutes = overtimeFormDto.getMinutes();
 
-        final boolean overtimeReductionEnabled = overtimeSettings.isOvertimeReductionWithoutApplicationActive();
+        final boolean overtimeReductionEnabled = overtimeSettings.isOvertimeReductionWithoutApplicationPossible();
 
         if (hours == null && minutes == null) {
             errors.rejectValue("hours", "overtime.error.hoursOrMinutesRequired");

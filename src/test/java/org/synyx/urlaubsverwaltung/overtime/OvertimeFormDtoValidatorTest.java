@@ -326,6 +326,26 @@ class OvertimeFormDtoValidatorTest {
         verify(errors).rejectValue("reduce", "overtime.error.overtimeReductionNotAllowed");
     }
 
+    @ParameterizedTest
+    @CsvSource({"1, 30, true", "-1, -30, false", "0, -30, false", "-1, 0, false"})
+    void ensureOvertimeReductionIsAllowedWhenFeatureIsDisabledButOvertimeSyncIsActive(long hour, int minutes, boolean isReduce) {
+
+        final Settings settings = new Settings();
+        settings.getOvertimeSettings().setOvertimeActive(true);
+        settings.getOvertimeSettings().setOvertimeSyncActive(true);
+        settings.getOvertimeSettings().setOvertimeReductionWithoutApplicationActive(false);
+        when(settingsService.getSettings()).thenReturn(settings);
+
+        final OvertimeFormDto overtimeFormDto = validOvertimeFormDto();
+        overtimeFormDto.setHours(BigDecimal.valueOf(hour));
+        overtimeFormDto.setMinutes(minutes);
+        overtimeFormDto.setReduce(isReduce);
+
+        sut.validate(overtimeFormDto, errors);
+
+        verifyNoInteractions(errors);
+    }
+
     // Validate using overtime settings --------------------------------------------------------------------------------
     @Test
     void ensureCanNotRecordOvertimeIfOvertimeManagementIsDeactivated() {
@@ -418,6 +438,56 @@ class OvertimeFormDtoValidatorTest {
         verify(errors).reject("overtime.data.numberOfHours.error.minOvertime", new Object[]{10L}, null);
         verify(settingsService).getSettings();
         verify(overtimeService).getLeftOvertimeForPerson(overtimeFormDto.getPerson());
+    }
+
+    @Test
+    void ensureCanExceedMaximumOvertimeIfOvertimeSyncIsActive() {
+        final Settings settings = new Settings();
+        settings.getOvertimeSettings().setOvertimeActive(true);
+        settings.getOvertimeSettings().setOvertimeSyncActive(true);
+        settings.getOvertimeSettings().setMaximumOvertime(16);
+        when(settingsService.getSettings()).thenReturn(settings);
+
+        final OvertimeFormDto overtimeFormDto = validOvertimeFormDto();
+        overtimeFormDto.setHours(BigDecimal.valueOf(17));
+        overtimeFormDto.setMinutes(0);
+
+        sut.validate(overtimeFormDto, errors);
+
+        verifyNoInteractions(errors);
+    }
+
+    @Test
+    void ensureCanExceedMinimumOvertimeIfOvertimeSyncIsActive() {
+        final Settings settings = new Settings();
+        settings.getOvertimeSettings().setOvertimeActive(true);
+        settings.getOvertimeSettings().setOvertimeSyncActive(true);
+        settings.getOvertimeSettings().setMinimumOvertime(10);
+        when(settingsService.getSettings()).thenReturn(settings);
+
+        final OvertimeFormDto overtimeFormDto = validOvertimeFormDto();
+        overtimeFormDto.setReduce(true);
+        overtimeFormDto.setHours(BigDecimal.valueOf(11));
+        overtimeFormDto.setMinutes(0);
+
+        sut.validate(overtimeFormDto, errors);
+
+        verifyNoInteractions(errors);
+    }
+
+    @Test
+    void ensureCanRecordOvertimeIfMaximumOvertimeIsZeroAndOvertimeSyncIsActive() {
+        final Settings settings = new Settings();
+        settings.getOvertimeSettings().setOvertimeActive(true);
+        settings.getOvertimeSettings().setOvertimeSyncActive(true);
+        settings.getOvertimeSettings().setMaximumOvertime(0);
+        when(settingsService.getSettings()).thenReturn(settings);
+
+        final OvertimeFormDto overtimeFormDto = validOvertimeFormDto();
+
+        sut.validate(overtimeFormDto, errors);
+
+        verifyNoInteractions(errors);
     }
 
     @Test
