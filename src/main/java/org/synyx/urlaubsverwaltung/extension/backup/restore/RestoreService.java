@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Map;
 
 import static java.lang.invoke.MethodHandles.lookup;
+import static java.util.stream.Collectors.toMap;
 import static org.slf4j.LoggerFactory.getLogger;
 
 @Service
@@ -62,11 +63,15 @@ class RestoreService {
         LOG.info("Starting to restore data...");
         settingsRestoreService.restore(backupToRestore.settings());
         personRestoreService.restore(backupToRestore.persons());
-        companyClosureRestoreService.restore(backupToRestore.companyClosures());
         personActivePeriodRestoreService.restore(backupToRestore.personActivePeriods());
         overtimeRestoreService.restore(backupToRestore.overtimes());
 
-        final ApplicationRestoreService.RestoredApplications restoredApplications = applicationRestoreService.restore(backupToRestore.applications());
+        // vacation types, closures, applications and exceptions refer to each other in this order
+        final List<ApplicationRestoreService.VacationTypeTuple> createdVacationTypes = applicationRestoreService.restoreVacationTypes(backupToRestore.applications());
+        final Map<Long, Long> newClosureIdByOldId = companyClosureRestoreService.restore(backupToRestore.companyClosures(), ApplicationRestoreService.newVacationTypeIdByOldId(createdVacationTypes));
+        final ApplicationRestoreService.RestoredApplications restoredApplications = applicationRestoreService.restoreApplications(backupToRestore.applications(), createdVacationTypes, newClosureIdByOldId);
+        companyClosureRestoreService.restoreExceptions(backupToRestore.companyClosures(), newClosureIdByOldId,
+            restoredApplications.createdApplications().stream().collect(toMap(ImportedIdTuple::idOfBackup, ImportedIdTuple::idOfRestore)));
         final List<ImportedIdTuple> createdSicknotes = sickNoteRestoreService.restore(backupToRestore.sickNotes());
         calendarIntegrationRestoreService.restore(backupToRestore.calendarIntegration(), restoredApplications.createdApplications(), createdSicknotes);
 

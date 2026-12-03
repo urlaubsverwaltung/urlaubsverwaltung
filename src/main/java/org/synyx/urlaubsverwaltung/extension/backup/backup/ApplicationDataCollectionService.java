@@ -130,7 +130,8 @@ class ApplicationDataCollectionService {
             application.getHours(),
             application.getUpcomingHolidayReplacementNotificationSend(),
             application.getUpcomingApplicationsReminderSend(),
-            applicationComments
+            applicationComments,
+            application.getCompanyClosureId()
         );
     }
 

@@ -20,7 +20,7 @@ class ApplicationDTOTest {
 
     @Test
     void happyPath() {
-        ApplicationDTO applicationDTO = new ApplicationDTO(1L, "personExternalId", "applierExternalId", "bossExternalId", "cancellerExternalId", true, LocalDate.of(2023, JANUARY, 1), LocalDate.of(2023, JANUARY, 10), LocalTime.of(9, 0), LocalTime.of(17, 0), 1L, DayLengthDTO.FULL, "Vacation", List.of(), "Address", LocalDate.of(2023, JANUARY, 1), null, null, null, ApplicationStatusDTO.ALLOWED, true, Duration.ofHours(8), null, null, List.of());
+        ApplicationDTO applicationDTO = new ApplicationDTO(1L, "personExternalId", "applierExternalId", "bossExternalId", "cancellerExternalId", true, LocalDate.of(2023, JANUARY, 1), LocalDate.of(2023, JANUARY, 10), LocalTime.of(9, 0), LocalTime.of(17, 0), 1L, DayLengthDTO.FULL, "Vacation", List.of(), "Address", LocalDate.of(2023, JANUARY, 1), null, null, null, ApplicationStatusDTO.ALLOWED, true, Duration.ofHours(8), null, null, List.of(), 42L);
         VacationTypeEntity vacationType = new VacationTypeEntity();
         Person person = new Person();
         Person applier = new Person();
@@ -28,7 +28,7 @@ class ApplicationDTOTest {
         Person canceller = new Person();
         List<HolidayReplacementEntity> holidayReplacements = List.of();
 
-        ApplicationEntity applicationEntity = applicationDTO.toApplicationEntity(vacationType, person, applier, boss, canceller, holidayReplacements);
+        ApplicationEntity applicationEntity = applicationDTO.toApplicationEntity(vacationType, person, applier, boss, canceller, holidayReplacements, 7L);
 
         assertThat(applicationEntity.getPerson()).isEqualTo(person);
         assertThat(applicationEntity.getApplier()).isEqualTo(applier);
@@ -53,6 +53,7 @@ class ApplicationDTOTest {
         assertThat(applicationEntity.getHours()).isEqualTo(applicationDTO.hours());
         assertThat(applicationEntity.getUpcomingHolidayReplacementNotificationSend()).isEqualTo(applicationDTO.upcomingHolidayReplacementNotificationSend());
         assertThat(applicationEntity.getUpcomingApplicationsReminderSend()).isEqualTo(applicationDTO.upcomingApplicationsReminderSend());
+        assertThat(applicationEntity.getCompanyClosureId()).isEqualTo(7L);
     }
 
 }

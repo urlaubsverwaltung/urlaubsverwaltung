@@ -2289,7 +2289,8 @@
             "date": "2025-01-05T00:00:00Z",
             "text": "Ich hätte gerne Urlaub"
           }
-        ]
+        ],
+        "companyClosureId": null
       },
       {
         "id": 2,
@@ -2323,7 +2324,8 @@
             "date": "2025-01-05T00:00:00Z",
             "text": "Ich hätte gerne Urlaub"
           }
-        ]
+        ],
+        "companyClosureId": 1
       },
       {
         "id": 3,
@@ -2357,7 +2359,8 @@
             "date": "2025-01-05T00:00:00Z",
             "text": "Ich hätte gerne Urlaub"
           }
-        ]
+        ],
+        "companyClosureId": null
       },
       {
         "id": 4,
@@ -2391,7 +2394,8 @@
             "date": "2025-01-05T00:00:00Z",
             "text": "Ich hätte gerne Urlaub"
           }
-        ]
+        ],
+        "companyClosureId": null
       },
       {
         "id": 5,
@@ -2425,7 +2429,8 @@
             "date": "2025-01-05T00:00:00Z",
             "text": "Ich hätte gerne Urlaub"
           }
-        ]
+        ],
+        "companyClosureId": null
       },
       {
         "id": 6,
@@ -2459,7 +2464,8 @@
             "date": "2025-01-05T00:00:00Z",
             "text": "Ich hätte gerne Urlaub"
           }
-        ]
+        ],
+        "companyClosureId": null
       },
       {
         "id": 7,
@@ -2493,7 +2499,8 @@
             "date": "2025-01-05T00:00:00Z",
             "text": "Ich hätte gerne Urlaub"
           }
-        ]
+        ],
+        "companyClosureId": null
       },
       {
         "id": 8,
@@ -2527,7 +2534,8 @@
             "date": "2025-01-05T00:00:00Z",
             "text": "Ich hätte gerne Urlaub"
           }
-        ]
+        ],
+        "companyClosureId": null
       },
       {
         "id": 9,
@@ -2561,7 +2569,8 @@
             "date": "2025-01-05T00:00:00Z",
             "text": "Ich hätte gerne Urlaub"
           }
-        ]
+        ],
+        "companyClosureId": null
       },
       {
         "id": 10,
@@ -2595,7 +2604,8 @@
             "date": "2025-01-05T00:00:00Z",
             "text": "Ich hätte gerne Urlaub"
           }
-        ]
+        ],
+        "companyClosureId": null
       },
       {
         "id": 11,
@@ -2629,7 +2639,8 @@
             "date": "2025-01-05T00:00:00Z",
             "text": "Ich hätte gerne Urlaub"
           }
-        ]
+        ],
+        "companyClosureId": null
       },
       {
         "id": 12,
@@ -2663,7 +2674,8 @@
             "date": "2025-01-05T00:00:00Z",
             "text": "Ich hätte gerne Urlaub"
           }
-        ]
+        ],
+        "companyClosureId": null
       }
     ]
   },
@@ -2969,8 +2981,12 @@
       "lastModifiedAt": null,
       "externalIdOfLastModifier": null,
       "versions": [
-        {"dayLength": "NOON", "start": "--12-24", "end": "--12-24", "validFrom": null, "lastModifiedAt": null, "externalIdOfLastModifier": null},
-        {"dayLength": "FULL", "start": "--12-24", "end": "--12-26", "validFrom": "2027-01-01", "lastModifiedAt": "2026-11-06T10:00:00Z", "externalIdOfLastModifier": "office"}
+        {"dayLength": "NOON", "start": "--12-24", "end": "--12-24", "validFrom": null, "lastModifiedAt": null, "externalIdOfLastModifier": null, "vacationTypeId": null},
+        {"dayLength": "FULL", "start": "--12-24", "end": "--12-26", "validFrom": "2027-01-01", "lastModifiedAt": "2026-11-06T10:00:00Z", "externalIdOfLastModifier": "office", "vacationTypeId": 10000}
+      ],
+      "id": 1,
+      "exceptions": [
+        {"personExternalId": "user", "occurrenceYear": 2025, "applicationId": 2}
       ]
     },
     {
@@ -2984,8 +3000,10 @@
       "lastModifiedAt": null,
       "externalIdOfLastModifier": null,
       "versions": [
-        {"dayLength": "NOON", "start": "--12-31", "end": "--12-31", "validFrom": null, "lastModifiedAt": null, "externalIdOfLastModifier": null}
-      ]
+        {"dayLength": "NOON", "start": "--12-31", "end": "--12-31", "validFrom": null, "lastModifiedAt": null, "externalIdOfLastModifier": null, "vacationTypeId": null}
+      ],
+      "id": 2,
+      "exceptions": []
     }
   ]
 }
