@@ -217,38 +217,40 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         final LocalDate today = LocalDate.now(clock);
         final Plans plans = plans(List.of(resultingEntry), personService.getActivePersons(), createFrom, today);
 
-        // shortcut: a run counts for the year it starts in and the applications the save cancels are not credited,
-        // upgrade when a run over the new year or a moved closure produces wrong hints
-        final Map<Person, Map<Integer, BigDecimal>> neededByPersonAndYear = new HashMap<>();
-        final Map<Person, Map<Integer, LocalDate>> firstStartByPersonAndYear = new HashMap<>();
+        final Map<Person, Demand> demandByPerson = new HashMap<>();
         for (PersonPlan personPlan : plans.plans()) {
+            final Demand demand = new Demand();
             for (PlannedRun run : personPlan.plan().toCreate()) {
-                final int year = run.start().getYear();
-                neededByPersonAndYear.computeIfAbsent(personPlan.person(), person -> new HashMap<>())
-                    .merge(year, workDays(run, personPlan.workDayLength()), BigDecimal::add);
-                firstStartByPersonAndYear.computeIfAbsent(personPlan.person(), person -> new HashMap<>())
-                    .merge(year, run.start(), (a, b) -> a.isBefore(b) ? a : b);
+                addWorkDays(demand.needed, demand.firstDay, run.start(), run.end(), run.dayLength(), personPlan.workDayLength());
             }
+            // the applications the save cancels are deducted from the days left already
+            for (Application application : personPlan.linked()) {
+                if (personPlan.plan().toCancel().contains(application.getId())) {
+                    addWorkDays(demand.credit, new HashMap<>(), application.getStartDate(), application.getEndDate(), application.getDayLength(), personPlan.workDayLength());
+                }
+            }
+            demandByPerson.merge(personPlan.person(), demand, (a, b) -> a);
         }
 
         final List<Shortfall> shortfalls = new ArrayList<>();
-        final Set<Integer> years = neededByPersonAndYear.values().stream().flatMap(byYear -> byYear.keySet().stream()).collect(toSet());
+        final Set<Integer> years = demandByPerson.values().stream().flatMap(demand -> demand.needed.keySet().stream()).collect(toSet());
         for (int year : years) {
             final List<Account> accounts = plans.accounts().stream().filter(account -> account.getYear() == year).toList();
             final List<Account> accountsNextYear = plans.accounts().stream().filter(account -> account.getYear() == year + 1).toList();
             final Map<Person, HolidayAccountVacationDays> leftByPerson = vacationDaysService.getVacationDaysLeft(accounts, Year.of(year), accountsNextYear).values().stream()
                 .collect(toMap(left -> left.account().getPerson(), Function.identity()));
-            neededByPersonAndYear.forEach((person, neededByYear) -> {
-                final BigDecimal needed = neededByYear.get(year);
+            demandByPerson.forEach((person, demand) -> {
+                final BigDecimal needed = demand.needed.get(year);
                 if (needed == null) {
                     return;
                 }
                 final HolidayAccountVacationDays left = leftByPerson.get(person);
-                // remaining days that expire before the first run are not counted
+                // remaining days that expire before the first day are not counted
                 final BigDecimal remaining = left == null ? BigDecimal.ZERO
-                    : left.vacationDaysYear().getLeftVacationDays(firstStartByPersonAndYear.get(person).get(year), left.account().doRemainingVacationDaysExpire(), left.account().getExpiryDate());
-                if (needed.compareTo(remaining) > 0) {
-                    shortfalls.add(new Shortfall(person, year, needed, remaining));
+                    : left.vacationDaysYear().getLeftVacationDays(demand.firstDay.get(year), left.account().doRemainingVacationDaysExpire(), left.account().getExpiryDate());
+                final BigDecimal available = remaining.add(demand.credit.getOrDefault(year, BigDecimal.ZERO));
+                if (needed.compareTo(available) > 0) {
+                    shortfalls.add(new Shortfall(person, year, needed, available));
                 }
             });
         }
@@ -256,13 +258,24 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         return shortfalls;
     }
 
-    private static BigDecimal workDays(PlannedRun run, Function<LocalDate, DayLength> workDayLength) {
-        if (run.dayLength().isHalfDay()) {
-            return run.dayLength().getDuration();
+    private static final class Demand {
+        private final Map<Integer, BigDecimal> needed = new HashMap<>();
+        private final Map<Integer, LocalDate> firstDay = new HashMap<>();
+        private final Map<Integer, BigDecimal> credit = new HashMap<>();
+    }
+
+    /**
+     * Adds the work days of the days to the sum of their year, and remembers the first day of each year.
+     */
+    private static void addWorkDays(Map<Integer, BigDecimal> sumByYear, Map<Integer, LocalDate> firstDayByYear, LocalDate start, LocalDate end,
+                                    DayLength dayLength, Function<LocalDate, DayLength> workDayLength) {
+        for (LocalDate date = start; !date.isAfter(end); date = date.plusDays(1)) {
+            final BigDecimal days = dayLength.isHalfDay() ? dayLength.getDuration() : workDayLength.apply(date).getDuration();
+            if (days.signum() > 0) {
+                sumByYear.merge(date.getYear(), days, BigDecimal::add);
+                firstDayByYear.putIfAbsent(date.getYear(), date);
+            }
         }
-        return run.start().datesUntil(run.end().plusDays(1))
-            .map(date -> workDayLength.apply(date).getDuration())
-            .reduce(BigDecimal.ZERO, BigDecimal::add);
     }
 
     private record PersonPlan(CompanyClosureEntry entry, Person person, List<Application> linked, Plan plan,
