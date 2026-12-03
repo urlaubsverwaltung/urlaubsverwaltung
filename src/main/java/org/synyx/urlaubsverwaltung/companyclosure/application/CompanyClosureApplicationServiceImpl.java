@@ -8,6 +8,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.account.Account;
 import org.synyx.urlaubsverwaltung.account.AccountService;
+import org.synyx.urlaubsverwaltung.account.HolidayAccountVacationDays;
+import org.synyx.urlaubsverwaltung.account.VacationDaysService;
 import org.synyx.urlaubsverwaltung.application.application.Application;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationInteractionService;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationOfCompanyClosureCancelledEvent;
@@ -33,6 +35,7 @@ import org.synyx.urlaubsverwaltung.user.UserSettingsService;
 import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendar;
 import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendarService;
 
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -49,6 +52,7 @@ import java.util.Set;
 import java.util.function.Function;
 
 import static java.time.Month.DECEMBER;
+import static java.util.Comparator.comparing;
 import static java.util.Comparator.naturalOrder;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toMap;
@@ -77,6 +81,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     private final SickNoteService sickNoteService;
     private final WorkingTimeCalendarService workingTimeCalendarService;
     private final AccountService accountService;
+    private final VacationDaysService vacationDaysService;
     private final VacationTypeService vacationTypeService;
     private final UserSettingsService userSettingsService;
     private final MessageSource messageSource;
@@ -90,7 +95,8 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
                                          ApplicationInteractionService applicationInteractionService,
                                          SickNoteService sickNoteService,
                                          WorkingTimeCalendarService workingTimeCalendarService,
-                                         AccountService accountService, VacationTypeService vacationTypeService,
+                                         AccountService accountService, VacationDaysService vacationDaysService,
+                                         VacationTypeService vacationTypeService,
                                          UserSettingsService userSettingsService, MessageSource messageSource,
                                          Clock clock) {
         this.companyClosureService = companyClosureService;
@@ -102,6 +108,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         this.sickNoteService = sickNoteService;
         this.workingTimeCalendarService = workingTimeCalendarService;
         this.accountService = accountService;
+        this.vacationDaysService = vacationDaysService;
         this.vacationTypeService = vacationTypeService;
         this.userSettingsService = userSettingsService;
         this.messageSource = messageSource;
@@ -170,14 +177,108 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     }
 
     /**
-     * Syncs the occurrences of the current and the next year. All data is loaded once for all persons.
+     * Syncs the occurrences of the current and the next year.
      *
      * @param modifier applier and canceller of the changed applications, {@code null} for the last modifier of the
      *                 version valid on the first day of the application or the person if there is none
      */
     private void sync(List<CompanyClosureEntry> entries, List<Person> persons, LocalDate createFrom, LocalDate cancelFrom, @Nullable Person modifier) {
+        final Plans plans = plans(entries, persons, createFrom, cancelFrom);
+        final Map<Person, Locale> localeByPerson = plans.plans().isEmpty() ? Map.of() : userSettingsService.getEffectiveLocale(persons);
+
+        for (PersonPlan personPlan : plans.plans()) {
+            final CompanyClosureEntry entry = personPlan.entry();
+            final Person person = personPlan.person();
+            final Plan plan = personPlan.plan();
+            final Function<LocalDate, Optional<Person>> modifierOn = modifierOn(entry, modifier);
+            final Locale locale = localeByPerson.getOrDefault(person, Locale.GERMAN);
+            for (Application application : personPlan.linked()) {
+                if (plan.toCancel().contains(application.getId())) {
+                    final Person canceller = modifierOn.apply(application.getStartDate()).orElse(person);
+                    final String comment = messageSource.getMessage("company-closure.application.comment.changed", null, locale);
+                    applicationInteractionService.cancelForCompanyClosure(application, canceller, comment);
+                }
+            }
+            for (PlannedRun run : plan.toCreate()) {
+                final Application application = newApplication(entry, person, run, plans.vacationTypeById().get(run.vacationTypeId()));
+                final Person applier = modifierOn.apply(run.start()).orElse(person);
+                final String comment = messageSource.getMessage("company-closure.application.comment.created", new Object[]{entry.name(locale)}, locale);
+                applicationInteractionService.allowForCompanyClosure(application, applier, comment);
+            }
+        }
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Shortfall> shortfalls(CompanyClosureEntry resultingEntry, LocalDate createFrom) {
+        if (!hasType(resultingEntry)) {
+            return List.of();
+        }
+        final LocalDate today = LocalDate.now(clock);
+        final Plans plans = plans(List.of(resultingEntry), personService.getActivePersons(), createFrom, today);
+
+        // shortcut: a run counts for the year it starts in and the applications the save cancels are not credited,
+        // upgrade when a run over the new year or a moved closure produces wrong hints
+        final Map<Person, Map<Integer, BigDecimal>> neededByPersonAndYear = new HashMap<>();
+        final Map<Person, Map<Integer, LocalDate>> firstStartByPersonAndYear = new HashMap<>();
+        for (PersonPlan personPlan : plans.plans()) {
+            for (PlannedRun run : personPlan.plan().toCreate()) {
+                final int year = run.start().getYear();
+                neededByPersonAndYear.computeIfAbsent(personPlan.person(), person -> new HashMap<>())
+                    .merge(year, workDays(run, personPlan.workDayLength()), BigDecimal::add);
+                firstStartByPersonAndYear.computeIfAbsent(personPlan.person(), person -> new HashMap<>())
+                    .merge(year, run.start(), (a, b) -> a.isBefore(b) ? a : b);
+            }
+        }
+
+        final List<Shortfall> shortfalls = new ArrayList<>();
+        final Set<Integer> years = neededByPersonAndYear.values().stream().flatMap(byYear -> byYear.keySet().stream()).collect(toSet());
+        for (int year : years) {
+            final List<Account> accounts = plans.accounts().stream().filter(account -> account.getYear() == year).toList();
+            final List<Account> accountsNextYear = plans.accounts().stream().filter(account -> account.getYear() == year + 1).toList();
+            final Map<Person, HolidayAccountVacationDays> leftByPerson = vacationDaysService.getVacationDaysLeft(accounts, Year.of(year), accountsNextYear).values().stream()
+                .collect(toMap(left -> left.account().getPerson(), Function.identity()));
+            neededByPersonAndYear.forEach((person, neededByYear) -> {
+                final BigDecimal needed = neededByYear.get(year);
+                if (needed == null) {
+                    return;
+                }
+                final HolidayAccountVacationDays left = leftByPerson.get(person);
+                // remaining days that expire before the first run are not counted
+                final BigDecimal remaining = left == null ? BigDecimal.ZERO
+                    : left.vacationDaysYear().getLeftVacationDays(firstStartByPersonAndYear.get(person).get(year), left.account().doRemainingVacationDaysExpire(), left.account().getExpiryDate());
+                if (needed.compareTo(remaining) > 0) {
+                    shortfalls.add(new Shortfall(person, year, needed, remaining));
+                }
+            });
+        }
+        shortfalls.sort(comparing((Shortfall shortfall) -> shortfall.person().getNiceName()).thenComparing(Shortfall::year));
+        return shortfalls;
+    }
+
+    private static BigDecimal workDays(PlannedRun run, Function<LocalDate, DayLength> workDayLength) {
+        if (run.dayLength().isHalfDay()) {
+            return run.dayLength().getDuration();
+        }
+        return run.start().datesUntil(run.end().plusDays(1))
+            .map(date -> workDayLength.apply(date).getDuration())
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private record PersonPlan(CompanyClosureEntry entry, Person person, List<Application> linked, Plan plan,
+                              Function<LocalDate, DayLength> workDayLength) {
+    }
+
+    private record Plans(List<PersonPlan> plans, Map<Long, VacationType<?>> vacationTypeById, List<Account> accounts) {
+    }
+
+    /**
+     * Plans the applications of the occurrences of the current and the next year without executing them. All data is
+     * loaded once for all persons.
+     */
+    private Plans plans(List<CompanyClosureEntry> entries, List<Person> persons, LocalDate createFrom, LocalDate cancelFrom) {
         if (entries.isEmpty() || persons.isEmpty()) {
-            return;
+            return new Plans(List.of(), Map.of(), List.of());
         }
 
         final int currentYear = Year.now(clock).getValue();
@@ -200,15 +301,14 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
             .collect(groupingBy(CompanyClosureExceptionEntity::getPersonId));
         final Map<Long, VacationType<?>> vacationTypeById = vacationTypeService.getAllVacationTypes().stream()
             .collect(toMap(VacationType::getId, Function.identity()));
-        final Map<Person, Locale> localeByPerson = userSettingsService.getEffectiveLocale(persons);
         final List<PersonId> personIds = persons.stream().map(Person::getIdAsPersonId).toList();
         final ZoneId zone = clock.getZone();
         final Instant fromInstant = from.atStartOfDay(zone).toInstant();
         final Instant toInstant = to.plusDays(1).atStartOfDay(zone).toInstant();
         final Map<PersonId, List<PersonActivePeriod>> activePeriodsByPersonId = personActivePeriodService.getActivePeriodsOverlapping(personIds, fromInstant, toInstant);
 
+        final List<PersonPlan> personPlans = new ArrayList<>();
         for (CompanyClosureEntry entry : entries) {
-            final Function<LocalDate, Optional<Person>> modifierOn = modifierOn(entry, modifier);
             for (Person person : persons) {
                 final WorkingTimeCalendar calendar = calendarByPerson.get(person);
                 final Function<LocalDate, DayLength> workDayLength = date -> workDayLength(calendar, date);
@@ -229,24 +329,10 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
                     .filter(run -> vacationTypeById.get(run.vacationTypeId()).isOfCategory(HOLIDAY))
                     .toList();
                 final List<LinkedApplication> existing = linked.stream().map(CompanyClosureApplicationServiceImpl::toLinked).toList();
-                final Plan plan = CompanyVacationPlanner.plan(wanted, existing, cancelFrom, workDayLength);
-
-                final Locale locale = localeByPerson.getOrDefault(person, Locale.GERMAN);
-                for (Application application : linked) {
-                    if (plan.toCancel().contains(application.getId())) {
-                        final Person canceller = modifierOn.apply(application.getStartDate()).orElse(person);
-                        final String comment = messageSource.getMessage("company-closure.application.comment.changed", null, locale);
-                        applicationInteractionService.cancelForCompanyClosure(application, canceller, comment);
-                    }
-                }
-                for (PlannedRun run : plan.toCreate()) {
-                    final Application application = newApplication(entry, person, run, vacationTypeById.get(run.vacationTypeId()));
-                    final Person applier = modifierOn.apply(run.start()).orElse(person);
-                    final String comment = messageSource.getMessage("company-closure.application.comment.created", new Object[]{entry.name(locale)}, locale);
-                    applicationInteractionService.allowForCompanyClosure(application, applier, comment);
-                }
+                personPlans.add(new PersonPlan(entry, person, linked, CompanyVacationPlanner.plan(wanted, existing, cancelFrom, workDayLength), workDayLength));
             }
         }
+        return new Plans(personPlans, vacationTypeById, accounts);
     }
 
     /**
@@ -276,10 +362,17 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     }
 
     /**
+     * @return whether the application belongs to the closure, never for a closure that is not saved yet
+     */
+    private static boolean isLinked(CompanyClosureEntry entry, Application application) {
+        return entry.id() != null && entry.id().equals(application.getCompanyClosureId());
+    }
+
+    /**
      * Applications of earlier occurrences are left alone, e.g. the new year days of the last one.
      */
     private static boolean isLinkedInWindow(Application application, CompanyClosureEntry entry, int currentYear) {
-        return entry.id().equals(application.getCompanyClosureId()) && entry.occurrenceYear(application.getStartDate()) >= currentYear;
+        return isLinked(entry, application) && entry.occurrenceYear(application.getStartDate()) >= currentYear;
     }
 
     /**
@@ -289,7 +382,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     private static Map<LocalDate, DayLength> ownDays(CompanyClosureEntry entry, List<Application> applications, List<SickNote> sickNotes) {
         final Map<LocalDate, DayLength> ownDays = new HashMap<>();
         for (Application application : applications) {
-            if (!entry.id().equals(application.getCompanyClosureId())) {
+            if (!isLinked(entry, application)) {
                 application.getStartDate().datesUntil(application.getEndDate().plusDays(1))
                     .forEach(date -> ownDays.merge(date, application.getDayLength(), CompanyClosureApplicationServiceImpl::union));
             }

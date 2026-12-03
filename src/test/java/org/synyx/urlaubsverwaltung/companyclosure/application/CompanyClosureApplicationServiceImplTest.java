@@ -10,6 +10,11 @@ import org.springframework.context.support.StaticMessageSource;
 import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.account.Account;
 import org.synyx.urlaubsverwaltung.account.AccountService;
+import org.synyx.urlaubsverwaltung.account.HolidayAccountVacationDays;
+import org.synyx.urlaubsverwaltung.account.VacationDaysLeft;
+import org.synyx.urlaubsverwaltung.account.VacationDaysService;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.Shortfall;
+import java.time.Year;
 import org.synyx.urlaubsverwaltung.application.application.Application;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationInteractionService;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationOfCompanyClosureCancelledEvent;
@@ -45,6 +50,7 @@ import java.util.Optional;
 
 import static java.time.DayOfWeek.SATURDAY;
 import static java.time.DayOfWeek.SUNDAY;
+import static java.time.Month.APRIL;
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
 import static java.time.Month.AUGUST;
@@ -103,6 +109,8 @@ class CompanyClosureApplicationServiceImplTest {
     @Mock
     private AccountService accountService;
     @Mock
+    private VacationDaysService vacationDaysService;
+    @Mock
     private VacationTypeService vacationTypeService;
     @Mock
     private UserSettingsService userSettingsService;
@@ -119,7 +127,7 @@ class CompanyClosureApplicationServiceImplTest {
         final Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.of("UTC")).toInstant(), ZoneId.of("UTC"));
         sut = new CompanyClosureApplicationServiceImpl(companyClosureService, companyClosureExceptionRepository, personService,
             personActivePeriodService, applicationService, applicationInteractionService, sickNoteService, workingTimeCalendarService, accountService,
-            vacationTypeService, userSettingsService, messageSource, clock);
+            vacationDaysService, vacationTypeService, userSettingsService, messageSource, clock);
     }
 
     @Test
@@ -317,6 +325,52 @@ class CompanyClosureApplicationServiceImplTest {
 
         verify(applicationInteractionService).cancelForCompanyClosure(future, office, "Betriebsruhe geändert");
         verify(applicationInteractionService, never()).allowForCompanyClosure(any(), any(), any());
+    }
+
+    @Test
+    void shortfallListsPersonWithTooFewDays() {
+        final Person anne = person(1L);
+        when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
+        givenWorkingMondayToFriday(List.of(anne));
+        final Account account2026 = account(anne, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, DECEMBER, 31));
+        final Account account2027 = account(anne, LocalDate.of(2027, JANUARY, 1), LocalDate.of(2027, DECEMBER, 31));
+        account2026.setExpiryDateLocally(LocalDate.of(2026, APRIL, 1));
+        account2027.setExpiryDateLocally(LocalDate.of(2027, APRIL, 1));
+        when(accountService.getHolidaysAccount(2026, List.of(anne))).thenReturn(List.of(account2026));
+        when(accountService.getHolidaysAccount(2027, List.of(anne))).thenReturn(List.of(account2027));
+        when(vacationDaysService.getVacationDaysLeft(List.of(account2026), Year.of(2026), List.of(account2027)))
+            .thenReturn(Map.of(account2026, left(account2026, 3)));
+        when(vacationDaysService.getVacationDaysLeft(List.of(account2027), Year.of(2027), List.of()))
+            .thenReturn(Map.of(account2027, left(account2027, 10)));
+
+        final List<Shortfall> shortfalls = sut.shortfalls(ENTRY, JANUARY_FIRST);
+
+        assertThat(shortfalls).containsExactly(new Shortfall(anne, 2026, BigDecimal.valueOf(5), BigDecimal.valueOf(3)));
+    }
+
+    @Test
+    void shortfallWithoutAccountCountsZeroRemaining() {
+        final Person anne = person(1L);
+        when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
+        givenWorkingMondayToFriday(List.of(anne));
+
+        final List<Shortfall> shortfalls = sut.shortfalls(ENTRY, JANUARY_FIRST);
+
+        assertThat(shortfalls).extracting(Shortfall::year, Shortfall::remainingDays)
+            .containsExactly(tuple(2026, BigDecimal.ZERO), tuple(2027, BigDecimal.ZERO));
+    }
+
+    @Test
+    void shortfallOfAClosureWithoutTypeIsEmpty() {
+        final CompanyClosureEntry untyped = new CompanyClosureEntry(null, locale -> "", Map.of(), List.of(new CompanyClosureVersion(BETWEEN_THE_YEARS, FULL, null)));
+
+        assertThat(sut.shortfalls(untyped, JANUARY_FIRST)).isEmpty();
+        verifyNoInteractions(applicationService);
+    }
+
+    private static HolidayAccountVacationDays left(Account account, int days) {
+        final VacationDaysLeft left = VacationDaysLeft.builder().withAnnualVacation(BigDecimal.valueOf(days)).build();
+        return new HolidayAccountVacationDays(account, left, left);
     }
 
     private void givenClosureAndTypes() {

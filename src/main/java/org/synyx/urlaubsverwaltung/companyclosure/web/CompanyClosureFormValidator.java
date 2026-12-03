@@ -197,10 +197,26 @@ class CompanyClosureFormValidator implements Validator {
         }
 
         final CompanyClosureEntry stored = new CompanyClosureEntry(null, locale -> "", Map.of(), List.of());
-        final CompanyClosureEntry resulting = new CompanyClosureEntry(null, locale -> "", Map.of(), List.of(form.toNewVersion()));
+        final CompanyClosureEntry resulting = resultingEntry(form);
         validateNoOverlap(resulting, ATTRIBUTE_PERIOD, errors);
         validateNoCompanyWideBlackoutPeriod(stored, resulting, errors);
         validateVacationTypeNotBlocked(stored, resulting, ATTRIBUTE_VACATION_TYPE_ID, errors);
+    }
+
+    /**
+     * @return the closure a valid form creates, without an id
+     */
+    CompanyClosureEntry resultingEntry(CompanyClosureFormDto form) {
+        return new CompanyClosureEntry(null, locale -> "", Map.of(), List.of(form.toNewVersion()));
+    }
+
+    /**
+     * @return the closure as it is after saving a valid form
+     */
+    CompanyClosureEntry resultingEntry(CompanyClosureEntry entry, CompanyClosureFormDto form) {
+        final LocalDate today = LocalDate.now(clock);
+        final boolean hasNewVersion = form.hasNewVersion(entry.periodAt(today), entry.dayLengthAt(today), entry.vacationTypeIdAt(today).orElse(null));
+        return new CompanyClosureEntry(entry.id(), entry.nameByLocale(), entry.names(), resultingVersions(entry, form, hasNewVersion));
     }
 
     /**
@@ -240,8 +256,7 @@ class CompanyClosureFormValidator implements Validator {
             return;
         }
 
-        final List<CompanyClosureVersion> resultingVersions = resultingVersions(entry, form, hasNewVersion);
-        final CompanyClosureEntry resultingEntry = new CompanyClosureEntry(entry.id(), entry.nameByLocale(), entry.names(), resultingVersions);
+        final CompanyClosureEntry resultingEntry = resultingEntry(entry, form);
         final String changedPath = changedVersionPath(entry, form, hasNewVersion);
         validateNoOverlap(resultingEntry, changedPath + ATTRIBUTE_PERIOD, errors);
         validateNoCompanyWideBlackoutPeriod(entry, resultingEntry, errors);
