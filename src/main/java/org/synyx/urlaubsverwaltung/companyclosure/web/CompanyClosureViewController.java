@@ -34,6 +34,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 import static java.util.Comparator.comparing;
 import static java.util.Comparator.nullsLast;
@@ -153,7 +154,9 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         final Person signedInUser = personService.getSignedInUser();
         final Long id = companyClosureService.createCompanyClosure(form.getPeriod().toPeriod(), form.getNameByLocale(),
             form.getDayLength(), form.getValidFrom(), form.getVacationTypeId(), signedInUser);
-        companyClosureApplicationService.syncEntry(id, signedInUser);
+        if (form.getVacationTypeId() != null) {
+            companyClosureApplicationService.syncEntry(id, signedInUser, Year.now(clock).atDay(1));
+        }
         redirectAttributes.addFlashAttribute("createdCompanyClosureName", form.nameFor(locale));
 
         return REDIRECT_TO_LIST;
@@ -207,7 +210,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
             : form.getNameByLocale();
         final Person signedInUser = personService.getSignedInUser();
         companyClosureService.updateCompanyClosure(entry.id(), changesByOldValidFrom, newVersion, names, signedInUser);
-        companyClosureApplicationService.syncEntry(entry.id(), signedInUser);
+        syncApplications(entry, getEntry(entry.id()), signedInUser);
         redirectAttributes.addFlashAttribute("updatedCompanyClosureName", form.nameFor(locale));
 
         return REDIRECT_TO_LIST;
@@ -340,6 +343,38 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
 
     private LocalDate minValidFrom() {
         return Year.now(clock).atDay(1);
+    }
+
+    /**
+     * A save that gives a version a type creates its days from 1 January of the current year, every other change acts
+     * from today on. A closure without a type before and after the save has no applications.
+     */
+    private void syncApplications(CompanyClosureEntry before, CompanyClosureEntry after, Person signedInUser) {
+        if (hasType(before) || hasType(after)) {
+            final LocalDate createFrom = givesAVersionAType(before, after) ? Year.now(clock).atDay(1) : LocalDate.now(clock);
+            companyClosureApplicationService.syncEntry(after.id(), signedInUser, createFrom);
+        }
+    }
+
+    private static boolean hasType(CompanyClosureEntry entry) {
+        return entry.versions().stream().map(CompanyClosureVersion::vacationTypeId).anyMatch(Objects::nonNull);
+    }
+
+    /**
+     * @return whether a version of the closure after the save has a type while the version valid at its start before
+     * the save had none: a new version, a type added to a version or a version moved to days without a type
+     */
+    private static boolean givesAVersionAType(CompanyClosureEntry before, CompanyClosureEntry after) {
+        return after.versions().stream()
+            .filter(CompanyClosureViewController::isTypedFromADate)
+            .anyMatch(version -> before.vacationTypeIdAt(version.validFrom()).isEmpty());
+    }
+
+    /**
+     * The initial version without a date cannot be changed, only versions from a date on can get a type.
+     */
+    private static boolean isTypedFromADate(CompanyClosureVersion version) {
+        return version.vacationTypeId() != null && version.validFrom() != null;
     }
 
     private CompanyClosureEntry getEntry(Long id) {

@@ -393,22 +393,74 @@ class CompanyClosureViewControllerTest {
     }
 
     @Test
-    void updateSyncsEntry() throws Exception {
+    void updateWithoutTypeBeforeAndAfterSyncsNothing() throws Exception {
         when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
         givenChristmasEve();
 
-        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", CHRISTMAS_EVE)
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Weihnachten", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", CHRISTMAS_EVE)
             .param("dayLength", "FULL")
             .param("validFrom", ""))
             .andExpect(redirectedUrl("/web/company-closure"));
 
-        verify(companyClosureApplicationService).syncEntry(1L, SIGNED_IN_USER);
+        verify(companyClosureApplicationService, never()).syncEntry(any(), any(), any());
     }
 
     @Test
-    void createSyncsEntry() throws Exception {
+    void updateGivingAVersionATypeSyncsFromFirstOfJanuary() throws Exception {
+        final VacationType<?> holiday = ProvidedVacationType.builder(messageSource()).id(42L).category(HOLIDAY).build();
+        when(vacationTypeService.getById(42L)).thenReturn(Optional.of(holiday));
+        when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
+        final List<CompanyClosureVersion> versionsBefore = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1)));
+        final List<CompanyClosureVersion> versionsAfter = List.of(versionsBefore.getFirst(), new CompanyClosureVersion(CHRISTMAS_EVE, FULL, TODAY, 42L));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(
+            List.of(new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versionsBefore)),
+            List.of(new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versionsAfter)));
+
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", CHRISTMAS_EVE)
+            .param("dayLength", "FULL")
+            .param("vacationTypeId", "42")
+            .param("validFrom", "06.11.2026"))
+            .andExpect(redirectedUrl("/web/company-closure"));
+
+        verify(companyClosureApplicationService).syncEntry(1L, SIGNED_IN_USER, LocalDate.of(2026, JANUARY, 1));
+    }
+
+    @Test
+    void updateOfATypedClosureSyncsFromToday() throws Exception {
+        when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
+        final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1), 42L));
+        final CompanyClosureEntry christmasEve = new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions);
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(christmasEve));
+
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Weihnachten", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", CHRISTMAS_EVE)
+            .param("dayLength", "FULL")
+            .param("vacationTypeId", "42")
+            .param("validFrom", ""))
+            .andExpect(redirectedUrl("/web/company-closure"));
+
+        verify(companyClosureApplicationService).syncEntry(1L, SIGNED_IN_USER, TODAY);
+    }
+
+    @Test
+    void createWithTypeSyncsFromFirstOfJanuary() throws Exception {
+        final VacationType<?> holiday = ProvidedVacationType.builder(messageSource()).id(42L).category(HOLIDAY).build();
+        when(vacationTypeService.getById(42L)).thenReturn(Optional.of(holiday));
         when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
         when(companyClosureService.createCompanyClosure(any(), any(), any(), any(), any(), any())).thenReturn(7L);
+        givenChristmasEve();
+
+        perform(withPeriod(withNames(post("/web/company-closure/new"), "Brückentag", "", "", ""), "", BETWEEN_THE_YEARS)
+            .param("dayLength", "FULL")
+            .param("vacationTypeId", "42")
+            .param("validFrom", "06.11.2026"))
+            .andExpect(redirectedUrl("/web/company-closure"));
+
+        verify(companyClosureApplicationService).syncEntry(7L, SIGNED_IN_USER, LocalDate.of(2026, JANUARY, 1));
+    }
+
+    @Test
+    void createWithoutTypeSyncsNothing() throws Exception {
+        when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
         givenChristmasEve();
 
         perform(withPeriod(withNames(post("/web/company-closure/new"), "Brückentag", "", "", ""), "", BETWEEN_THE_YEARS)
@@ -416,7 +468,7 @@ class CompanyClosureViewControllerTest {
             .param("validFrom", "06.11.2026"))
             .andExpect(redirectedUrl("/web/company-closure"));
 
-        verify(companyClosureApplicationService).syncEntry(7L, SIGNED_IN_USER);
+        verify(companyClosureApplicationService, never()).syncEntry(any(), any(), any());
     }
 
     @Test

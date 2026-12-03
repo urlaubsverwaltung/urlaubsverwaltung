@@ -11,13 +11,15 @@ import java.time.LocalDate;
 public interface CompanyClosureApplicationService {
 
     /**
-     * Syncs the applications of all active persons for one closure, e.g. after it was saved. Creates missing days from
-     * 1 January of the current year and cancels applications that no longer match from today on.
+     * Syncs the applications of all active persons for one closure, e.g. after it was saved. Cancels applications that
+     * no longer match from today on.
      *
-     * @param closureId identifies the closure
-     * @param modifier  person who saved the closure, applier and canceller of the changed applications
+     * @param closureId  identifies the closure
+     * @param modifier   person who saved the closure, applier and canceller of the changed applications
+     * @param createFrom first day to create missing applications for: 1 January of the current year when the save gave
+     *                   a version a type, today otherwise
      */
-    void syncEntry(Long closureId, Person modifier);
+    void syncEntry(Long closureId, Person modifier, LocalDate createFrom);
 
     /**
      * Syncs the applications of all active persons for all closures with an absence type from today on.
@@ -25,7 +27,7 @@ public interface CompanyClosureApplicationService {
     void syncAll();
 
     /**
-     * Syncs the applications of one person for all closures with an absence type.
+     * Syncs the applications of one person for all closures with an absence type. Does nothing for an inactive person.
      *
      * @param createFrom first day to create missing applications for
      * @param cancelFrom first day to cancel applications that no longer match

@@ -23,6 +23,9 @@ import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyVacationPla
 import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyVacationPlanner.PlannedRun;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
+import org.synyx.urlaubsverwaltung.person.PersonActivePeriod;
+import org.synyx.urlaubsverwaltung.person.PersonActivePeriodService;
+import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNote;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteService;
@@ -31,8 +34,10 @@ import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendar;
 import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendarService;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Year;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -50,8 +55,10 @@ import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toSet;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.ALLOWED;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.ALLOWED_CANCELLATION_REQUESTED;
+import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.CANCELLED;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.TEMPORARY_ALLOWED;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.WAITING;
+import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.HOLIDAY;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 import static org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteStatus.activeStatuses;
@@ -64,6 +71,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     private final CompanyClosureService companyClosureService;
     private final CompanyClosureExceptionRepository companyClosureExceptionRepository;
     private final PersonService personService;
+    private final PersonActivePeriodService personActivePeriodService;
     private final ApplicationService applicationService;
     private final ApplicationInteractionService applicationInteractionService;
     private final SickNoteService sickNoteService;
@@ -77,7 +85,8 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     @SuppressWarnings("java:S107") // the sync reads from all of them at once
     CompanyClosureApplicationServiceImpl(CompanyClosureService companyClosureService,
                                          CompanyClosureExceptionRepository companyClosureExceptionRepository,
-                                         PersonService personService, ApplicationService applicationService,
+                                         PersonService personService, PersonActivePeriodService personActivePeriodService,
+                                         ApplicationService applicationService,
                                          ApplicationInteractionService applicationInteractionService,
                                          SickNoteService sickNoteService,
                                          WorkingTimeCalendarService workingTimeCalendarService,
@@ -87,6 +96,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         this.companyClosureService = companyClosureService;
         this.companyClosureExceptionRepository = companyClosureExceptionRepository;
         this.personService = personService;
+        this.personActivePeriodService = personActivePeriodService;
         this.applicationService = applicationService;
         this.applicationInteractionService = applicationInteractionService;
         this.sickNoteService = sickNoteService;
@@ -100,9 +110,8 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
 
     @Override
     @Transactional
-    public void syncEntry(Long closureId, Person modifier) {
-        final LocalDate today = LocalDate.now(clock);
-        sync(List.of(getEntry(closureId)), personService.getActivePersons(), Year.from(today).atDay(1), today, modifier);
+    public void syncEntry(Long closureId, Person modifier, LocalDate createFrom) {
+        sync(List.of(getEntry(closureId)), personService.getActivePersons(), createFrom, LocalDate.now(clock), modifier);
     }
 
     @Override
@@ -115,7 +124,9 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     @Override
     @Transactional
     public void syncPerson(Person person, LocalDate createFrom, LocalDate cancelFrom) {
-        sync(typedEntries(), List.of(person), createFrom, cancelFrom, null);
+        if (person.isActive()) {
+            sync(typedEntries(), List.of(person), createFrom, cancelFrom, null);
+        }
     }
 
     /**
@@ -125,17 +136,20 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     @Transactional
     void on(ApplicationOfCompanyClosureCancelledEvent event) {
         final Application application = event.application();
-        final CompanyClosureEntry entry = getEntry(application.getCompanyClosureId());
+        // a cancellation request makes no exception, only the cancellation itself
+        if (application.getStatus() == CANCELLED) {
+            final CompanyClosureEntry entry = getEntry(application.getCompanyClosureId());
 
-        final CompanyClosureExceptionEntity exception = new CompanyClosureExceptionEntity();
-        exception.setCompanyClosureId(entry.id());
-        exception.setPersonId(application.getPerson().getId());
-        exception.setOccurrenceYear(entry.occurrenceYear(application.getStartDate()));
-        exception.setApplicationId(application.getId());
-        companyClosureExceptionRepository.save(exception);
+            final CompanyClosureExceptionEntity exception = new CompanyClosureExceptionEntity();
+            exception.setCompanyClosureId(entry.id());
+            exception.setPersonId(application.getPerson().getId());
+            exception.setOccurrenceYear(entry.occurrenceYear(application.getStartDate()));
+            exception.setApplicationId(application.getId());
+            companyClosureExceptionRepository.save(exception);
 
-        final LocalDate today = LocalDate.now(clock);
-        syncPerson(application.getPerson(), today, today);
+            final LocalDate today = LocalDate.now(clock);
+            syncPerson(application.getPerson(), today, today);
+        }
     }
 
     private CompanyClosureEntry getEntry(Long closureId) {
@@ -187,6 +201,11 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         final Map<Long, VacationType<?>> vacationTypeById = vacationTypeService.getAllVacationTypes().stream()
             .collect(toMap(VacationType::getId, Function.identity()));
         final Map<Person, Locale> localeByPerson = userSettingsService.getEffectiveLocale(persons);
+        final List<PersonId> personIds = persons.stream().map(Person::getIdAsPersonId).toList();
+        final ZoneId zone = clock.getZone();
+        final Instant fromInstant = from.atStartOfDay(zone).toInstant();
+        final Instant toInstant = to.plusDays(1).atStartOfDay(zone).toInstant();
+        final Map<PersonId, List<PersonActivePeriod>> activePeriodsByPersonId = personActivePeriodService.getActivePeriodsOverlapping(personIds, fromInstant, toInstant);
 
         for (CompanyClosureEntry entry : entries) {
             final Function<LocalDate, Optional<Person>> modifierOn = modifierOn(entry, modifier);
@@ -198,7 +217,8 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
                     .filter(application -> isLinkedInWindow(application, entry, currentYear))
                     .toList();
                 final Map<LocalDate, DayLength> ownDays = ownDays(entry, applications, sickNotesByPerson.getOrDefault(person, List.of()));
-                final Coverage coverage = new Coverage(accountsByPerson.getOrDefault(person, List.of()), createFrom, linked, ownDays);
+                final List<PersonActivePeriod> activePeriods = activePeriodsByPersonId.getOrDefault(person.getIdAsPersonId(), List.of());
+                final Coverage coverage = new Coverage(accountsByPerson.getOrDefault(person, List.of()), activePeriods, zone, createFrom, linked, ownDays);
                 final Set<Integer> exceptedYears = exceptionsByPersonId.getOrDefault(person.getId(), List.of()).stream()
                     .filter(exception -> exception.getCompanyClosureId().equals(entry.id()))
                     .map(CompanyClosureExceptionEntity::getOccurrenceYear)
@@ -206,6 +226,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
 
                 final List<PlannedRun> wanted = CompanyVacationPlanner.wantedRuns(entry, from, lastDayByClosureId.get(entry.id()), workDayLength, coverage::on, exceptedYears).stream()
                     .filter(run -> entry.occurrenceYear(run.start()) >= currentYear)
+                    .filter(run -> vacationTypeById.get(run.vacationTypeId()).isOfCategory(HOLIDAY))
                     .toList();
                 final List<LinkedApplication> existing = linked.stream().map(CompanyClosureApplicationServiceImpl::toLinked).toList();
                 final Plan plan = CompanyVacationPlanner.plan(wanted, existing, cancelFrom, workDayLength);
@@ -306,19 +327,31 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     /**
      * The days a closure gives no application for, besides non-work days and exceptions.
      *
-     * @param accounts   holiday accounts of the person, a day outside the account of its year is covered. A year
-     *                   without an account does not limit its days.
+     * @param accounts      holiday accounts of the person, a day outside the account of its year is covered. A year
+     *                      without an account does not limit its days.
+     * @param activePeriods periods the person was active in, a day outside all of them is covered
+     * @param zone          to tell the day of the start and end of an active period
      * @param createFrom days before are covered unless a linked application contains them, so they are kept but no
      *                   missing ones are created
      * @param linked     the applications of the closure, they never cover a day
      * @param ownDays    portion covered by the person's own applications and sick notes
      */
-    private record Coverage(List<Account> accounts, LocalDate createFrom, List<Application> linked, Map<LocalDate, DayLength> ownDays) {
+    private record Coverage(List<Account> accounts, List<PersonActivePeriod> activePeriods, ZoneId zone, LocalDate createFrom,
+                            List<Application> linked, Map<LocalDate, DayLength> ownDays) {
 
         DayLength on(LocalDate date) {
             final boolean outsideAccount = accounts.stream().anyMatch(account -> isOutside(account, date));
+            final boolean inactive = activePeriods.stream().noneMatch(period -> isActive(period, date));
             final boolean notCreated = date.isBefore(createFrom) && linked.stream().noneMatch(application -> contains(application, date));
-            return outsideAccount || notCreated ? FULL : ownDays.getOrDefault(date, ZERO);
+            return outsideAccount || inactive || notCreated ? FULL : ownDays.getOrDefault(date, ZERO);
+        }
+
+        /**
+         * @return whether the person was active on the date, the day the period ends on is no longer active
+         */
+        private boolean isActive(PersonActivePeriod period, LocalDate date) {
+            final boolean started = !date.isBefore(LocalDate.ofInstant(period.validFrom(), zone));
+            return started && period.validTo().map(validTo -> date.isBefore(LocalDate.ofInstant(validTo, zone))).orElse(true);
         }
 
         private static boolean isOutside(Account account, LocalDate date) {
