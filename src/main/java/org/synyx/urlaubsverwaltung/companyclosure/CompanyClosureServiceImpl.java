@@ -220,6 +220,13 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
             .toList();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Person> lastModifierOfVersionAt(Long id, LocalDate date) {
+        return versionValidAt(companyClosureVersionRepository.findAll(), id, date)
+            .map(CompanyClosureVersionEntity::getLastModifiedBy);
+    }
+
     private CompanyClosureEntry entryOf(CompanyClosureEntity entity, Map<Long, List<CompanyClosureVersion>> versionsByClosureId) {
         final List<CompanyClosureVersion> versions = versionsByClosureId.getOrDefault(entity.getId(), List.of());
         return new CompanyClosureEntry(entity.getId(), nameByLocale(entity), namesOf(entity), versions, entity.getLegacyDay());

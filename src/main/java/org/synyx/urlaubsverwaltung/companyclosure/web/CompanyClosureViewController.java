@@ -18,6 +18,7 @@ import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
@@ -68,6 +69,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
 
     private final CompanyClosureService companyClosureService;
     private final CompanyClosureFormValidator validator;
+    private final CompanyClosureApplicationService companyClosureApplicationService;
     private final PersonService personService;
     private final VacationTypeService vacationTypeService;
     private final PersonSuggestionUrlStrategy defaultPersonSuggestionUrlStrategy;
@@ -76,12 +78,14 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     private final Clock clock;
 
     CompanyClosureViewController(CompanyClosureService companyClosureService, CompanyClosureFormValidator validator,
+                                 CompanyClosureApplicationService companyClosureApplicationService,
                                  PersonService personService, VacationTypeService vacationTypeService,
                                  PersonSuggestionUrlStrategy defaultPersonSuggestionUrlStrategy,
                                  PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier,
                                  MessageSource messageSource, Clock clock) {
         this.companyClosureService = companyClosureService;
         this.validator = validator;
+        this.companyClosureApplicationService = companyClosureApplicationService;
         this.personService = personService;
         this.vacationTypeService = vacationTypeService;
         this.defaultPersonSuggestionUrlStrategy = defaultPersonSuggestionUrlStrategy;
@@ -147,8 +151,9 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         }
 
         final Person signedInUser = personService.getSignedInUser();
-        companyClosureService.createCompanyClosure(form.getPeriod().toPeriod(), form.getNameByLocale(),
+        final Long id = companyClosureService.createCompanyClosure(form.getPeriod().toPeriod(), form.getNameByLocale(),
             form.getDayLength(), form.getValidFrom(), form.getVacationTypeId(), signedInUser);
+        companyClosureApplicationService.syncEntry(id, signedInUser);
         redirectAttributes.addFlashAttribute("createdCompanyClosureName", form.nameFor(locale));
 
         return REDIRECT_TO_LIST;
@@ -202,6 +207,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
             : form.getNameByLocale();
         final Person signedInUser = personService.getSignedInUser();
         companyClosureService.updateCompanyClosure(entry.id(), changesByOldValidFrom, newVersion, names, signedInUser);
+        companyClosureApplicationService.syncEntry(entry.id(), signedInUser);
         redirectAttributes.addFlashAttribute("updatedCompanyClosureName", form.nameFor(locale));
 
         return REDIRECT_TO_LIST;

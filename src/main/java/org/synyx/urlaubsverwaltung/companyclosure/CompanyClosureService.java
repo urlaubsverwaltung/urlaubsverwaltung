@@ -8,6 +8,7 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 public interface CompanyClosureService {
 
@@ -52,6 +53,14 @@ public interface CompanyClosureService {
      * the latest version last. See {@link CompanyClosureEntry#versions()}.
      */
     List<CompanyClosureEntry> getCompanyClosureEntries();
+
+    /**
+     * @param id   identifies the closure
+     * @param date a date the version is valid at
+     * @return the person who changed the version of the closure valid at the date last, empty if nobody changed it,
+     * e.g. a default, or there is no version at the date
+     */
+    Optional<Person> lastModifierOfVersionAt(Long id, LocalDate date);
 
     /**
      * Creates a new yearly recurring company closure.

@@ -40,4 +40,60 @@
       <column name="company_closure_id"/>
     </createIndex>
   </changeSet>
+
+  <changeSet author="schneider" id="company-closure-exception">
+    <preConditions onFail="HALT">
+      <tableExists tableName="company_closure"/>
+      <tableExists tableName="person"/>
+      <tableExists tableName="application"/>
+    </preConditions>
+
+    <createSequence cacheSize="1" cycle="false" dataType="bigint" incrementBy="1" maxValue="9223372036854775807"
+                    minValue="1" sequenceName="company_closure_exception_id_seq" startValue="1"/>
+
+    <createTable tableName="company_closure_exception">
+      <column name="tenant_id" type="text"/>
+      <column name="id" type="bigint">
+        <constraints primaryKey="true" nullable="false" primaryKeyName="company_closure_exception_pkey"/>
+      </column>
+      <column name="company_closure_id" type="bigint">
+        <constraints nullable="false"/>
+      </column>
+      <column name="person_id" type="bigint">
+        <constraints nullable="false"/>
+      </column>
+      <column name="occurrence_year" type="integer">
+        <constraints nullable="false"/>
+      </column>
+      <column name="application_id" type="bigint">
+        <constraints nullable="false"/>
+      </column>
+    </createTable>
+
+    <addForeignKeyConstraint baseTableName="company_closure_exception"
+                             baseColumnNames="company_closure_id"
+                             constraintName="fk_company_closure_exception_company_closure"
+                             referencedTableName="company_closure"
+                             referencedColumnNames="id"
+                             onDelete="CASCADE"/>
+    <addForeignKeyConstraint baseTableName="company_closure_exception"
+                             baseColumnNames="person_id"
+                             constraintName="fk_company_closure_exception_person"
+                             referencedTableName="person"
+                             referencedColumnNames="id"
+                             onDelete="CASCADE"/>
+    <addForeignKeyConstraint baseTableName="company_closure_exception"
+                             baseColumnNames="application_id"
+                             constraintName="fk_company_closure_exception_application"
+                             referencedTableName="application"
+                             referencedColumnNames="id"
+                             onDelete="CASCADE"/>
+
+    <createIndex tableName="company_closure_exception" indexName="idx_company_closure_exception_person">
+      <column name="person_id"/>
+    </createIndex>
+    <createIndex tableName="company_closure_exception" indexName="idx_company_closure_exception_application">
+      <column name="application_id"/>
+    </createIndex>
+  </changeSet>
 </databaseChangeLog>
