@@ -27,6 +27,7 @@ import java.util.Map;
 import static java.time.Month.DECEMBER;
 import static java.time.Month.FEBRUARY;
 import static java.time.Month.JANUARY;
+import static java.time.Month.JUNE;
 import static java.time.Month.MAY;
 import static java.time.Month.NOVEMBER;
 import static java.util.Locale.ENGLISH;
@@ -78,6 +79,16 @@ class CompanyClosureFormValidatorTest {
         final Errors errors = validate(form);
 
         assertThat(errors.getFieldError("validFrom").getCode()).isEqualTo("company-closure.error.validFrom.previousYear");
+    }
+
+    @Test
+    void rejectsValidFromMoreThanTwoYearsAhead() {
+        final CompanyClosureFormDto form = validForm();
+        form.setValidFrom(LocalDate.of(2028, NOVEMBER, 7));
+
+        final Errors errors = validate(form);
+
+        assertThat(errors.getFieldError("validFrom").getCode()).isEqualTo("error.entry.tooFarInTheFuture");
     }
 
     @Test
@@ -351,6 +362,25 @@ class CompanyClosureFormValidatorTest {
     }
 
     @Test
+    void rejectsChangedVersionStartingMoreThanTwoYearsAhead() {
+        final List<CompanyClosureVersion> versions = List.of(
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2027, JANUARY, 1)));
+        final CompanyClosureEntry entry = new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions);
+        final CompanyClosureVersionFormDto planned = new CompanyClosureVersionFormDto(versions.getLast());
+        planned.setValidFrom(LocalDate.of(2028, NOVEMBER, 7));
+        final CompanyClosureFormDto form = validForm();
+        form.setPeriod(periodForm(MonthDay.of(DECEMBER, 24), MonthDay.of(DECEMBER, 24)));
+        form.setDayLength(NOON);
+        form.setValidFrom(null);
+        form.setVersions(List.of(planned));
+
+        final Errors errors = validateEditAsEntered(entry, form);
+
+        assertThat(errors.getFieldError("versions[0].validFrom").getCode()).isEqualTo("error.entry.tooFarInTheFuture");
+    }
+
+    @Test
     void rejectsHalfDayForChangedVersionOfSeveralDays() {
         final List<CompanyClosureVersion> versions = List.of(
             new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),
@@ -465,7 +495,7 @@ class CompanyClosureFormValidatorTest {
     void allowsMovingAVersionWhenTheDaysInTheBlackoutStayAsTheyAre() {
         // 24.12.2027 is closed already and stays closed, the move only concerns 2028
         coveringBlackout();
-        final CompanyClosureFormDto form = formMovingVersion(LocalDate.of(2028, JANUARY, 1), ZERO, LocalDate.of(2029, JANUARY, 1));
+        final CompanyClosureFormDto form = formMovingVersion(LocalDate.of(2028, JANUARY, 1), ZERO, LocalDate.of(2028, JUNE, 1));
 
         final Errors errors = validateEdit(christmasEveFullUntil(LocalDate.of(2028, JANUARY, 1)), form);
 
