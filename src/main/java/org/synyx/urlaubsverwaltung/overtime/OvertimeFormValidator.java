@@ -65,7 +65,11 @@ public class OvertimeFormValidator implements Validator {
 
         validatePeriod(overtimeFormDto, errors);
         validateNumberOfHours(overtimeSettings, overtimeFormDto, errors);
-        validateMaximumOvertimeNotReached(overtimeSettings, overtimeFormDto, errors);
+
+        // the overtime transfer takes any balance from the time tracking, so records of the office are not limited either
+        if (!overtimeSettings.isOvertimeSyncActive()) {
+            validateMaximumOvertimeNotReached(overtimeSettings, overtimeFormDto, errors);
+        }
     }
 
     private void validatePeriod(OvertimeFormDto overtimeFormDto, Errors errors) {

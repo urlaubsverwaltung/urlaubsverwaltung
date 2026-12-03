@@ -421,6 +421,56 @@ class OvertimeFormDtoValidatorTest {
     }
 
     @Test
+    void ensureCanExceedMaximumOvertimeIfOvertimeSyncIsActive() {
+        final Settings settings = new Settings();
+        settings.getOvertimeSettings().setOvertimeActive(true);
+        settings.getOvertimeSettings().setOvertimeSyncActive(true);
+        settings.getOvertimeSettings().setMaximumOvertime(16);
+        when(settingsService.getSettings()).thenReturn(settings);
+
+        final OvertimeFormDto overtimeFormDto = validOvertimeFormDto();
+        overtimeFormDto.setHours(BigDecimal.valueOf(17));
+        overtimeFormDto.setMinutes(0);
+
+        sut.validate(overtimeFormDto, errors);
+
+        verifyNoInteractions(errors);
+    }
+
+    @Test
+    void ensureCanExceedMinimumOvertimeIfOvertimeSyncIsActive() {
+        final Settings settings = new Settings();
+        settings.getOvertimeSettings().setOvertimeActive(true);
+        settings.getOvertimeSettings().setOvertimeSyncActive(true);
+        settings.getOvertimeSettings().setMinimumOvertime(10);
+        when(settingsService.getSettings()).thenReturn(settings);
+
+        final OvertimeFormDto overtimeFormDto = validOvertimeFormDto();
+        overtimeFormDto.setReduce(true);
+        overtimeFormDto.setHours(BigDecimal.valueOf(11));
+        overtimeFormDto.setMinutes(0);
+
+        sut.validate(overtimeFormDto, errors);
+
+        verifyNoInteractions(errors);
+    }
+
+    @Test
+    void ensureCanRecordOvertimeIfMaximumOvertimeIsZeroAndOvertimeSyncIsActive() {
+        final Settings settings = new Settings();
+        settings.getOvertimeSettings().setOvertimeActive(true);
+        settings.getOvertimeSettings().setOvertimeSyncActive(true);
+        settings.getOvertimeSettings().setMaximumOvertime(0);
+        when(settingsService.getSettings()).thenReturn(settings);
+
+        final OvertimeFormDto overtimeFormDto = validOvertimeFormDto();
+
+        sut.validate(overtimeFormDto, errors);
+
+        verifyNoInteractions(errors);
+    }
+
+    @Test
     void ensureCanReduceOvertimeIfMaximumOvertimeIsAlreadyExceeded() {
         final Settings settings = new Settings();
         settings.getOvertimeSettings().setOvertimeActive(true);
