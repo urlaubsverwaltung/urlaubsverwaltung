@@ -142,6 +142,16 @@ public interface ApplicationService {
     List<Application> getForStatesAndPerson(List<ApplicationStatus> statuses, List<Person> persons, LocalDate start, LocalDate end);
 
     /**
+     * Get all {@link Application}s of a company closure with specific states that end on or after a date
+     *
+     * @param companyClosureId id of the company closure the applications were created for
+     * @param statuses         {@link ApplicationStatus} to filter
+     * @param since            first day the applications may end on (inclusive)
+     * @return list of all matching {@link Application}s
+     */
+    List<Application> getForCompanyClosure(Long companyClosureId, List<ApplicationStatus> statuses, LocalDate since);
+
+    /**
      * Get all {@link Application}s with specific states for the given date range
      *
      * @param statuses {@link ApplicationStatus} to filter

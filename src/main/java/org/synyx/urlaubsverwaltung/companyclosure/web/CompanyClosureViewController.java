@@ -265,6 +265,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         model.addAttribute("companyClosureId", entry.id());
         model.addAttribute("companyClosureName", entry.name(locale));
         model.addAttribute("olderVersions", olderVersionsOf(entry));
+        model.addAttribute("summaries", companyClosureApplicationService.summaries(entry.id()));
         // the label tells planned versions from the ones that have started
         model.addAttribute("today", LocalDate.now(clock));
         addFormModel(model, locale);

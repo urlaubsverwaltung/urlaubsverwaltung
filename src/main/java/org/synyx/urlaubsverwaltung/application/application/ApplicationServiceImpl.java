@@ -130,6 +130,11 @@ class ApplicationServiceImpl implements ApplicationService {
     }
 
     @Override
+    public List<Application> getForCompanyClosure(Long companyClosureId, List<ApplicationStatus> statuses, LocalDate since) {
+        return toApplication(applicationRepository.findByCompanyClosureIdAndStatusInAndEndDateIsGreaterThanEqual(companyClosureId, statuses, since));
+    }
+
+    @Override
     public List<Application> getForStates(List<ApplicationStatus> statuses, LocalDate start, LocalDate end) {
         return toApplication(applicationRepository.findByStatusInAndEndDateIsGreaterThanEqualAndStartDateIsLessThanEqual(statuses, start, end));
     }

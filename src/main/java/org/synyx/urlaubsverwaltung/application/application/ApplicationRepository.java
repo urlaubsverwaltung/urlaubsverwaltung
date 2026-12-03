@@ -22,6 +22,8 @@ interface ApplicationRepository extends CrudRepository<ApplicationEntity, Long> 
 
     List<ApplicationEntity> findByStatusInAndEndDateGreaterThanEqual(List<ApplicationStatus> statuses, LocalDate since);
 
+    List<ApplicationEntity> findByCompanyClosureIdAndStatusInAndEndDateIsGreaterThanEqual(Long companyClosureId, List<ApplicationStatus> statuses, LocalDate since);
+
     List<ApplicationEntity> findByStatusInAndPersonIn(List<ApplicationStatus> statuses, List<Person> persons);
 
     List<ApplicationEntity> findByStatusInAndPersonInAndEndDateIsGreaterThanEqual(List<ApplicationStatus> statuses, List<Person> persons, LocalDate sinceStartDate);
