@@ -19,14 +19,14 @@
       </div>
     </div>
     <div th:fragment="section-heading(headingBody, headingActions)" class="section-heading mb-4 @5xl/main:mb-6">
-      <div class="flex items-baseline pb-2 border-b-2 dark:border-b">
+      <div class="flex flex-wrap items-baseline pb-2 border-b-2 dark:border-b">
         <div
-          class="flex-1 text-2xl leading-5 flex items-baseline flex-wrap space-x-1 mt-4 @2xl/main:mt-0 @2xl/main:mr-4"
+          class="grow basis-[min-content] text-2xl leading-5 flex items-baseline flex-wrap space-x-1 mt-4 @2xl/main:mt-0 @2xl/main:mr-4"
           style="min-width: 0"
         >
           <th:block th:replace="${headingBody}"></th:block>
         </div>
-        <div class="flex flex-wrap justify-end gap-2" th:if="${headingActions}">
+        <div class="ml-auto flex flex-wrap justify-end gap-2" th:if="${headingActions}">
           <th:block th:replace="${headingActions}"></th:block>
         </div>
       </div>
