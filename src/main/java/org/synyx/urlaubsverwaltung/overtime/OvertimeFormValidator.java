@@ -105,7 +105,7 @@ public class OvertimeFormValidator implements Validator {
         final BigDecimal hours = overtimeFormDto.getHours();
         final Integer minutes = overtimeFormDto.getMinutes();
 
-        final boolean overtimeReductionEnabled = overtimeSettings.isOvertimeReductionWithoutApplicationActive();
+        final boolean overtimeReductionEnabled = overtimeSettings.isOvertimeReductionWithoutApplicationPossible();
 
         if (hours == null && minutes == null) {
             errors.rejectValue("hours", "overtime.error.hoursOrMinutesRequired");

@@ -1380,6 +1380,37 @@ class ApplicationForLeaveFormValidatorTest {
     }
 
     @Test
+    void ensureMinimumOvertimeIsNotValidatedIfOvertimeSyncIsActive() {
+
+        when(errors.hasErrors()).thenReturn(FALSE);
+        when(workingTimeService.getWorkingTime(any(Person.class), any(LocalDate.class))).thenReturn(Optional.of(createWorkingTime()));
+        when(workDaysCountService.getWorkDaysCount(any(DayLength.class), any(LocalDate.class), any(LocalDate.class), any(Person.class))).thenReturn(ONE);
+        when(overlapService.checkOverlap(any(Application.class))).thenReturn(NO_OVERLAPPING);
+
+        final VacationType<?> vacationType = ProvidedVacationType.builder(new StaticMessageSource()).id(1L).active(true).category(OVERTIME).build();
+        when(vacationTypeService.getById(1L)).thenReturn(Optional.of(vacationType));
+
+        final ApplicationForLeaveFormVacationTypeDto vacationTypeDto = new ApplicationForLeaveFormVacationTypeDto();
+        vacationTypeDto.setId(1L);
+        vacationTypeDto.setLabel("message_key");
+        vacationTypeDto.setCategory(OVERTIME);
+
+        final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
+            .vacationType(vacationTypeDto)
+            .hoursAndMinutes(Duration.ofHours(6))
+            .build();
+
+        final Settings settings = setupOvertimeSettings();
+        settings.getOvertimeSettings().setOvertimeSyncActive(true);
+        settings.getOvertimeSettings().setMinimumOvertime(5);
+
+        sut.validate(appForm, errors);
+
+        verify(errors, never()).reject("application.error.notEnoughOvertime");
+        verifyNoInteractions(overtimeService);
+    }
+
+    @Test
     void ensureOvertimeIsNotValidatedForApplicationForLeave() {
         setupOvertimeSettings();
 

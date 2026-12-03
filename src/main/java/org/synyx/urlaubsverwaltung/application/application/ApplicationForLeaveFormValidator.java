@@ -447,11 +447,12 @@ class ApplicationForLeaveFormValidator implements Validator {
 
         if (isOvertime) {
             final OvertimeSettings overtimeSettings = settings.getOvertimeSettings();
-            final boolean overtimeActive = overtimeSettings.isOvertimeActive();
+            // the overtime transfer hides the minimum overtime, so it does not limit the reduction either
+            final boolean minimumOvertimeApplies = overtimeSettings.isOvertimeActive() && !overtimeSettings.isOvertimeSyncActive();
 
             // hours and minutes, the same duration that is saved as overtime reduction
             final Duration overtimeReduction = applicationForLeaveForm.getOvertimeReduction();
-            if (overtimeActive && overtimeReduction != null) {
+            if (minimumOvertimeApplies && overtimeReduction != null) {
                 return checkOvertimeHours(applicationForLeaveForm, overtimeReduction, overtimeSettings);
             }
         }

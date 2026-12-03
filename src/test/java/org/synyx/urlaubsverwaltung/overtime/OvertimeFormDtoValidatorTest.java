@@ -326,6 +326,26 @@ class OvertimeFormDtoValidatorTest {
         verify(errors).rejectValue("reduce", "overtime.error.overtimeReductionNotAllowed");
     }
 
+    @ParameterizedTest
+    @CsvSource({"1, 30, true", "-1, -30, false", "0, -30, false", "-1, 0, false"})
+    void ensureOvertimeReductionIsAllowedWhenFeatureIsDisabledButOvertimeSyncIsActive(long hour, int minutes, boolean isReduce) {
+
+        final Settings settings = new Settings();
+        settings.getOvertimeSettings().setOvertimeActive(true);
+        settings.getOvertimeSettings().setOvertimeSyncActive(true);
+        settings.getOvertimeSettings().setOvertimeReductionWithoutApplicationActive(false);
+        when(settingsService.getSettings()).thenReturn(settings);
+
+        final OvertimeFormDto overtimeFormDto = validOvertimeFormDto();
+        overtimeFormDto.setHours(BigDecimal.valueOf(hour));
+        overtimeFormDto.setMinutes(minutes);
+        overtimeFormDto.setReduce(isReduce);
+
+        sut.validate(overtimeFormDto, errors);
+
+        verifyNoInteractions(errors);
+    }
+
     // Validate using overtime settings --------------------------------------------------------------------------------
     @Test
     void ensureCanNotRecordOvertimeIfOvertimeManagementIsDeactivated() {

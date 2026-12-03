@@ -430,7 +430,7 @@ public class OvertimeViewController implements HasLaunchpad, HasPersonSearch {
 
         model.addAttribute("canAddOvertimeForAnotherUser", overtimePermissionEvaluator.isAllowedToCreateOvertimeForOtherPersons(signedInUser));
 
-        model.addAttribute("overtimeReductionPossible", overtimeSettings.isOvertimeReductionWithoutApplicationActive());
+        model.addAttribute("overtimeReductionPossible", overtimeSettings.isOvertimeReductionWithoutApplicationPossible());
 
         final List<VacationTypeDto> vacationTypeColors = vacationTypeViewModelService.getVacationTypeColors();
         model.addAttribute("vacationTypeColors", vacationTypeColors);

@@ -88,6 +88,16 @@ public class OvertimeSettings implements Serializable {
         this.overtimeReductionWithoutApplicationActive = overtimeReductionWithoutApplicationActive;
     }
 
+    /**
+     * Overtime can be reduced by an overtime record if the setting allows it or the overtime transfer is active,
+     * which hides the setting.
+     *
+     * @return {@code true} if an overtime record may reduce overtime, {@code false} otherwise
+     */
+    public boolean isOvertimeReductionWithoutApplicationPossible() {
+        return overtimeReductionWithoutApplicationActive || overtimeSyncActive;
+    }
+
     public Integer getMaximumOvertime() {
         return maximumOvertime;
     }
