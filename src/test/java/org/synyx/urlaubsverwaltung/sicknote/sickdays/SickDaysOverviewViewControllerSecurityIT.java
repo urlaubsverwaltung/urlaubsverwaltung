@@ -142,8 +142,9 @@ class SickDaysOverviewViewControllerSecurityIT extends SingleTenantTestContainer
 
         assertThat(content)
             .contains("BEM-berechtigt seit")
-            .contains("ununterbrochen 43 Kalendertage")
-            .contains("wiederholt 6,2 Wochen")
+            .contains("längste Krankheit am Stück: 43 Kalendertage")
+            .contains("insgesamt: 6,2 Wochen")
+            .contains("BEM-berechtigt ist, wer im Zeitraum länger als sechs Wochen arbeitsunfähig war")
             .contains("Der Zeitraum ist länger als zwölf Monate.");
     }
 

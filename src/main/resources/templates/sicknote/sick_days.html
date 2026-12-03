@@ -286,6 +286,11 @@
         </th:block>
 
         <div th:if="${errorPeriod}" th:text="#{__${errorPeriod}__}" class="mt-8 alert alert-danger"></div>
+        <p
+          th:if="${bem and errorPeriod == null}"
+          th:text="#{sicknotes.daysOverview.bem.explanation}"
+          class="mt-8 alert alert-info"
+        ></p>
         <div
           th:if="${bem and bemPeriodLongerThanAYear and errorPeriod == null}"
           th:text="#{sicknotes.daysOverview.bem.periodLongerThanAYear}"
