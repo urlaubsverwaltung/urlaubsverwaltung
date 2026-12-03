@@ -17,7 +17,6 @@ import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNote;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteAcceptedEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteCancelledEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteCreatedEvent;
-import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteDeletedEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteToApplicationConvertedEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteUpdatedEvent;
 import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeConfiguredEvent;
@@ -32,7 +31,11 @@ import static org.synyx.urlaubsverwaltung.person.Role.USER;
 
 /**
  * Keeps the applications of company closures with an absence type in step with changes of persons, their own
- * applications, their sick notes and their working time.
+ * applications, their sick notes and their working time. Without a closure with an absence type the sync does nothing.
+ *
+ * <p>There is no trigger for a deleted sick note: it is only deleted together with its person, who must not get
+ * applications anymore. The listeners of {@code PersonActivePeriodEventListener} run first, so the active period of the
+ * person is in place when the sync reads it.
  */
 @Component
 class CompanyClosureApplicationEventListener {
@@ -109,21 +112,20 @@ class CompanyClosureApplicationEventListener {
     }
 
     @EventListener
-    void on(SickNoteDeletedEvent event) {
-        syncSickNote(event.sickNote());
-    }
-
-    @EventListener
     void on(SickNoteToApplicationConvertedEvent event) {
         syncSickNote(event.sickNote());
     }
 
     /**
-     * A category change in the absence type settings: types that are no longer holiday cancel future applications.
+     * A category change in the absence type settings: a type that is no longer holiday cancels future applications.
      */
     @EventListener
     void on(VacationTypeUpdatedEvent event) {
-        if (hasTypedEntry()) {
+        final Long updatedTypeId = event.updatedVacationType().getId();
+        final boolean used = companyClosureService.getCompanyClosureEntries().stream()
+            .flatMap(entry -> entry.versions().stream())
+            .anyMatch(version -> updatedTypeId.equals(version.vacationTypeId()));
+        if (used) {
             companyClosureApplicationService.syncAll();
         }
     }
@@ -145,14 +147,6 @@ class CompanyClosureApplicationEventListener {
     }
 
     private void sync(Person person, LocalDate createFrom, LocalDate cancelFrom) {
-        if (hasTypedEntry()) {
-            companyClosureApplicationService.syncPerson(person, createFrom, cancelFrom);
-        }
-    }
-
-    private boolean hasTypedEntry() {
-        return companyClosureService.getCompanyClosureEntries().stream()
-            .flatMap(entry -> entry.versions().stream())
-            .anyMatch(version -> version.vacationTypeId() != null);
+        companyClosureApplicationService.syncPerson(person, createFrom, cancelFrom);
     }
 }

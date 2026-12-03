@@ -3,6 +3,7 @@ package org.synyx.urlaubsverwaltung.person;
 import org.jspecify.annotations.NonNull;
 import org.slf4j.Logger;
 import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationAllowedEvent;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationAppliedEvent;
@@ -15,6 +16,7 @@ import java.util.List;
 
 import static java.lang.invoke.MethodHandles.lookup;
 import static java.time.ZoneOffset.UTC;
+import static org.springframework.core.Ordered.HIGHEST_PRECEDENCE;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.synyx.urlaubsverwaltung.person.Role.USER;
 
@@ -35,6 +37,7 @@ class PersonActivePeriodEventListener {
     }
 
     @EventListener
+    @Order(HIGHEST_PRECEDENCE) // the company vacation sync reads the active period
     void on(PersonCreatedEvent event) {
         if (event.isActive()) {
             final PersonId personId = new PersonId(event.getPersonId());
@@ -43,6 +46,7 @@ class PersonActivePeriodEventListener {
     }
 
     @EventListener
+    @Order(HIGHEST_PRECEDENCE) // the company vacation sync reads the active period
     void on(PersonPermissionsChangedEvent event) {
 
         final PersonId personId = new PersonId(event.personId());
@@ -62,6 +66,7 @@ class PersonActivePeriodEventListener {
     }
 
     @EventListener
+    @Order(HIGHEST_PRECEDENCE) // the company vacation sync reads the active period
     void on(SickNoteCreatedEvent event) {
         final PersonId personId = event.sickNote().getPerson().getIdAsPersonId();
         final Instant validFrom = event.sickNote().getStartDate().atStartOfDay(UTC).toInstant();
@@ -83,6 +88,7 @@ class PersonActivePeriodEventListener {
     }
 
     @EventListener
+    @Order(HIGHEST_PRECEDENCE) // the company vacation sync reads the active period
     void on(WorkingTimeConfiguredEvent event) {
         final PersonId personId = getPersonId(event.username());
         final Instant validFrom = event.validFrom().atStartOfDay(UTC).toInstant();
