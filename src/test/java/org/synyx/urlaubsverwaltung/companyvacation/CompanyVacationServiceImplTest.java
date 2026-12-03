@@ -21,8 +21,12 @@ import java.time.MonthDay;
 import java.util.List;
 import java.util.Map;
 
+import static java.time.Month.AUGUST;
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
+import static java.time.Month.JULY;
+import static java.time.Month.JUNE;
+import static java.time.Month.MARCH;
 import static java.time.Month.MAY;
 import static java.time.ZoneOffset.UTC;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -208,6 +212,64 @@ class CompanyVacationServiceImplTest {
     }
 
     @Test
+    void deletesEventOfDayPublishedBeforeClosuresCoveredAPeriodAfterItsPeriodMoved() {
+        final CompanyClosurePeriod moved = new CompanyClosurePeriod(MonthDay.of(MAY, 20), MonthDay.of(MAY, 22));
+        final CompanyClosureEntry entry = entry(3L, MonthDay.of(MAY, 15), List.of(version(moved, FULL, LocalDate.of(2026, JANUARY, 1))));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry));
+
+        sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
+
+        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
+
+        assertThat(captor.getAllValues().getFirst()).isInstanceOfSatisfying(CompanyVacationDeletedEvent.class,
+            event -> assertThat(event.sourceId()).isEqualTo("company-closure-05-15"));
+    }
+
+    @Test
+    void publishesPeriodOfVersionStartingLaterInTheYear() {
+        sut = new CompanyVacationServiceImpl(companyClosureService, Clock.fixed(Instant.parse("2026-02-01T10:00:00Z"), UTC), applicationEventPublisher);
+        final CompanyClosurePeriod summer = new CompanyClosurePeriod(MonthDay.of(AUGUST, 3), MonthDay.of(AUGUST, 14));
+        final CompanyClosurePeriod movedSummer = new CompanyClosurePeriod(MonthDay.of(AUGUST, 10), MonthDay.of(AUGUST, 21));
+        final CompanyClosureEntry entry = entry(3L, MonthDay.of(AUGUST, 3), List.of(
+            version(summer, FULL, LocalDate.of(2026, JANUARY, 1)),
+            version(movedSummer, FULL, LocalDate.of(2026, JUNE, 1))));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry));
+
+        sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
+
+        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
+
+        assertThat(captor.getAllValues().getLast()).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
+            assertThat(event.sourceId()).isEqualTo("company-closure-3");
+            assertThat(event.startDate()).isEqualTo(LocalDate.of(2026, AUGUST, 10));
+            assertThat(event.endDate()).isEqualTo(LocalDate.of(2026, AUGUST, 21));
+        });
+    }
+
+    @Test
+    void publishesNextRunOfClosedDaysOfTheYear() {
+        sut = new CompanyVacationServiceImpl(companyClosureService, Clock.fixed(Instant.parse("2026-06-01T10:00:00Z"), UTC), applicationEventPublisher);
+        final CompanyClosurePeriod march = new CompanyClosurePeriod(MonthDay.of(MARCH, 2), MonthDay.of(MARCH, 6));
+        final CompanyClosurePeriod december = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 21), MonthDay.of(DECEMBER, 23));
+        final CompanyClosureEntry entry = entry(3L, MonthDay.of(MARCH, 2), List.of(
+            version(march, FULL, LocalDate.of(2026, JANUARY, 1)),
+            version(december, FULL, LocalDate.of(2026, JULY, 1))));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry));
+
+        sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
+
+        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
+
+        assertThat(captor.getAllValues().getLast()).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
+            assertThat(event.startDate()).isEqualTo(LocalDate.of(2026, DECEMBER, 21));
+            assertThat(event.endDate()).isEqualTo(LocalDate.of(2026, DECEMBER, 23));
+        });
+    }
+
+    @Test
     void closureStartingOnChristmasEveCreatedByAUserGetsItsOwnSourceId() {
         final CompanyClosurePeriod christmas = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 24), MonthDay.of(DECEMBER, 26));
         final CompanyClosureEntry entry = entry(3L, version(christmas, FULL, LocalDate.of(2026, JANUARY, 1)));
@@ -243,7 +305,11 @@ class CompanyVacationServiceImplTest {
     }
 
     private static CompanyClosureEntry entry(Long id, CompanyClosureVersion version) {
-        return new CompanyClosureEntry(id, locale -> "name", Map.of(), List.of(version));
+        return entry(id, version.period().start(), List.of(version));
+    }
+
+    private static CompanyClosureEntry entry(Long id, MonthDay legacyDay, List<CompanyClosureVersion> versions) {
+        return new CompanyClosureEntry(id, locale -> "name", Map.of(), versions, legacyDay);
     }
 
     private static CompanyClosureVersion version(CompanyClosurePeriod period, DayLength dayLength, LocalDate validFrom) {

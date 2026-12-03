@@ -230,7 +230,10 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
 
     private CompanyClosureEntry entryOf(CompanyClosureEntity entity, Map<Long, List<CompanyClosureVersion>> versionsByClosureId) {
         final List<CompanyClosureVersion> versions = versionsByClosureId.getOrDefault(entity.getId(), List.of());
-        return new CompanyClosureEntry(entity.getId(), nameByLocale(entity), namesOf(entity), versions);
+        final MonthDay legacyDay = entity.getMonth() == null || entity.getDayOfMonth() == null
+            ? null
+            : MonthDay.of(entity.getMonth(), entity.getDayOfMonth());
+        return new CompanyClosureEntry(entity.getId(), nameByLocale(entity), namesOf(entity), versions, legacyDay);
     }
 
     /**

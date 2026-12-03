@@ -1,8 +1,10 @@
 package org.synyx.urlaubsverwaltung.companyclosure;
 
+import org.jspecify.annotations.Nullable;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 
 import java.time.LocalDate;
+import java.time.MonthDay;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -23,9 +25,19 @@ import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
  *                     provided by the application that has not been renamed
  * @param versions     sorted by {@code validFrom} ascending: the initial version without {@code validFrom} first,
  *                     the latest version last. {@link #versionAt(LocalDate)} relies on this order.
+ * @param legacyDay    the day the closure was published to extensions with before closures covered a period, the start
+ *                     of the period it was created with. {@code null} for one that is not stored yet.
  */
 public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale, Map<Locale, String> names,
-                                  List<CompanyClosureVersion> versions) {
+                                  List<CompanyClosureVersion> versions, @Nullable MonthDay legacyDay) {
+
+    /**
+     * A closure that is not stored or not published, without a legacy day.
+     */
+    public CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale, Map<Locale, String> names,
+                               List<CompanyClosureVersion> versions) {
+        this(id, nameByLocale, names, versions, null);
+    }
 
     /**
      * @param locale language of the reader
