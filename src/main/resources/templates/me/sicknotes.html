@@ -22,10 +22,12 @@
     <main th:fragment="main" class="content-container content--max-w" data-page="sicknotes">
       <div th:replace="~{fragments/section-heading::section-heading(~{::sicknotes-heading-body}, ~{})}">
         <th:block th:ref="sicknotes-heading-body">
-          <h2 id="sicknotes" th:text="#{sicknotes.title}">Krankmeldungen</h2>
-          <div
-            th:replace="~{fragments/year-selector::year-selector(id='year-selection', currentYear=${currentYear}, hrefPrefix=|/web/persons/${person.id}/sicknotes?year=|, selectedYear=${selectedYear})}"
-          ></div>
+          <div class="whitespace-nowrap">
+            <h2 id="sicknotes" th:text="#{sicknotes.title}" class="inline whitespace-normal">Krankmeldungen</h2>
+            <div
+              th:replace="~{fragments/year-selector::year-selector(id='year-selection', currentYear=${currentYear}, hrefPrefix=|/web/persons/${person.id}/sicknotes?year=|, selectedYear=${selectedYear})}"
+            ></div>
+          </div>
         </th:block>
       </div>
 

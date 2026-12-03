@@ -52,10 +52,14 @@
         th:replace="~{fragments/section-heading::section-heading(~{::absence-statistics-heading-body}, ~{::absence-statistics-heading-actions})}"
       >
         <th:block th:ref="absence-statistics-heading-body">
-          <h1 th:text="#{absences.statistics.title}">Abwesenheitsstatistik für das Jahr</h1>
-          <div
-            th:replace="~{fragments/year-selector::year-selector(id='year-selection', currentYear=${currentYear}, hrefPrefix=|/web/absence/statistics?year=|, selectedYear=${selectedYearStatistics.year.value})}"
-          ></div>
+          <div class="whitespace-nowrap">
+            <h1 th:text="#{absences.statistics.title}" class="inline whitespace-normal">
+              Abwesenheitsstatistik für das Jahr
+            </h1>
+            <div
+              th:replace="~{fragments/year-selector::year-selector(id='year-selection', currentYear=${currentYear}, hrefPrefix=|/web/absence/statistics?year=|, selectedYear=${selectedYearStatistics.year.value})}"
+            ></div>
+          </div>
         </th:block>
         <th:block th:ref="absence-statistics-heading-actions">
           <div th:replace="~{fragments/as-of-date::as-of-date(${asOfDate})}"></div>
