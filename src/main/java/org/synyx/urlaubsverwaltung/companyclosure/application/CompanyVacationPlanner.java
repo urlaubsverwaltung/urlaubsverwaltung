@@ -79,16 +79,20 @@ final class CompanyVacationPlanner {
     /**
      * Keeps applications that end before {@code cancelFrom} and those that match a wanted run, cancels the others and
      * recreates the days before {@code cancelFrom} of a cancelled running one. The wanted days no kept or recreated
-     * application covers are created.
+     * application covers are created. Every created part is trimmed to its first and last work day, a part without
+     * work days is not created.
+     *
+     * @param workDayLength working time of the person, {@link DayLength#ZERO} on non-work days and public holidays
      */
-    static Plan plan(List<PlannedRun> wanted, List<LinkedApplication> existing, LocalDate cancelFrom) {
+    static Plan plan(List<PlannedRun> wanted, List<LinkedApplication> existing, LocalDate cancelFrom,
+                     Function<LocalDate, DayLength> workDayLength) {
 
         final List<PlannedRun> past = existing.stream()
             .filter(application -> application.end().isBefore(cancelFrom))
             .map(CompanyVacationPlanner::asRun)
             .toList();
-        // matched against the remainder of the wanted runs, so a remainder created next to a past application is kept
-        final List<PlannedRun> missing = new ArrayList<>(uncovered(wanted, past));
+        // matched against the trimmed remainder of the wanted runs, so a remainder created next to a past application is kept
+        final List<PlannedRun> missing = new ArrayList<>(uncoveredWorkDays(wanted, past, workDayLength));
 
         final List<Long> toCancel = new ArrayList<>();
         final List<PlannedRun> recreated = new ArrayList<>();
@@ -96,13 +100,14 @@ final class CompanyVacationPlanner {
             if (!application.end().isBefore(cancelFrom) && !missing.remove(asRun(application))) {
                 toCancel.add(application.id());
                 if (application.start().isBefore(cancelFrom)) {
-                    recreated.add(new PlannedRun(application.start(), cancelFrom.minusDays(1), application.dayLength(), application.vacationTypeId()));
+                    final PlannedRun daysBefore = new PlannedRun(application.start(), cancelFrom.minusDays(1), application.dayLength(), application.vacationTypeId());
+                    trimmed(daysBefore, workDayLength).ifPresent(recreated::add);
                 }
             }
         }
 
         final List<PlannedRun> toCreate = new ArrayList<>(recreated);
-        toCreate.addAll(uncovered(missing, recreated));
+        toCreate.addAll(uncoveredWorkDays(missing, recreated, workDayLength));
         return new Plan(toCancel, toCreate);
     }
 
@@ -131,6 +136,29 @@ final class CompanyVacationPlanner {
             return MORNING;
         }
         return noon ? NOON : ZERO;
+    }
+
+    /**
+     * @return the segments of the runs whose days are in none of the taken ranges, trimmed to work days
+     */
+    private static List<PlannedRun> uncoveredWorkDays(List<PlannedRun> runs, List<PlannedRun> taken,
+                                                      Function<LocalDate, DayLength> workDayLength) {
+        return uncovered(runs, taken).stream()
+            .flatMap(segment -> trimmed(segment, workDayLength).stream())
+            .toList();
+    }
+
+    /**
+     * @return the part from its first to its last work day, empty if it has no work day
+     */
+    private static Optional<PlannedRun> trimmed(PlannedRun part, Function<LocalDate, DayLength> workDayLength) {
+        final List<LocalDate> workDays = part.start().datesUntil(part.end().plusDays(1))
+            .filter(date -> workDayLength.apply(date) != ZERO)
+            .toList();
+        if (workDays.isEmpty()) {
+            return Optional.empty();
+        }
+        return Optional.of(new PlannedRun(workDays.getFirst(), workDays.getLast(), part.dayLength(), part.vacationTypeId()));
     }
 
     /**
