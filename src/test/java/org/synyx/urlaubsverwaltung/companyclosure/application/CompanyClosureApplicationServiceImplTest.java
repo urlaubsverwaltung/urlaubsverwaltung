@@ -123,6 +123,18 @@ class CompanyClosureApplicationServiceImplTest {
     }
 
     @Test
+    void syncPersonWithoutTypedEntryDoesNothing() {
+        final Person anne = person(1L);
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(
+            new CompanyClosureEntry(2L, locale -> "Ohne Typ", Map.of(), List.of(new CompanyClosureVersion(BETWEEN_THE_YEARS, FULL, null)))));
+
+        sut.syncPerson(anne, JANUARY_FIRST, TODAY);
+        sut.syncAll();
+
+        verifyNoInteractions(applicationService, applicationInteractionService, sickNoteService);
+    }
+
+    @Test
     void syncEntryCreatesApplicationPerActivePerson() {
         final Person office = person(10L);
         final Person anne = person(1L);

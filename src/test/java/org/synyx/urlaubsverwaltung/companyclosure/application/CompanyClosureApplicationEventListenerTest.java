@@ -25,7 +25,6 @@ import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNote;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteAcceptedEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteCancelledEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteCreatedEvent;
-import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteDeletedEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteToApplicationConvertedEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteUpdatedEvent;
 import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeConfiguredEvent;
@@ -77,7 +76,6 @@ class CompanyClosureApplicationEventListenerTest {
 
     @Test
     void personCreatedSyncsFromToday() {
-        typedEntry();
         when(personService.getPersonByUsername("muster")).thenReturn(Optional.of(person));
 
         sut.on(new PersonCreatedEvent(this, 1L, "Marlene Muster", "muster", null, true, Instant.now()));
@@ -87,7 +85,6 @@ class CompanyClosureApplicationEventListenerTest {
 
     @Test
     void permissionsGrantingUserSyncsFromToday() {
-        typedEntry();
         when(personService.getPersonByID(1L)).thenReturn(Optional.of(person));
 
         sut.on(PersonPermissionsChangedEvent.of(person, List.of(), List.of(Role.USER)));
@@ -104,7 +101,6 @@ class CompanyClosureApplicationEventListenerTest {
 
     @Test
     void workingTimeConfiguredSyncsFromToday() {
-        typedEntry();
         when(personService.getPersonByUsername("muster")).thenReturn(Optional.of(person));
 
         sut.on(WorkingTimeConfiguredEvent.of("muster", TODAY, List.of(1, 2), "GERMANY_BADEN_WUERTTEMBERG"));
@@ -114,7 +110,6 @@ class CompanyClosureApplicationEventListenerTest {
 
     @Test
     void ownApplicationCancelledFillsGap() {
-        typedEntry();
         sut.on(new ApplicationCancelledEvent(UUID.randomUUID(), Instant.now(), application(null)));
 
         verify(service).syncPerson(person, JAN_1, TODAY);
@@ -122,7 +117,6 @@ class CompanyClosureApplicationEventListenerTest {
 
     @Test
     void ownApplicationRejectedFillsGap() {
-        typedEntry();
         sut.on(new ApplicationRejectedEvent(UUID.randomUUID(), Instant.now(), application(null)));
 
         verify(service).syncPerson(person, JAN_1, TODAY);
@@ -130,7 +124,6 @@ class CompanyClosureApplicationEventListenerTest {
 
     @Test
     void ownApplicationRevokedFillsGap() {
-        typedEntry();
         sut.on(new ApplicationRevokedEvent(UUID.randomUUID(), Instant.now(), application(null)));
 
         verify(service).syncPerson(person, JAN_1, TODAY);
@@ -138,7 +131,6 @@ class CompanyClosureApplicationEventListenerTest {
 
     @Test
     void ownApplicationUpdatedFillsGap() {
-        typedEntry();
         sut.on(new ApplicationUpdatedEvent(UUID.randomUUID(), Instant.now(), application(null), person));
 
         verify(service).syncPerson(person, JAN_1, TODAY);
@@ -153,7 +145,6 @@ class CompanyClosureApplicationEventListenerTest {
 
     @Test
     void sickNoteCreatedShrinksClosureApplication() {
-        typedEntry();
         sut.on(new SickNoteCreatedEvent(UUID.randomUUID(), Instant.now(), sickNote(LocalDate.of(2026, NOVEMBER, 30))));
 
         verify(service).syncPerson(person, JAN_1, LocalDate.of(2026, NOVEMBER, 30));
@@ -161,7 +152,6 @@ class CompanyClosureApplicationEventListenerTest {
 
     @Test
     void sickNoteInTheFutureCancelsFromToday() {
-        typedEntry();
         sut.on(new SickNoteUpdatedEvent(UUID.randomUUID(), Instant.now(), sickNote(LocalDate.of(2026, DECEMBER, 20))));
 
         verify(service).syncPerson(person, JAN_1, TODAY);
@@ -169,36 +159,36 @@ class CompanyClosureApplicationEventListenerTest {
 
     @Test
     void otherSickNoteEventsSync() {
-        typedEntry();
         final SickNote sickNote = sickNote(LocalDate.of(2026, NOVEMBER, 30));
         sut.on(new SickNoteAcceptedEvent(UUID.randomUUID(), Instant.now(), sickNote));
         sut.on(new SickNoteCancelledEvent(UUID.randomUUID(), Instant.now(), sickNote));
-        sut.on(new SickNoteDeletedEvent(UUID.randomUUID(), Instant.now(), sickNote));
         sut.on(new SickNoteToApplicationConvertedEvent(UUID.randomUUID(), Instant.now(), sickNote, application(null)));
 
-        verify(service, times(4)).syncPerson(person, JAN_1, LocalDate.of(2026, NOVEMBER, 30));
+        verify(service, times(3)).syncPerson(person, JAN_1, LocalDate.of(2026, NOVEMBER, 30));
     }
 
     @Test
-    void vacationTypeUpdatedSyncsAll() {
-        typedEntry();
-        sut.on(VacationTypeUpdatedEvent.of(mock(VacationType.class)));
+    void vacationTypeUpdatedSyncsAllWhenAnEntryUsesIt() {
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry(7L)));
+
+        sut.on(VacationTypeUpdatedEvent.of(vacationType(7L)));
 
         verify(service).syncAll();
     }
 
     @Test
-    void noTypedEntryTriggersNothing() {
-        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry(null)));
+    void vacationTypeUpdatedOfUnusedTypeTriggersNothing() {
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry(7L), entry(null)));
 
-        sut.on(new ApplicationCancelledEvent(UUID.randomUUID(), Instant.now(), application(null)));
-        sut.on(VacationTypeUpdatedEvent.of(mock(VacationType.class)));
+        sut.on(VacationTypeUpdatedEvent.of(vacationType(8L)));
 
         verifyNoInteractions(service);
     }
 
-    private void typedEntry() {
-        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry(7L)));
+    private static VacationType<?> vacationType(Long id) {
+        final VacationType<?> type = mock(VacationType.class);
+        when(type.getId()).thenReturn(id);
+        return type;
     }
 
     private static CompanyClosureEntry entry(Long vacationTypeId) {
