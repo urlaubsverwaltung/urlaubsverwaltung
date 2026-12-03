@@ -375,16 +375,9 @@ public class VacationDaysService {
 
         final WorkingTimeCalendar.WorkingDayInformation workingDayInformation = workingTimeCalendar.workingDays().get(application.getStartDate());
 
-        final UsedVacationDaysDateRange dateRangeUsedVacationDays;
-        if (isOnFreeHalf(application, workingDayInformation)) {
-            dateRangeUsedVacationDays = new UsedVacationDaysDateRange(ZERO, ZERO);
-        } else if (application.getDayLength().isHalfDay() && workingDayInformation != null && !workingDayInformation.hasHalfDayOff()) {
-            // halfDay application is only possible for one localDate.
-            // so we can safely divide the calculated workDays by 2.
-            dateRangeUsedVacationDays = new UsedVacationDaysDateRange(divideBy2(dateRangeWorkDaysCountBeforeExpiryDate), divideBy2(dateRangeWorkDaysCountAfterExpiryDate));
-        } else {
-            dateRangeUsedVacationDays = new UsedVacationDaysDateRange(dateRangeWorkDaysCountBeforeExpiryDate, dateRangeWorkDaysCountAfterExpiryDate);
-        }
+        final UsedVacationDaysDateRange dateRangeUsedVacationDays = new UsedVacationDaysDateRange(
+            usedDays(application, workingDayInformation, dateRangeWorkDaysCountBeforeExpiryDate),
+            usedDays(application, workingDayInformation, dateRangeWorkDaysCountAfterExpiryDate));
 
         // use vacation days considering full year
         final BigDecimal yearWorkDaysCountBeforeExpiry;
@@ -397,18 +390,23 @@ public class VacationDaysService {
             yearWorkDaysCountAfterExpiry = workingTimeCalendar.workingTime(applicationStartOrFirstDayOfYear, applicationEndOrLastDayOfYear);
         }
 
-        final UsedVacationDaysYear yearUsedVacationDays;
-        if (isOnFreeHalf(application, workingDayInformation)) {
-            yearUsedVacationDays = new UsedVacationDaysYear(ZERO, ZERO);
-        } else if (application.getDayLength().isHalfDay() && workingDayInformation != null && !workingDayInformation.hasHalfDayOff()) {
-            // halfDay application is only possible for one localDate.
-            // so we can safely divide the calculated workDays by 2.
-            yearUsedVacationDays = new UsedVacationDaysYear(divideBy2(yearWorkDaysCountBeforeExpiry), divideBy2(yearWorkDaysCountAfterExpiry));
-        } else {
-            yearUsedVacationDays = new UsedVacationDaysYear(yearWorkDaysCountBeforeExpiry, yearWorkDaysCountAfterExpiry);
-        }
+        final UsedVacationDaysYear yearUsedVacationDays = new UsedVacationDaysYear(
+            usedDays(application, workingDayInformation, yearWorkDaysCountBeforeExpiry),
+            usedDays(application, workingDayInformation, yearWorkDaysCountAfterExpiry));
 
         return new UsedVacationDaysTuple(dateRangeUsedVacationDays, yearUsedVacationDays);
+    }
+
+    private BigDecimal usedDays(Application application, WorkingTimeCalendar.WorkingDayInformation workingDayInformation, BigDecimal workDays) {
+        if (isOnFreeHalf(application, workingDayInformation)) {
+            return ZERO;
+        }
+        if (application.getDayLength().isHalfDay() && workingDayInformation != null && !workingDayInformation.hasHalfDayOff()) {
+            // halfDay application is only possible for one localDate.
+            // so we can safely divide the calculated workDays by 2.
+            return divideBy2(workDays);
+        }
+        return workDays;
     }
 
     private BigDecimal divideBy2(BigDecimal value) {
