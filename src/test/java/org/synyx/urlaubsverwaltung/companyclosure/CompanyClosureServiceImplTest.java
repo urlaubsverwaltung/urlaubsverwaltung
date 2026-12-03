@@ -105,6 +105,28 @@ class CompanyClosureServiceImplTest {
     }
 
     @Test
+    void addVersionKeepsTypeOfStartedVersion() {
+        final CompanyClosureVersionEntity started = version(NOON, LocalDate.of(2026, JANUARY, 1));
+        started.setVacationTypeId(42L);
+        givenChristmasEveToChange(started);
+
+        final CompanyClosureVersion untyped = new CompanyClosureVersion(CHRISTMAS_EVE_PERIOD, FULL, LocalDate.of(2026, JANUARY, 1), null);
+        assertThatIllegalArgumentException().isThrownBy(() -> sut.updateCompanyClosure(CHRISTMAS_EVE_ID, Map.of(), untyped, null, MODIFIER));
+    }
+
+    @Test
+    void plannedVersionMayLoseItsType() {
+        final CompanyClosureVersionEntity planned = version(NOON, LocalDate.of(2027, JANUARY, 1));
+        planned.setVacationTypeId(42L);
+        givenChristmasEveToChange(planned);
+
+        final Map<LocalDate, CompanyClosureVersion> changes = Map.of(LocalDate.of(2027, JANUARY, 1), new CompanyClosureVersion(CHRISTMAS_EVE_PERIOD, NOON, LocalDate.of(2027, JANUARY, 1), null));
+        sut.updateCompanyClosure(CHRISTMAS_EVE_ID, changes, null, null, MODIFIER);
+
+        assertThat(planned.getVacationTypeId()).isNull();
+    }
+
+    @Test
     void resolvesNameForTheRequestedLocale() {
         givenChristmasEve(version(NOON, null));
         when(messageSource.getMessage("companyclosure.name.christmasEve", new Object[]{}, null, GERMAN)).thenReturn("Heiligabend");
