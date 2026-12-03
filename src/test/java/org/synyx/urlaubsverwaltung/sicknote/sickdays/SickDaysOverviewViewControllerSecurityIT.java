@@ -148,8 +148,8 @@ class SickDaysOverviewViewControllerSecurityIT extends SingleTenantTestContainer
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "SICK_NOTE_VIEW"})
-    void ensureBemFilterIsForbiddenForPersonsNotAllowedToViewTheSickNotesOfAllPersons(final String role) throws Exception {
+    @ValueSource(strings = {"BOSS", "DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "SICK_NOTE_VIEW"})
+    void ensureBemFilterIsForbiddenForPersonsWithoutOfficeRole(final String role) throws Exception {
 
         final Person person = new Person();
         person.setId(1L);

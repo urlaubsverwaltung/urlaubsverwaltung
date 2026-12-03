@@ -672,10 +672,10 @@ class SickDaysStatisticsServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "SICK_NOTE_VIEW"})
-    void ensureBemEligibleIsEmptyForPersonsNotAllowedToViewTheSickNotesOfAllPersons(Role role) {
+    @EnumSource(value = Role.class, names = {"BOSS", "DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "SICK_NOTE_VIEW"})
+    void ensureBemEligibleIsEmptyForPersonsWithoutOfficeRole(Role role) {
 
-        final Person person = person(42L, "Person", USER, role);
+        final Person person = person(42L, "Person", USER, SICK_NOTE_VIEW, role);
 
         final PageableSearchQuery firstPage = new PageableSearchQuery(PageRequest.of(0, 10, Sort.by("person.firstName")), "");
         final Page<SickDaysDetailedStatistics> actual = sut.getAllBemEligible(person, LocalDate.of(2022, JANUARY, 1), LocalDate.of(2022, DECEMBER, 31), firstPage);

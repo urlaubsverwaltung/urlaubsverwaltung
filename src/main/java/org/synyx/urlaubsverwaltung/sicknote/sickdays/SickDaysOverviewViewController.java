@@ -22,7 +22,6 @@ import org.synyx.urlaubsverwaltung.search.HasPersonSearch;
 import org.synyx.urlaubsverwaltung.search.PageableSearchQuery;
 import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
 import org.synyx.urlaubsverwaltung.search.PersonSuggestionUrlStrategy;
-import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNotePermissionEvaluator;
 import org.synyx.urlaubsverwaltung.web.DateFormatAware;
 import org.synyx.urlaubsverwaltung.web.FilterPeriod;
 import org.synyx.urlaubsverwaltung.web.html.HtmlOptgroupDto;
@@ -45,6 +44,7 @@ import static java.math.RoundingMode.HALF_UP;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.temporal.TemporalAdjusters.lastDayOfYear;
 import static java.util.stream.Collectors.joining;
+import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.springframework.util.StringUtils.hasText;
 import static org.synyx.urlaubsverwaltung.period.DateLimits.exceedsMaximumRequestedDuration;
 import static org.synyx.urlaubsverwaltung.sicknote.sickdays.SickDays.SickDayType.TOTAL;
@@ -67,7 +67,6 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
     private final DateFormatAware dateFormatAware;
     private final PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier;
     private final DataWebProperties dataWebProperties;
-    private final SickNotePermissionEvaluator sickNotePermissionEvaluator;
     private final Clock clock;
 
     SickDaysOverviewViewController(
@@ -76,7 +75,6 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
         DateFormatAware dateFormatAware,
         PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier,
         DataWebProperties dataWebProperties,
-        SickNotePermissionEvaluator sickNotePermissionEvaluator,
         Clock clock
     ) {
         this.sickDaysStatisticsService = sickDaysStatisticsService;
@@ -84,7 +82,6 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
         this.dateFormatAware = dateFormatAware;
         this.personSearchUiFragmentSupplier = personSearchUiFragmentSupplier;
         this.dataWebProperties = dataWebProperties;
-        this.sickNotePermissionEvaluator = sickNotePermissionEvaluator;
         this.clock = clock;
     }
 
@@ -118,7 +115,7 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
 
         final Person signedInUser = personService.getSignedInUser();
 
-        final boolean bemFilterAllowed = sickNotePermissionEvaluator.isAllowedToViewSickNotesOfAllPersons(signedInUser);
+        final boolean bemFilterAllowed = signedInUser.hasRole(OFFICE);
         if (bem && !bemFilterAllowed) {
             throw new AccessDeniedException("Person id=%s is not allowed to filter persons eligible for a BEM".formatted(signedInUser.getId()));
         }

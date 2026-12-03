@@ -37,6 +37,7 @@ import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toMap;
 import static org.synyx.urlaubsverwaltung.person.PersonPageRequest.PERSON_PREFIX;
+import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.sicknote.sickdays.SickDays.SickDayType.TOTAL;
 import static org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteStatus.ACTIVE;
 import static org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteStatus.activeStatuses;
@@ -113,7 +114,7 @@ public class SickDaysStatisticsService {
 
     /**
      * Returns a page of the sick notes detailed statistics of the persons eligible for a BEM within the period, see
-     * {@link BemEligibility}. Only a person allowed to view the sick notes of all persons gets them, any other person
+     * {@link BemEligibility}. Only a person with the role OFFICE gets them, any other person
      * an empty page.
      * <p>
      * The page is sorted like the one of {@link #getAll(Person, LocalDate, LocalDate, PageableSearchQuery)}. The sick
@@ -128,7 +129,7 @@ public class SickDaysStatisticsService {
 
         final Pageable pageable = pageableSearchQuery.getPageable();
 
-        if (!sickNotePermissionEvaluator.isAllowedToViewSickNotesOfAllPersons(person)) {
+        if (!person.hasRole(OFFICE)) {
             return Page.empty(pageable);
         }
 

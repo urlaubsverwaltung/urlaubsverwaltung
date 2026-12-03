@@ -24,8 +24,6 @@ import org.springframework.test.web.servlet.assertj.MvcTestResult;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.Role;
-import org.synyx.urlaubsverwaltung.department.DepartmentService;
-import org.synyx.urlaubsverwaltung.settings.SettingsService;
 import org.springframework.security.access.AccessDeniedException;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.synyx.urlaubsverwaltung.search.PageableSearchQuery;
@@ -33,7 +31,6 @@ import org.synyx.urlaubsverwaltung.search.SearchContext;
 import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
 import org.synyx.urlaubsverwaltung.search.PersonSuggestionUrlStrategy;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNote;
-import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNotePermissionEvaluator;
 import org.synyx.urlaubsverwaltung.sicknote.sicknotetype.SickNoteType;
 import org.synyx.urlaubsverwaltung.web.DateFormatAware;
 import org.synyx.urlaubsverwaltung.web.FilterPeriod;
@@ -67,12 +64,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.data.domain.Sort.Direction.ASC;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
+import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.USER;
 import static org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteCategory.SICK_NOTE;
 import static org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteCategory.SICK_NOTE_CHILD;
@@ -105,9 +102,8 @@ class SickDaysOverviewViewControllerTest {
         pageableProperties.setPageParameter("page");
         lenient().when(dataWebProperties.getPageable()).thenReturn(pageableProperties);
 
-        final SickNotePermissionEvaluator sickNotePermissionEvaluator = new SickNotePermissionEvaluator(mock(DepartmentService.class), mock(SettingsService.class));
         sut = new SickDaysOverviewViewController(sickDaysStatisticsService, personService, dateFormatAware,
-            personSearchUiFragmentSupplier, dataWebProperties, sickNotePermissionEvaluator, clock);
+            personSearchUiFragmentSupplier, dataWebProperties, clock);
     }
 
     @Nested
@@ -489,7 +485,7 @@ class SickDaysOverviewViewControllerTest {
     }
 
     @Test
-    void ensureBemFilterIsOfferedToPersonsAllowedToViewTheSickNotesOfAllPersons() {
+    void ensureBemFilterIsOfferedToOffice() {
 
         final Person office = new Person();
         office.setId(1L);
@@ -529,12 +525,12 @@ class SickDaysOverviewViewControllerTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "SICK_NOTE_VIEW"})
-    void ensureBemFilterIsNotOfferedToPersonsNotAllowedToViewTheSickNotesOfAllPersons(Role role) {
+    @EnumSource(value = Role.class, names = {"BOSS", "DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "SICK_NOTE_VIEW"})
+    void ensureBemFilterIsNotOfferedToPersonsWithoutOfficeRole(Role role) {
 
         final Person person = new Person();
         person.setId(1L);
-        person.setPermissions(List.of(USER, role));
+        person.setPermissions(List.of(USER, SICK_NOTE_VIEW, role));
         when(personService.getSignedInUser()).thenReturn(person);
         when(sickDaysStatisticsService.getAll(eq(person), any(), any(), any())).thenReturn(new PageImpl<>(List.of()));
 
@@ -547,12 +543,12 @@ class SickDaysOverviewViewControllerTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "SICK_NOTE_VIEW"})
-    void ensureBemFilterIsForbiddenForPersonsNotAllowedToViewTheSickNotesOfAllPersons(Role role) {
+    @EnumSource(value = Role.class, names = {"BOSS", "DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "SICK_NOTE_VIEW"})
+    void ensureBemFilterIsForbiddenForPersonsWithoutOfficeRole(Role role) {
 
         final Person person = new Person();
         person.setId(1L);
-        person.setPermissions(List.of(USER, role));
+        person.setPermissions(List.of(USER, SICK_NOTE_VIEW, role));
         when(personService.getSignedInUser()).thenReturn(person);
 
         final MvcTestResult result = mockmvc().get().uri("/web/sickdays").param("bem", "true").exchange();
