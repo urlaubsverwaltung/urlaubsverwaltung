@@ -22,6 +22,9 @@ import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.person.Person;
+import org.synyx.urlaubsverwaltung.person.PersonActivePeriod;
+import org.synyx.urlaubsverwaltung.person.PersonActivePeriodService;
+import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteService;
 import org.synyx.urlaubsverwaltung.user.UserSettingsService;
@@ -31,6 +34,7 @@ import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendarService;
 
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.MonthDay;
 import java.time.ZoneId;
@@ -43,18 +47,29 @@ import static java.time.DayOfWeek.SATURDAY;
 import static java.time.DayOfWeek.SUNDAY;
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
+import static java.time.Month.AUGUST;
 import static java.time.Month.NOVEMBER;
+import static java.time.Month.SEPTEMBER;
 import static java.util.Locale.GERMAN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.ALLOWED;
+import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.ALLOWED_CANCELLATION_REQUESTED;
+import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.CANCELLED;
+import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.HOLIDAY;
+import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.OTHER;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
+import static org.synyx.urlaubsverwaltung.person.Role.USER;
 import static org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendar.WorkingDayInformation.WorkingTimeCalendarEntryType.NO_WORKDAY;
 import static org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendar.WorkingDayInformation.WorkingTimeCalendarEntryType.WORKDAY;
 
@@ -62,6 +77,7 @@ import static org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendar.Workin
 class CompanyClosureApplicationServiceImplTest {
 
     private static final LocalDate TODAY = LocalDate.of(2026, NOVEMBER, 6);
+    private static final LocalDate JANUARY_FIRST = LocalDate.of(2026, JANUARY, 1);
     private static final CompanyClosurePeriod BETWEEN_THE_YEARS = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 27), MonthDay.of(JANUARY, 2));
     private static final CompanyClosureEntry ENTRY = new CompanyClosureEntry(1L, locale -> "Zwischen den Jahren", Map.of(),
         List.of(new CompanyClosureVersion(BETWEEN_THE_YEARS, FULL, LocalDate.of(2026, JANUARY, 1), 42L)));
@@ -74,6 +90,8 @@ class CompanyClosureApplicationServiceImplTest {
     private CompanyClosureExceptionRepository companyClosureExceptionRepository;
     @Mock
     private PersonService personService;
+    @Mock
+    private PersonActivePeriodService personActivePeriodService;
     @Mock
     private ApplicationService applicationService;
     @Mock
@@ -96,11 +114,11 @@ class CompanyClosureApplicationServiceImplTest {
         final StaticMessageSource messageSource = new StaticMessageSource();
         messageSource.addMessage("company-closure.application.comment.created", GERMAN, "Angelegt aus Betriebsruhe „{0}“");
         messageSource.addMessage("company-closure.application.comment.changed", GERMAN, "Betriebsruhe geändert");
-        companyVacation = ProvidedVacationType.builder(messageSource).id(42L).build();
+        companyVacation = ProvidedVacationType.builder(messageSource).id(42L).category(HOLIDAY).build();
 
         final Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.of("UTC")).toInstant(), ZoneId.of("UTC"));
         sut = new CompanyClosureApplicationServiceImpl(companyClosureService, companyClosureExceptionRepository, personService,
-            applicationService, applicationInteractionService, sickNoteService, workingTimeCalendarService, accountService,
+            personActivePeriodService, applicationService, applicationInteractionService, sickNoteService, workingTimeCalendarService, accountService,
             vacationTypeService, userSettingsService, messageSource, clock);
     }
 
@@ -112,7 +130,7 @@ class CompanyClosureApplicationServiceImplTest {
         givenClosureAndTypes();
         givenWorkingMondayToFriday(List.of(anne, bert));
 
-        sut.syncEntry(1L, office);
+        sut.syncEntry(1L, office, JANUARY_FIRST);
 
         final List<Application> created = createdApplications(4);
         assertThat(created)
@@ -137,7 +155,7 @@ class CompanyClosureApplicationServiceImplTest {
         exception.setApplicationId(99L);
         when(companyClosureExceptionRepository.findByOccurrenceYearGreaterThanEqual(2026)).thenReturn(List.of(exception));
 
-        sut.syncEntry(1L, person(10L));
+        sut.syncEntry(1L, person(10L), JANUARY_FIRST);
 
         assertThat(createdApplications(1))
             .extracting(Application::getStartDate, Application::getEndDate)
@@ -151,7 +169,7 @@ class CompanyClosureApplicationServiceImplTest {
         givenWorkingMondayToFriday(List.of(anne));
         when(accountService.getHolidaysAccount(2026, List.of(anne))).thenReturn(List.of(account(anne, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, DECEMBER, 31))));
 
-        sut.syncEntry(1L, person(10L));
+        sut.syncEntry(1L, person(10L), JANUARY_FIRST);
 
         assertThat(createdApplications(2))
             .extracting(Application::getStartDate, Application::getEndDate)
@@ -168,7 +186,7 @@ class CompanyClosureApplicationServiceImplTest {
         when(accountService.getHolidaysAccount(2026, List.of(anne))).thenReturn(List.of(account(anne, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, DECEMBER, 29))));
         when(accountService.getHolidaysAccount(2027, List.of(anne))).thenReturn(List.of(account(anne, LocalDate.of(2027, JANUARY, 1), LocalDate.of(2027, DECEMBER, 31))));
 
-        sut.syncEntry(1L, person(10L));
+        sut.syncEntry(1L, person(10L), JANUARY_FIRST);
 
         assertThat(createdApplications(3))
             .extracting(Application::getStartDate, Application::getEndDate)
@@ -185,7 +203,7 @@ class CompanyClosureApplicationServiceImplTest {
         givenClosureAndTypes();
         givenWorkingMondayToFriday(List.of(anne));
 
-        sut.syncEntry(1L, office);
+        sut.syncEntry(1L, office, JANUARY_FIRST);
 
         verify(applicationInteractionService, times(2)).allowForCompanyClosure(any(Application.class), eq(office), eq("Angelegt aus Betriebsruhe „Zwischen den Jahren“"));
     }
@@ -213,6 +231,7 @@ class CompanyClosureApplicationServiceImplTest {
         application.setStartDate(LocalDate.of(2027, JANUARY, 2));
         application.setEndDate(LocalDate.of(2027, JANUARY, 2));
         application.setCompanyClosureId(1L);
+        application.setStatus(CANCELLED);
 
         sut.on(new ApplicationOfCompanyClosureCancelledEvent(application));
 
@@ -224,16 +243,87 @@ class CompanyClosureApplicationServiceImplTest {
             .containsExactly(1L, 1L, 2026, 99L);
     }
 
+    @Test
+    void listenerIgnoresACancellationRequest() {
+        final Application application = new Application();
+        application.setCompanyClosureId(1L);
+        application.setStatus(ALLOWED_CANCELLATION_REQUESTED);
+
+        sut.on(new ApplicationOfCompanyClosureCancelledEvent(application));
+
+        verifyNoInteractions(companyClosureExceptionRepository, companyClosureService);
+    }
+
+    @Test
+    void syncPersonDoesNothingForAnInactivePerson() {
+        final Person inactive = person(1L);
+        inactive.setPermissions(List.of());
+
+        sut.syncPerson(inactive, JANUARY_FIRST, TODAY);
+
+        verifyNoInteractions(companyClosureService, applicationService, applicationInteractionService);
+    }
+
+    @Test
+    void personGetsNothingBeforeTheirActivePeriod() {
+        final CompanyClosurePeriod summer = new CompanyClosurePeriod(MonthDay.of(AUGUST, 10), MonthDay.of(AUGUST, 14));
+        final CompanyClosureEntry summerBreak = new CompanyClosureEntry(1L, locale -> "Sommerpause", Map.of(),
+            List.of(new CompanyClosureVersion(summer, FULL, JANUARY_FIRST, 42L)));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(summerBreak));
+        when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
+        final Person anne = person(1L);
+        givenWorkingMondayToFriday(List.of(anne), LocalDate.of(2026, SEPTEMBER, 1).atStartOfDay(ZoneId.of("UTC")).toInstant());
+
+        sut.syncEntry(1L, person(10L), JANUARY_FIRST);
+
+        assertThat(createdApplications(1))
+            .extracting(Application::getStartDate, Application::getEndDate)
+            .containsExactly(tuple(LocalDate.of(2027, AUGUST, 10), LocalDate.of(2027, AUGUST, 13)));
+    }
+
+    @Test
+    void typeOfAnotherCategoryCreatesNothingAndCancelsTheFutureApplication() {
+        final StaticMessageSource messageSource = new StaticMessageSource();
+        final VacationType<?> special = ProvidedVacationType.builder(messageSource).id(42L).category(OTHER).build();
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(ENTRY));
+        when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(special));
+        final Person anne = person(1L);
+        givenWorkingMondayToFriday(List.of(anne));
+        final Application future = new Application();
+        future.setId(5L);
+        future.setPerson(anne);
+        future.setStartDate(LocalDate.of(2026, DECEMBER, 28));
+        future.setEndDate(LocalDate.of(2027, JANUARY, 1));
+        future.setDayLength(FULL);
+        future.setVacationType(special);
+        future.setStatus(ALLOWED);
+        future.setCompanyClosureId(1L);
+        when(applicationService.getForStatesAndPerson(any(), eq(List.of(anne)), any(), any())).thenReturn(List.of(future));
+        final Person office = person(10L);
+
+        sut.syncEntry(1L, office, JANUARY_FIRST);
+
+        verify(applicationInteractionService).cancelForCompanyClosure(future, office, "Betriebsruhe geändert");
+        verify(applicationInteractionService, never()).allowForCompanyClosure(any(), any(), any());
+    }
+
     private void givenClosureAndTypes() {
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(ENTRY));
         when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
     }
 
     private void givenWorkingMondayToFriday(List<Person> persons) {
+        givenWorkingMondayToFriday(persons, Instant.parse("2020-01-01T00:00:00Z"));
+    }
+
+    private void givenWorkingMondayToFriday(List<Person> persons, Instant activeFrom) {
         when(personService.getActivePersons()).thenReturn(persons);
         final Map<Person, WorkingTimeCalendar> calendars = new HashMap<>();
         persons.forEach(person -> calendars.put(person, mondayToFriday()));
         when(workingTimeCalendarService.getWorkingTimesByPersons(eq(persons), any(DateRange.class))).thenReturn(calendars);
+        final Map<PersonId, List<PersonActivePeriod>> activePeriods = new HashMap<>();
+        persons.forEach(person -> activePeriods.put(person.getIdAsPersonId(), List.of(new PersonActivePeriod(person.getIdAsPersonId(), activeFrom))));
+        when(personActivePeriodService.getActivePeriodsOverlapping(anyCollection(), any(Instant.class), any(Instant.class))).thenReturn(activePeriods);
     }
 
     private List<Application> createdApplications(int count) {
@@ -261,6 +351,7 @@ class CompanyClosureApplicationServiceImplTest {
     private static Person person(Long id) {
         final Person person = new Person("user" + id, "Muster", "Marlene", "user" + id + "@example.org");
         person.setId(id);
+        person.setPermissions(List.of(USER));
         return person;
     }
 }

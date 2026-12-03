@@ -11,6 +11,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import org.synyx.urlaubsverwaltung.SingleTenantTestContainersBase;
 import org.synyx.urlaubsverwaltung.application.application.Application;
+import org.synyx.urlaubsverwaltung.application.application.ApplicationInteractionService;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationService;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationStatus;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
@@ -21,6 +22,7 @@ import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.Role;
+import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeWriteService;
 
 import java.time.LocalDate;
 import java.time.MonthDay;
@@ -28,14 +30,20 @@ import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static java.lang.invoke.MethodHandles.lookup;
+import static java.time.DayOfWeek.SATURDAY;
+import static java.time.DayOfWeek.SUNDAY;
 import static java.time.Month.AUGUST;
+import static java.time.Month.DECEMBER;
 import static java.util.Locale.GERMAN;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.ALLOWED;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.CANCELLED;
+import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.HOLIDAY;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.USER;
@@ -49,11 +57,12 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
 
     private static final Logger LOG = getLogger(lookup().lookupClass());
 
-    // measured: 22 statements for a sync that changes nothing, for 10 as for 50 persons
-    private static final long MAX_STATEMENTS_OF_UNCHANGED_SYNC = 22;
+    // measured: 23 statements for a sync that changes nothing, for 10 as for 50 persons
+    private static final long MAX_STATEMENTS_OF_UNCHANGED_SYNC = 23;
 
     private static final CompanyClosurePeriod SUMMER = new CompanyClosurePeriod(MonthDay.of(AUGUST, 10), MonthDay.of(AUGUST, 14));
     private static final Year CURRENT_YEAR = Year.now();
+    private static final LocalDate JANUARY_FIRST = CURRENT_YEAR.atDay(1);
 
     @Autowired
     private CompanyClosureApplicationService sut;
@@ -64,7 +73,13 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
     @Autowired
     private ApplicationService applicationService;
     @Autowired
+    private ApplicationInteractionService applicationInteractionService;
+    @Autowired
+    private CompanyClosureExceptionRepository companyClosureExceptionRepository;
+    @Autowired
     private VacationTypeService vacationTypeService;
+    @Autowired
+    private WorkingTimeWriteService workingTimeWriteService;
     @Autowired
     private EntityManager entityManager;
     @Autowired
@@ -73,15 +88,18 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
     @Test
     void secondSyncChangesNothing() {
         final Person office = createPersons("office", 1, List.of(USER, OFFICE)).getFirst();
-        createPersons("person", 3, List.of(USER));
+        final List<Person> persons = createPersons("person", 3, List.of(USER));
         final Long closureId = createSummerClosure(office);
 
-        sut.syncEntry(closureId, office);
+        sut.syncEntry(closureId, office, JANUARY_FIRST);
         final List<Application> allowedAfterFirstSync = linkedApplications(closureId, ALLOWED);
 
-        sut.syncEntry(closureId, office);
+        sut.syncEntry(closureId, office, JANUARY_FIRST);
 
-        assertThat(allowedAfterFirstSync).hasSize(4 * 2);
+        persons.add(office);
+        assertThat(allowedAfterFirstSync)
+            .filteredOn(application -> persons.contains(application.getPerson()))
+            .hasSize(4 * 2);
         assertThat(linkedApplications(closureId, ALLOWED)).hasSameSizeAs(allowedAfterFirstSync);
         assertThat(linkedApplications(closureId, CANCELLED)).isEmpty();
     }
@@ -92,12 +110,12 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
         createPersons("first", 9, List.of(USER));
         final Long closureId = createSummerClosure(office);
 
-        sut.syncEntry(closureId, office);
-        final long statementsFor10 = statementsOf(() -> sut.syncEntry(closureId, office), "10 persons, unchanged");
+        sut.syncEntry(closureId, office, JANUARY_FIRST);
+        final long statementsFor10 = statementsOf(() -> sut.syncEntry(closureId, office, JANUARY_FIRST), "10 persons, unchanged");
 
         createPersons("second", 40, List.of(USER));
-        statementsOf(() -> sut.syncEntry(closureId, office), "50 persons, 40 created");
-        final long statementsFor50 = statementsOf(() -> sut.syncEntry(closureId, office), "50 persons, unchanged");
+        statementsOf(() -> sut.syncEntry(closureId, office, JANUARY_FIRST), "50 persons, 40 created");
+        final long statementsFor50 = statementsOf(() -> sut.syncEntry(closureId, office, JANUARY_FIRST), "50 persons, unchanged");
 
         assertThat(statementsFor50).isEqualTo(statementsFor10).isLessThanOrEqualTo(MAX_STATEMENTS_OF_UNCHANGED_SYNC);
     }
@@ -106,11 +124,11 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
     void typeRemovedFromPlannedVersionCancelsFutureApplications() {
         final Person office = createPersons("office", 1, List.of(USER, OFFICE)).getFirst();
         final Long closureId = createSummerClosure(office);
-        sut.syncEntry(closureId, office);
+        sut.syncEntry(closureId, office, JANUARY_FIRST);
 
         final CompanyClosureVersion withoutType = new CompanyClosureVersion(SUMMER, FULL, CURRENT_YEAR.plusYears(1).atDay(1));
         companyClosureService.updateCompanyClosure(closureId, Map.of(), withoutType, null, office);
-        sut.syncEntry(closureId, office);
+        sut.syncEntry(closureId, office, JANUARY_FIRST);
 
         assertThat(linkedApplications(closureId, ALLOWED))
             .extracting(Application::getStartDate)
@@ -120,6 +138,52 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
             .extracting(Application::getStartDate)
             .allMatch(start -> start.getYear() == CURRENT_YEAR.getValue() + 1)
             .isNotEmpty();
+    }
+
+    @Test
+    void officeCancellingOneApplicationOfAnOccurrenceCancelsTheOther() {
+        final Person office = createPersons("office", 1, List.of(USER, OFFICE)).getFirst();
+        final Person anne = createPersons("anne", 1, List.of(USER)).getFirst();
+        final Year nextYear = CURRENT_YEAR.plusYears(1);
+        // a work day with work days before and after it splits the occurrence of next year into two applications
+        final LocalDate ownDay = nextYear.atMonthDay(SUMMER.start()).datesUntil(nextYear.atMonthDay(SUMMER.end()).plusDays(1))
+            .filter(date -> date.getDayOfWeek() != SATURDAY)
+            .filter(date -> date.getDayOfWeek() != SUNDAY)
+            .toList()
+            .get(1);
+        saveOwnApplication(anne, ownDay);
+        final Long closureId = createSummerClosure(office);
+        sut.syncEntry(closureId, office, JANUARY_FIRST);
+        final List<Application> nextYearsApplications = linkedApplications(closureId, ALLOWED).stream()
+            .filter(application -> application.getPerson().equals(anne))
+            .filter(application -> application.getStartDate().getYear() == nextYear.getValue())
+            .toList();
+        assertThat(nextYearsApplications).hasSize(2);
+
+        applicationInteractionService.cancel(nextYearsApplications.getFirst(), office, Optional.of("arbeitet durch"));
+
+        assertThat(linkedApplications(closureId, CANCELLED))
+            .extracting(Application::getId)
+            .containsExactlyInAnyOrderElementsOf(nextYearsApplications.stream().map(Application::getId).toList());
+        assertThat(companyClosureExceptionRepository.findAll())
+            .extracting(CompanyClosureExceptionEntity::getCompanyClosureId, CompanyClosureExceptionEntity::getPersonId, CompanyClosureExceptionEntity::getOccurrenceYear)
+            .containsExactly(tuple(closureId, anne.getId(), nextYear.getValue()));
+    }
+
+    private void saveOwnApplication(Person person, LocalDate day) {
+        final VacationType<?> holiday = vacationTypeService.getActiveVacationTypes().stream()
+            .filter(type -> type.isOfCategory(HOLIDAY))
+            .findFirst()
+            .orElseThrow();
+        final Application application = new Application();
+        application.setPerson(person);
+        application.setApplier(person);
+        application.setVacationType(holiday);
+        application.setStartDate(day);
+        application.setEndDate(day);
+        application.setDayLength(FULL);
+        application.setStatus(ALLOWED);
+        applicationService.save(application);
     }
 
     private Long createSummerClosure(Person office) {
@@ -134,7 +198,10 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
     private List<Person> createPersons(String prefix, int count, List<Role> roles) {
         final List<Person> persons = new ArrayList<>();
         for (int i = 0; i < count; i++) {
-            persons.add(personService.create(prefix + i, "Muster", "Person" + i, prefix + i + "@example.org", List.of(), roles));
+            final Person person = personService.create(prefix + i, "Muster", "Person" + i, prefix + i + "@example.org", List.of(), roles);
+            // active since 1 January, a person created today gets no applications for the days before
+            workingTimeWriteService.touch(List.of(1, 2, 3, 4, 5), JANUARY_FIRST, person);
+            persons.add(person);
         }
         return persons;
     }
@@ -142,7 +209,7 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
     private List<Application> linkedApplications(Long closureId, ApplicationStatus status) {
         entityManager.flush();
         final LocalDate from = CURRENT_YEAR.atDay(1);
-        final LocalDate to = CURRENT_YEAR.plusYears(1).atMonth(12).atEndOfMonth();
+        final LocalDate to = CURRENT_YEAR.plusYears(1).atMonth(DECEMBER).atEndOfMonth();
         return applicationService.getForStates(List.of(status), from, to).stream()
             .filter(application -> closureId.equals(application.getCompanyClosureId()))
             .toList();
