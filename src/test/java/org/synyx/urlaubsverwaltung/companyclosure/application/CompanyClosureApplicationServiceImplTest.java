@@ -336,9 +336,13 @@ class CompanyClosureApplicationServiceImplTest {
         final Person anne = person(1L);
         final Person bob = person(2L);
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(ENTRY));
-        // Anne has two applications of 2026 (days either side of the new year) and Bob one of 2027
+        // ENTRY crosses the new year: 1.1.2026 belongs to the occurrence of 2025, 1.1.2027 to the one of 2026
         when(applicationService.getForCompanyClosure(1L, List.of(WAITING, TEMPORARY_ALLOWED, ALLOWED, ALLOWED_CANCELLATION_REQUESTED), JANUARY_FIRST))
-            .thenReturn(List.of(linkedApplication(anne, LocalDate.of(2026, DECEMBER, 28)), linkedApplication(anne, LocalDate.of(2026, DECEMBER, 27)),
+            .thenReturn(List.of(
+                linkedApplication(anne, LocalDate.of(2025, DECEMBER, 28)),
+                linkedApplication(anne, LocalDate.of(2026, JANUARY, 1)),
+                linkedApplication(anne, LocalDate.of(2026, DECEMBER, 28)),
+                linkedApplication(anne, LocalDate.of(2027, JANUARY, 1)),
                 linkedApplication(bob, LocalDate.of(2027, DECEMBER, 27))));
         final CompanyClosureExceptionEntity exception = new CompanyClosureExceptionEntity();
         exception.setPersonId(2L);
@@ -357,6 +361,7 @@ class CompanyClosureApplicationServiceImplTest {
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(ENTRY));
 
         assertThat(sut.summaries(1L)).isEmpty();
+        verifyNoInteractions(personService);
     }
 
     private static Application linkedApplication(Person person, LocalDate start) {

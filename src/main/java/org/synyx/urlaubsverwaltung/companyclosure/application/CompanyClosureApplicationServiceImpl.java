@@ -272,8 +272,9 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
             .collect(groupingBy(application -> entry.occurrenceYear(application.getStartDate()),
                 collectingAndThen(mapping(Application::getPerson, toSet()), persons -> (long) persons.size())));
         final List<CompanyClosureExceptionEntity> exceptions = companyClosureExceptionRepository.findByCompanyClosureIdAndOccurrenceYearGreaterThanEqual(closureId, currentYear);
-        final Map<Long, String> nameByPersonId = personService.getAllPersonsByIds(exceptions.stream().map(exception -> new PersonId(exception.getPersonId())).toList()).stream()
-            .collect(toMap(Person::getId, Person::getNiceName));
+        final Map<Long, String> nameByPersonId = exceptions.isEmpty() ? Map.of()
+            : personService.getAllPersonsByIds(exceptions.stream().map(exception -> new PersonId(exception.getPersonId())).toList()).stream()
+                .collect(toMap(Person::getId, Person::getNiceName));
 
         return Stream.of(currentYear, currentYear + 1)
             .map(year -> new YearSummary(year, personsByYear.getOrDefault(year, 0L).intValue(), exceptions.stream()
