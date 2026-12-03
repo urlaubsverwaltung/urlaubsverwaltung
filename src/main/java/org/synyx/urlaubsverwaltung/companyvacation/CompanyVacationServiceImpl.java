@@ -104,9 +104,10 @@ class CompanyVacationServiceImpl implements CompanyVacationService {
 
     /**
      * The event of the period starting in the current year replaces the one of the period that started last year, on
-     * 1 January at the latest. The days of the latter in the current year, from 1 January to its end, are published
-     * with a source id of their own, as decided by the version valid on 1 January. Deleted for any other closure, as
-     * a change may have ended a period over the new year.
+     * 1 January at the latest. The days of the latter in the current year are published with a source id of their own:
+     * the first run of closed days of the year, if it starts within the period valid on 1 January. Each day is decided
+     * by the version valid on it, like {@link #closedDays(CompanyClosureEntry, LocalDate, LocalDate)}. Deleted for any
+     * other closure, as a change may have ended a period over the new year.
      *
      * @return the first day after these days, 1 January without them
      */
@@ -114,20 +115,12 @@ class CompanyVacationServiceImpl implements CompanyVacationService {
         final String newYearSourceId = sourceId + "-new-year";
         final LocalDate newYear = Year.of(year).atDay(1);
         final CompanyClosurePeriod period = entry.periodAt(newYear);
-        if (!period.crossesNewYear()) {
-            publishDeleted(newYearSourceId);
-            return newYear;
-        }
-        final LocalDate end = period.end().atYear(year);
-        final Optional<LocalDate> firstClosedDay = newYear.datesUntil(end.plusDays(1))
-            .filter(date -> entry.dayLengthOn(date) != ZERO)
-            .findFirst();
-        if (firstClosedDay.isEmpty()) {
-            publishDeleted(newYearSourceId);
-        } else {
-            publish(entry, newYearSourceId, firstClosedDay.get(), end);
-        }
-        return end.plusDays(1);
+        final Optional<DateRange> days = closedDays(entry, newYear, newYear)
+            .filter(closed -> period.crossesNewYear() && !closed.startDate().isAfter(period.end().atYear(year)));
+        days.ifPresentOrElse(
+            closed -> publish(entry, newYearSourceId, closed.startDate(), closed.endDate()),
+            () -> publishDeleted(newYearSourceId));
+        return days.map(closed -> closed.endDate().plusDays(1)).orElse(newYear);
     }
 
     /**
