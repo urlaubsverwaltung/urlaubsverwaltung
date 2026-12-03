@@ -452,6 +452,54 @@ class OverlapServiceTest {
     }
 
     @Test
+    void sickNoteDoesNotOverlapLinkedApplication() {
+
+        final LocalDate date = LocalDate.of(2026, MARCH, 2);
+        final Person person = new Person("username", "last name", "first name", "email@example.org");
+        person.setId(1L);
+
+        final Application linked = new Application();
+        linked.setDayLength(FULL);
+        linked.setStartDate(date);
+        linked.setEndDate(date);
+        linked.setStatus(ALLOWED);
+        linked.setCompanyClosureId(1L);
+
+        when(applicationService.getApplicationsForACertainPeriodAndPerson(any(LocalDate.class), any(LocalDate.class), eq(person)))
+            .thenReturn(singletonList(linked));
+
+        final SickNote sickNote = SickNote.builder().person(person).dayLength(FULL).startDate(date).endDate(date).status(ACTIVE).build();
+
+        assertThat(sut.checkOverlap(sickNote)).isEqualTo(NO_OVERLAPPING);
+    }
+
+    @Test
+    void applicationOverlapsLinkedApplication() {
+
+        final LocalDate date = LocalDate.of(2026, MARCH, 2);
+        final Person person = new Person("username", "last name", "first name", "email@example.org");
+        person.setId(1L);
+
+        final Application linked = new Application();
+        linked.setDayLength(FULL);
+        linked.setStartDate(date);
+        linked.setEndDate(date);
+        linked.setStatus(ALLOWED);
+        linked.setCompanyClosureId(1L);
+
+        final Application application = new Application();
+        application.setPerson(person);
+        application.setDayLength(FULL);
+        application.setStartDate(date);
+        application.setEndDate(date);
+
+        when(applicationService.getApplicationsForACertainPeriodAndPerson(any(LocalDate.class), any(LocalDate.class), eq(person)))
+            .thenReturn(singletonList(linked));
+
+        assertThat(sut.checkOverlap(application)).isEqualTo(FULLY_OVERLAPPING);
+    }
+
+    @Test
     void ensureNoOverlappingIfApplyingForTheAfternoonOfAMorningSickNote() {
 
         final LocalDate date = LocalDate.of(2012, JANUARY, 16);

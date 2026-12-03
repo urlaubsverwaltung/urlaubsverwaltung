@@ -150,6 +150,18 @@ public class Application {
 
     private LocalDate upcomingApplicationsReminderSend;
 
+    @Nullable
+    private Long companyClosureId;
+
+    @Nullable
+    public Long getCompanyClosureId() {
+        return companyClosureId;
+    }
+
+    public void setCompanyClosureId(@Nullable Long companyClosureId) {
+        this.companyClosureId = companyClosureId;
+    }
+
     public Long getId() {
         return id;
     }

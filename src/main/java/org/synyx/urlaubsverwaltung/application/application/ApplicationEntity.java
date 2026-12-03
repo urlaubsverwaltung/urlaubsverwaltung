@@ -11,6 +11,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.SequenceGenerator;
+import org.jspecify.annotations.Nullable;
 import org.hibernate.annotations.Fetch;
 import org.hibernate.annotations.FetchMode;
 import org.synyx.urlaubsverwaltung.DurationConverter;
@@ -163,6 +164,18 @@ public class ApplicationEntity extends AbstractTenantAwareEntity {
     private LocalDate upcomingHolidayReplacementNotificationSend;
 
     private LocalDate upcomingApplicationsReminderSend;
+
+    @Nullable
+    private Long companyClosureId;
+
+    @Nullable
+    public Long getCompanyClosureId() {
+        return companyClosureId;
+    }
+
+    public void setCompanyClosureId(@Nullable Long companyClosureId) {
+        this.companyClosureId = companyClosureId;
+    }
 
     public Long getId() {
         return id;
