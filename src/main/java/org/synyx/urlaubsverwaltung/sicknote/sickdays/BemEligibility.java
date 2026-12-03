@@ -1,6 +1,7 @@
 package org.synyx.urlaubsverwaltung.sicknote.sickdays;
 
 import org.synyx.urlaubsverwaltung.absence.DateRange;
+import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNote;
 import org.synyx.urlaubsverwaltung.workingtime.WorkingTime;
 import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendar;
@@ -39,7 +40,7 @@ public record BemEligibility(long continuousCalendarDays, LocalDate continuousSi
 
     private static final long SIX_WEEKS_IN_CALENDAR_DAYS = 42;
     private static final BigDecimal SIX_WEEKS = BigDecimal.valueOf(6);
-    // the weights of a three day week are not exact decimals, the rounding drops the error of their sum
+    // weights like 1/6 or 1/7 are stored slightly too large, the rounding drops the error of their sum
     private static final int WEEKS_SCALE = 6;
 
     public boolean isEligible() {
@@ -127,7 +128,7 @@ public record BemEligibility(long continuousCalendarDays, LocalDate continuousSi
     }
 
     private static boolean isWithoutWorkObligation(LocalDate date, WorkingTimeCalendar workingTimeCalendar) {
-        return workingTimeCalendar != null && workingTimeCalendar.workingTime(date).filter(ZERO::equals).isPresent();
+        return workingTimeCalendar != null && workingTimeCalendar.workingTimeDayLength(date).filter(DayLength::isZero).isPresent();
     }
 
     private static BigDecimal weeks(SickNote sickNote, LocalDate date, Map<DateRange, WorkingTime> workingTimes) {

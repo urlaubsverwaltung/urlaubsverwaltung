@@ -22,6 +22,7 @@ import java.util.function.Function;
 
 import static java.time.DayOfWeek.FRIDAY;
 import static java.time.DayOfWeek.MONDAY;
+import static java.time.DayOfWeek.SATURDAY;
 import static java.time.DayOfWeek.THURSDAY;
 import static java.time.DayOfWeek.TUESDAY;
 import static java.time.DayOfWeek.WEDNESDAY;
@@ -54,6 +55,7 @@ class BemEligibilityTest {
 
     private static final DateRange PERIOD = new DateRange(LocalDate.of(2025, DECEMBER, 1), LocalDate.of(2026, NOVEMBER, 30));
     private static final Set<DayOfWeek> MONDAY_TO_FRIDAY = Set.of(MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY);
+    private static final Set<DayOfWeek> MONDAY_TO_SATURDAY = Set.of(MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY);
     private static final LocalDate GOOD_FRIDAY = LocalDate.of(2026, APRIL, 3);
     private static final LocalDate EASTER_MONDAY = LocalDate.of(2026, APRIL, 6);
 
@@ -61,6 +63,9 @@ class BemEligibilityTest {
 
     private final WorkingTimeCalendar mondayToFriday = calendar(date -> MONDAY_TO_FRIDAY.contains(date.getDayOfWeek()) ? workday() : noWorkday());
     private final Map<DateRange, WorkingTime> mondayToFridayWorkingTime = Map.of(PERIOD, workingTime(PERIOD.startDate(), MONDAY_TO_FRIDAY));
+
+    private final WorkingTimeCalendar mondayToSaturday = calendar(date -> MONDAY_TO_SATURDAY.contains(date.getDayOfWeek()) ? workday() : noWorkday());
+    private final Map<DateRange, WorkingTime> mondayToSaturdayWorkingTime = Map.of(PERIOD, workingTime(PERIOD.startDate(), MONDAY_TO_SATURDAY));
 
     @Test
     void ensureEligibleWhenContinuouslySickForMoreThanFortyTwoCalendarDays() {
@@ -174,6 +179,29 @@ class BemEligibilityTest {
     }
 
     @Test
+    void ensureNotEligibleWhenRepeatedlySickForThirtySixWorkDaysInASixDayWeek() {
+
+        // 1/6 is stored slightly too large, 36 of them must still be six weeks and not more
+        final List<SickNote> sickNotes = thirtySixWorkDaysAndOneMoreInASixDayWeek().subList(0, 1);
+
+        final BemEligibility actual = BemEligibility.of(sickNotes, mondayToSaturdayWorkingTime, PERIOD);
+
+        assertThat(actual.isEligible()).isFalse();
+        assertThat(actual.repeatedWeeks()).isEqualByComparingTo("6");
+    }
+
+    @Test
+    void ensureEligibleWhenRepeatedlySickForMoreThanThirtySixWorkDaysInASixDayWeek() {
+
+        final List<SickNote> sickNotes = thirtySixWorkDaysAndOneMoreInASixDayWeek();
+
+        final BemEligibility actual = BemEligibility.of(sickNotes, mondayToSaturdayWorkingTime, PERIOD);
+
+        assertThat(actual.isEligible()).isTrue();
+        assertThat(actual.repeatedSince()).isEqualTo(LocalDate.of(2026, MARCH, 2));
+    }
+
+    @Test
     void ensureHalfDaysCountHalf() {
 
         final SickNote morning = sickNote(LocalDate.of(2026, OCTOBER, 5), LocalDate.of(2026, OCTOBER, 5), MORNING, ACTIVE, SICK_NOTE, mondayToFriday);
@@ -277,6 +305,14 @@ class BemEligibilityTest {
             sickNote(LocalDate.of(2026, MAY, 4), LocalDate.of(2026, MAY, 15), mondayToFriday),
             sickNote(LocalDate.of(2026, SEPTEMBER, 7), LocalDate.of(2026, SEPTEMBER, 11), mondayToFriday),
             sickNote(LocalDate.of(2026, OCTOBER, 5), LocalDate.of(2026, OCTOBER, 5), mondayToFriday)
+        );
+    }
+
+    private List<SickNote> thirtySixWorkDaysAndOneMoreInASixDayWeek() {
+        return List.of(
+            // 41 calendar days, not continuously sick for more than six weeks
+            sickNote(LocalDate.of(2026, JANUARY, 5), LocalDate.of(2026, FEBRUARY, 14), mondayToSaturday),
+            sickNote(LocalDate.of(2026, MARCH, 2), LocalDate.of(2026, MARCH, 2), mondayToSaturday)
         );
     }
 
