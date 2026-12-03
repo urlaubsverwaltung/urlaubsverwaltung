@@ -13,6 +13,8 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
+import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
@@ -36,8 +38,10 @@ import static java.util.Comparator.comparing;
 import static java.util.Comparator.nullsLast;
 import static java.util.Comparator.reverseOrder;
 import static java.util.function.Function.identity;
+import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.HOLIDAY;
 import static org.springframework.validation.BindingResult.MODEL_KEY_PREFIX;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.period.DayLength.MORNING;
@@ -65,19 +69,21 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     private final CompanyClosureService companyClosureService;
     private final CompanyClosureFormValidator validator;
     private final PersonService personService;
+    private final VacationTypeService vacationTypeService;
     private final PersonSuggestionUrlStrategy defaultPersonSuggestionUrlStrategy;
     private final PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier;
     private final MessageSource messageSource;
     private final Clock clock;
 
     CompanyClosureViewController(CompanyClosureService companyClosureService, CompanyClosureFormValidator validator,
-                                 PersonService personService,
+                                 PersonService personService, VacationTypeService vacationTypeService,
                                  PersonSuggestionUrlStrategy defaultPersonSuggestionUrlStrategy,
                                  PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier,
                                  MessageSource messageSource, Clock clock) {
         this.companyClosureService = companyClosureService;
         this.validator = validator;
         this.personService = personService;
+        this.vacationTypeService = vacationTypeService;
         this.defaultPersonSuggestionUrlStrategy = defaultPersonSuggestionUrlStrategy;
         this.personSearchUiFragmentSupplier = personSearchUiFragmentSupplier;
         this.messageSource = messageSource;
@@ -99,8 +105,10 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     public String showCompanyClosures(Model model, Locale locale) {
 
         final LocalDate today = LocalDate.now(clock);
+        final Map<Long, String> vacationTypeLabels = vacationTypeService.getAllVacationTypes().stream()
+            .collect(toMap(VacationType::getId, type -> type.getLabel(locale)));
         final List<CompanyClosureListDto> companyClosures = companyClosureService.getCompanyClosureEntries().stream()
-            .map(entry -> toListDto(entry, locale, today))
+            .map(entry -> toListDto(entry, locale, today, vacationTypeLabels))
             .toList();
         model.addAttribute("companyClosures", companyClosures);
 
@@ -140,7 +148,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
 
         final Person signedInUser = personService.getSignedInUser();
         companyClosureService.createCompanyClosure(form.getPeriod().toPeriod(), form.getNameByLocale(),
-            form.getDayLength(), form.getValidFrom(), null, signedInUser);
+            form.getDayLength(), form.getValidFrom(), form.getVacationTypeId(), signedInUser);
         redirectAttributes.addFlashAttribute("createdCompanyClosureName", form.nameFor(locale));
 
         return REDIRECT_TO_LIST;
@@ -161,6 +169,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
             form.setNames(namesOf(entry));
             form.setPeriod(new CompanyClosurePeriodFormDto(entry.periodAt(today)));
             form.setDayLength(entry.dayLengthAt(today));
+            form.setVacationTypeId(entry.vacationTypeIdAt(today).orElse(null));
             form.setVersions(editableVersionsOf(entry));
             model.addAttribute(COMPANY_CLOSURE, form);
         }
@@ -249,6 +258,17 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         model.addAttribute(MIN_VALID_FROM, minValidFrom());
         model.addAttribute("namePlaceholders", namePlaceholders(locale));
         model.addAttribute("dayLengths", DAY_LENGTHS);
+        model.addAttribute("vacationTypes", holidayTypes());
+    }
+
+    /**
+     * @return the active types of category holiday, the company vacation type first
+     */
+    private List<VacationType<?>> holidayTypes() {
+        return vacationTypeService.getActiveVacationTypes().stream()
+            .filter(type -> type.isOfCategory(HOLIDAY))
+            .sorted(comparing(type -> !type.isCompanyVacation()))
+            .collect(toList());
     }
 
     /**
@@ -298,8 +318,9 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         return new CompanyClosureNameFormDto(language.getLocale(), "");
     }
 
-    private static CompanyClosureListDto toListDto(CompanyClosureEntry entry, Locale locale, LocalDate today) {
-        return new CompanyClosureListDto(entry.id(), entry.periodAt(today), entry.name(locale), entry.dayLengthAt(today), latestFirst(entry.versions()));
+    private static CompanyClosureListDto toListDto(CompanyClosureEntry entry, Locale locale, LocalDate today, Map<Long, String> vacationTypeLabels) {
+        final String vacationTypeName = entry.vacationTypeIdAt(today).map(vacationTypeLabels::get).orElse(null);
+        return new CompanyClosureListDto(entry.id(), entry.periodAt(today), entry.name(locale), entry.dayLengthAt(today), vacationTypeName, latestFirst(entry.versions()));
     }
 
     private static Map<Locale, String> nameByLocaleOf(CompanyClosureEntry entry) {

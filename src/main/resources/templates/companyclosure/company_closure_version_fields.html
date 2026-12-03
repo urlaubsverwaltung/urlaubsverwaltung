@@ -42,6 +42,38 @@
       </th:block>
     </th:block>
 
+    <!--/* the absence type the days of a version are given as vacation with, a native select. path is the prefix of the
+           field, e.g. '' or 'versions[0].', labelId the id of the element naming it */-->
+    <th:block th:fragment="vacation-type(path, labelId)">
+      <th:block
+        th:with="
+          field=|${path}vacationTypeId|,
+          errorId=|${#strings.replace(#strings.replace(path, '[', ''), ']', '')}vacationTypeId-error|,
+          hasErrors=${#fields.hasErrors(field)}
+        "
+      >
+        <select
+          th:field="*{__${field}__}"
+          th:aria-labelledby="${labelId}"
+          th:errorclass="error"
+          th:aria-invalid="${hasErrors} ? 'true'"
+          th:aria-describedby="${hasErrors} ? ${errorId}"
+        >
+          <option value="" th:text="#{company-closure.data.vacationType.none}">keine – Betriebsruhe ohne Abzug</option>
+          <option
+            th:each="vacationType : ${vacationTypes}"
+            th:value="${vacationType.id}"
+            th:text="${vacationType.getLabel(#locale)}"
+          >
+            Urlaub
+          </option>
+        </select>
+        <p th:id="${errorId}" class="uv-form__input-error" th:if="${hasErrors}">
+          <th:block th:errors="*{__${field}__}">vacationType Error</th:block>
+        </p>
+      </th:block>
+    </th:block>
+
     <!--/* the period of a version: day and month of its start and its end. path is the prefix of the field, e.g. ''
            or 'versions[0].', labelId the id of the element naming the period, hintId the id of a hint or null */-->
     <th:block th:fragment="period(path, labelId, hintId, required)">

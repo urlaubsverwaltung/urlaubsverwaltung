@@ -319,6 +319,7 @@
 .company-closure-version__valid-from,
 .company-closure-version__period,
 .company-closure-version__day-length,
+.company-closure-version__vacation-type,
 /* the versions before the current year, read only */
 .company-closure-version__older {
   display: flex;

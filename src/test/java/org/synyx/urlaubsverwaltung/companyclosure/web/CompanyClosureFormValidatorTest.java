@@ -7,8 +7,12 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.context.support.StaticMessageSource;
 import org.springframework.validation.BeanPropertyBindingResult;
 import org.springframework.validation.Errors;
+import org.synyx.urlaubsverwaltung.application.vacationtype.ProvidedVacationType;
+import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
+import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
 import org.synyx.urlaubsverwaltung.blackoutperiod.BlackoutPeriod;
 import org.synyx.urlaubsverwaltung.blackoutperiod.BlackoutPeriodService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
@@ -23,6 +27,7 @@ import java.time.MonthDay;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 import static java.time.Month.DECEMBER;
 import static java.time.Month.FEBRUARY;
@@ -34,6 +39,8 @@ import static java.util.Locale.ENGLISH;
 import static java.util.Locale.GERMAN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
+import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.HOLIDAY;
+import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.OTHER;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.period.DayLength.MORNING;
 import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
@@ -52,10 +59,13 @@ class CompanyClosureFormValidatorTest {
     @Mock
     private BlackoutPeriodService blackoutPeriodService;
 
+    @Mock
+    private VacationTypeService vacationTypeService;
+
     @BeforeEach
     void setUp() {
         final Clock clock = Clock.fixed(LocalDate.of(2026, NOVEMBER, 6).atStartOfDay(ZoneId.of("UTC")).toInstant(), ZoneId.of("UTC"));
-        sut = new CompanyClosureFormValidator(companyClosureService, blackoutPeriodService, clock);
+        sut = new CompanyClosureFormValidator(companyClosureService, blackoutPeriodService, vacationTypeService, clock);
     }
 
     @Test
@@ -523,6 +533,113 @@ class CompanyClosureFormValidatorTest {
         final Errors errors = validateEdit(christmasEveFullUntil(LocalDate.of(2028, JANUARY, 1)), form);
 
         assertThat(errors.hasErrors()).isFalse();
+    }
+
+    @Test
+    void rejectsTypeRemovedFromStartedVersion() {
+        final CompanyClosureEntry entry = typedChristmasEveFrom(LocalDate.of(2026, JANUARY, 1));
+        final CompanyClosureFormDto form = formMovingVersion(LocalDate.of(2026, JANUARY, 1), FULL, LocalDate.of(2026, JANUARY, 1));
+        form.getVersions().getFirst().setVacationTypeId(null);
+        form.setVacationTypeId(42L);
+
+        final Errors errors = validateEditAsEntered(entry, form);
+
+        assertThat(errors.getFieldError("versions[0].vacationTypeId").getCode()).isEqualTo("company-closure.error.vacationType.started");
+    }
+
+    @Test
+    void rejectsStartedVersionChangedToTypeNotOfCategoryHoliday() {
+        givenType(43L, OTHER);
+        final CompanyClosureEntry entry = typedChristmasEveFrom(LocalDate.of(2026, JANUARY, 1));
+        final CompanyClosureFormDto form = formMovingVersion(LocalDate.of(2026, JANUARY, 1), FULL, LocalDate.of(2026, JANUARY, 1));
+        form.getVersions().getFirst().setVacationTypeId(43L);
+        form.setVacationTypeId(42L);
+
+        final Errors errors = validateEditAsEntered(entry, form);
+
+        assertThat(errors.getFieldError("versions[0].vacationTypeId").getCode()).isEqualTo("company-closure.error.vacationType.started");
+    }
+
+    @Test
+    void acceptsTypeRemovedFromPlannedVersion() {
+        final CompanyClosureEntry entry = typedChristmasEveFrom(LocalDate.of(2027, JANUARY, 1));
+        final CompanyClosureFormDto form = formMovingVersion(LocalDate.of(2027, JANUARY, 1), FULL, LocalDate.of(2027, JANUARY, 1));
+        form.getVersions().getFirst().setVacationTypeId(null);
+
+        assertThat(validateEditAsEntered(entry, form).hasErrors()).isFalse();
+    }
+
+    @Test
+    void rejectsTypeNotOfCategoryHoliday() {
+        givenType(43L, OTHER);
+        final CompanyClosureFormDto form = validForm();
+        form.setVacationTypeId(43L);
+
+        assertThat(validateNew(form).getFieldError("vacationTypeId").getCode()).isEqualTo("company-closure.error.vacationType.notHoliday");
+    }
+
+    @Test
+    void rejectsTypeCoveredByCompanyWideBlackout() {
+        givenType(42L, HOLIDAY);
+        final BlackoutPeriod blackout = blackout("Inventur", LocalDate.of(2026, DECEMBER, 27), LocalDate.of(2026, DECEMBER, 27), true);
+        blackout.setAllVacationTypes(true);
+        when(blackoutPeriodService.getAllBlackoutPeriods()).thenReturn(List.of(blackout));
+
+        final Errors errors = validateNew(christmasForm(42L));
+
+        assertThat(errors.getFieldError("vacationTypeId").getCode()).isEqualTo("company-closure.error.vacationType.blackout");
+        assertThat(errors.getFieldError("vacationTypeId").getArguments()).containsExactly("Inventur");
+    }
+
+    @Test
+    void rejectsTypeListedByCompanyWideBlackout() {
+        final VacationType<?> type = givenType(42L, HOLIDAY);
+        final BlackoutPeriod blackout = blackout("Inventur", LocalDate.of(2026, DECEMBER, 27), LocalDate.of(2026, DECEMBER, 27), true);
+        blackout.setVacationTypes(List.of(type));
+        when(blackoutPeriodService.getAllBlackoutPeriods()).thenReturn(List.of(blackout));
+
+        assertThat(validateNew(christmasForm(42L)).getFieldError("vacationTypeId")).isNotNull();
+    }
+
+    @Test
+    void acceptsBlackoutLimitedToOtherTypes() {
+        givenType(42L, HOLIDAY);
+        final VacationType<?> other = ProvidedVacationType.builder(new StaticMessageSource()).id(7L).category(HOLIDAY).build();
+        final BlackoutPeriod blackout = blackout("Inventur", LocalDate.of(2026, DECEMBER, 27), LocalDate.of(2026, DECEMBER, 27), true);
+        blackout.setVacationTypes(List.of(other));
+        when(blackoutPeriodService.getAllBlackoutPeriods()).thenReturn(List.of(blackout));
+
+        assertThat(validateNew(christmasForm(42L)).getFieldError("vacationTypeId")).isNull();
+    }
+
+    @Test
+    void acceptsBlackoutLimitedToDepartments() {
+        givenType(42L, HOLIDAY);
+        final BlackoutPeriod blackout = blackout("Inventur", LocalDate.of(2026, DECEMBER, 27), LocalDate.of(2026, DECEMBER, 27), false);
+        blackout.setAllVacationTypes(true);
+        when(blackoutPeriodService.getAllBlackoutPeriods()).thenReturn(List.of(blackout));
+
+        assertThat(validateNew(christmasForm(42L)).hasErrors()).isFalse();
+    }
+
+    private VacationType<?> givenType(Long id, org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory category) {
+        final VacationType<?> type = ProvidedVacationType.builder(new StaticMessageSource()).id(id).category(category).build();
+        when(vacationTypeService.getById(id)).thenReturn(Optional.of(type));
+        return type;
+    }
+
+    private static CompanyClosureFormDto christmasForm(Long vacationTypeId) {
+        final CompanyClosureFormDto form = validForm();
+        form.setPeriod(periodForm(MonthDay.of(DECEMBER, 27), MonthDay.of(DECEMBER, 27)));
+        form.setVacationTypeId(vacationTypeId);
+        return form;
+    }
+
+    private static CompanyClosureEntry typedChristmasEveFrom(LocalDate validFrom) {
+        final List<CompanyClosureVersion> versions = List.of(
+            new CompanyClosureVersion(CHRISTMAS_EVE, ZERO, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, validFrom, 42L));
+        return new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions);
     }
 
     private static CompanyClosureEntry christmasEveFullUntil(LocalDate zeroFrom) {

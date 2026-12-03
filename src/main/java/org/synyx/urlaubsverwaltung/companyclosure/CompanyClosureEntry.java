@@ -70,6 +70,14 @@ public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale
     }
 
     /**
+     * @return the id of the absence type of the version valid at the given date, empty without one. Like
+     * {@link #dayLengthAt(LocalDate)} regardless of whether the date is in its period.
+     */
+    public Optional<Long> vacationTypeIdAt(LocalDate date) {
+        return versionAt(date).map(CompanyClosureVersion::vacationTypeId);
+    }
+
+    /**
      * The version valid at the date decides each day on its own, so a version from 1 January changes the days of a
      * period over the new year from 1 January on and keeps the days before.
      *
