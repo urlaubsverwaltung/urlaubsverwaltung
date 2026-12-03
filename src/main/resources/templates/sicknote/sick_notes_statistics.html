@@ -476,31 +476,33 @@
               </div>
             </div>
             <div class="statistic-summary-card__content">
-              <div class="flex items-center gap-4 text-base font-normal">
+              <div class="flex flex-wrap items-center justify-center gap-4 text-base font-normal">
                 <div id="sicknote-statistic-verteilung" class="sicknote-statistics-gauge"></div>
-                <div class="flex-1 flex flex-col gap-1 text-sm">
-                  <p
-                    th:text="#{sicknotes.statistics.summary.sicknotes.at-least-one.with(${selectedYearStatistics.numberOfPersonsWithMinimumOneSickNote})}"
-                  >
-                    4 Mitarbeitende mit mindestens einer Krankmeldung
-                  </p>
-                  <p
-                    th:text="#{sicknotes.statistics.summary.sicknotes.at-least-one.without(${selectedYearStatistics.numberOfPersonsWithoutSickNote})}"
-                  >
-                    10 Mitarbeitende ohne Krankmeldung
-                  </p>
-                </div>
-                <div class="flex-1 flex flex-col gap-1 text-sm">
-                  <p
-                    th:text="#{sicknotes.statistics.summary.sicknotes.at-least-one.with.previous-year(${previousSelectedYearStatistics.numberOfPersonsWithMinimumOneSickNote}, ${previousSelectedYearStatistics.year})}"
-                  >
-                    4 Mitarbeitende mit mindestens einer Krankmeldung im Vorjahr 2025
-                  </p>
-                  <p
-                    th:text="#{sicknotes.statistics.summary.sicknotes.at-least-one.without.previous-year(${previousSelectedYearStatistics.numberOfPersonsWithoutSickNote}, ${previousSelectedYearStatistics.year})}"
-                  >
-                    10 Mitarbeitende ohne Krankmeldung im Vorjahr 2025
-                  </p>
+                <div class="flex-1 min-w-52 flex flex-wrap gap-4">
+                  <div class="flex-1 min-w-32 flex flex-col gap-1 text-sm">
+                    <p
+                      th:text="#{sicknotes.statistics.summary.sicknotes.at-least-one.with(${selectedYearStatistics.numberOfPersonsWithMinimumOneSickNote})}"
+                    >
+                      4 Mitarbeitende mit mindestens einer Krankmeldung
+                    </p>
+                    <p
+                      th:text="#{sicknotes.statistics.summary.sicknotes.at-least-one.without(${selectedYearStatistics.numberOfPersonsWithoutSickNote})}"
+                    >
+                      10 Mitarbeitende ohne Krankmeldung
+                    </p>
+                  </div>
+                  <div class="flex-1 min-w-32 flex flex-col gap-1 text-sm">
+                    <p
+                      th:text="#{sicknotes.statistics.summary.sicknotes.at-least-one.with.previous-year(${previousSelectedYearStatistics.numberOfPersonsWithMinimumOneSickNote}, ${previousSelectedYearStatistics.year})}"
+                    >
+                      4 Mitarbeitende mit mindestens einer Krankmeldung im Vorjahr 2025
+                    </p>
+                    <p
+                      th:text="#{sicknotes.statistics.summary.sicknotes.at-least-one.without.previous-year(${previousSelectedYearStatistics.numberOfPersonsWithoutSickNote}, ${previousSelectedYearStatistics.year})}"
+                    >
+                      10 Mitarbeitende ohne Krankmeldung im Vorjahr 2025
+                    </p>
+                  </div>
                 </div>
               </div>
             </div>
