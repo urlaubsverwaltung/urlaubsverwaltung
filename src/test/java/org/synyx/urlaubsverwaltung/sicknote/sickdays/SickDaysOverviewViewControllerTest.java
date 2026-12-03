@@ -521,7 +521,7 @@ class SickDaysOverviewViewControllerTest {
             .hasStatusOk()
             .model()
             .containsEntry("period", new FilterPeriod(twelveMonthsAgo, today))
-            .containsEntry("bemPeriodLongerThanAYear", false);
+            .containsEntry("bemPeriodHint", null);
     }
 
     @ParameterizedTest
@@ -601,7 +601,7 @@ class SickDaysOverviewViewControllerTest {
             .hasStatusOk()
             .model()
             .containsEntry("bem", true)
-            .containsEntry("bemPeriodLongerThanAYear", false)
+            .containsEntry("bemPeriodHint", "sicknotes.daysOverview.bem.periodNotTheLastTwelveMonths")
             .extractingByKey("statisticsPagination")
             .extracting("page")
             .extracting("content", as(InstanceOfAssertFactories.LIST))
@@ -635,7 +635,38 @@ class SickDaysOverviewViewControllerTest {
         assertThat(result)
             .hasStatusOk()
             .model()
-            .containsEntry("bemPeriodLongerThanAYear", true);
+            .containsEntry("bemPeriodHint", "sicknotes.daysOverview.bem.periodLongerThanAYear");
+    }
+
+    @Test
+    void ensureBemFilterHintsAtAPeriodOtherThanTheLastTwelveMonths() {
+
+        final Locale locale = Locale.GERMAN;
+
+        final Person office = new Person();
+        office.setId(1L);
+        office.setPermissions(List.of(USER, OFFICE));
+        when(personService.getSignedInUser()).thenReturn(office);
+
+        // six months up to today
+        final LocalDate today = LocalDate.now(clock);
+        final LocalDate requestStartDate = today.minusMonths(6);
+        when(dateFormatAware.parse(requestStartDate.toString(), locale)).thenReturn(Optional.of(requestStartDate));
+        when(dateFormatAware.parse(today.toString(), locale)).thenReturn(Optional.of(today));
+        when(sickDaysStatisticsService.getAllBemEligible(eq(office), eq(requestStartDate), eq(today), any())).thenReturn(new PageImpl<>(List.of()));
+
+        final MvcTestResult result = mockmvc().get()
+            .uri("/web/sickdays")
+            .locale(locale)
+            .param("bem", "true")
+            .param("from", requestStartDate.toString())
+            .param("to", today.toString())
+            .exchange();
+
+        assertThat(result)
+            .hasStatusOk()
+            .model()
+            .containsEntry("bemPeriodHint", "sicknotes.daysOverview.bem.periodNotTheLastTwelveMonths");
     }
 
     private Pageable defaultSickDaysPageable() {

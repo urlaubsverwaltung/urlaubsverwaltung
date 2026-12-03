@@ -144,7 +144,8 @@ class SickDaysOverviewViewControllerSecurityIT extends SingleTenantTestContainer
             .contains("BEM-berechtigt seit")
             .contains("längste Krankheit am Stück: 43 Kalendertage")
             .contains("insgesamt: 6,2 Wochen")
-            .contains("BEM-berechtigt ist, wer im Zeitraum länger als sechs Wochen arbeitsunfähig war")
+            .contains("BEM-berechtigt ist, wer in den letzten zwölf Monaten länger als sechs Wochen arbeitsunfähig war")
+            .contains("https://focus-shift.de/hilfe/urlaubsverwaltung/krankmeldungen/#wer-ist-bem-berechtigt")
             .contains("Der Zeitraum ist länger als zwölf Monate.");
     }
 

@@ -172,7 +172,7 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
 
         model.addAttribute("bem", bem);
         model.addAttribute("bemFilterAllowed", bemFilterAllowed);
-        model.addAttribute("bemPeriodLongerThanAYear", !period.endDate().isBefore(period.startDate().plusYears(1)));
+        model.addAttribute("bemPeriodHint", bemPeriodHint(period, today));
 
         model.addAttribute("showPersonnelNumberColumn", personnelNumberAvailable(sickDaysStatisticsPage.getContent()));
 
@@ -193,6 +193,16 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
     private static FilterPeriod lastTwelveMonths(LocalDate today) {
         // BEM considers twelve months, today included
         return new FilterPeriod(today.minusYears(1).plusDays(1), today);
+    }
+
+    private static String bemPeriodHint(FilterPeriod period, LocalDate today) {
+        if (!period.endDate().isBefore(period.startDate().plusYears(1))) {
+            return "sicknotes.daysOverview.bem.periodLongerThanAYear";
+        }
+        if (!period.equals(lastTwelveMonths(today))) {
+            return "sicknotes.daysOverview.bem.periodNotTheLastTwelveMonths";
+        }
+        return null;
     }
 
     private static HtmlSelectDto sortSelectDto(Sort originalPersonSort) {

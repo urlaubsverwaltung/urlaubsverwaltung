@@ -286,14 +286,21 @@
         </th:block>
 
         <div th:if="${errorPeriod}" th:text="#{__${errorPeriod}__}" class="mt-8 alert alert-danger"></div>
-        <p
-          th:if="${bem and errorPeriod == null}"
-          th:text="#{sicknotes.daysOverview.bem.explanation}"
-          class="mt-8 alert alert-info"
-        ></p>
+        <p th:if="${bem and errorPeriod == null}" class="mt-8 alert alert-info">
+          <th:block th:text="#{sicknotes.daysOverview.bem.explanation}" />
+          <a
+            class="inline-flex items-center"
+            target="_blank"
+            rel="noopener"
+            href="https://focus-shift.de/hilfe/urlaubsverwaltung/krankmeldungen/#wer-ist-bem-berechtigt"
+          >
+            <th:block th:text="#{sicknotes.daysOverview.bem.help}" />
+            <svg th:replace="~{icon/external-link::svg(className='w-4 h-4 ml-1')}"></svg>
+          </a>
+        </p>
         <div
-          th:if="${bem and bemPeriodLongerThanAYear and errorPeriod == null}"
-          th:text="#{sicknotes.daysOverview.bem.periodLongerThanAYear}"
+          th:if="${bem and bemPeriodHint != null and errorPeriod == null}"
+          th:text="#{__${bemPeriodHint}__}"
           class="mt-8 alert alert-warning"
         ></div>
 
