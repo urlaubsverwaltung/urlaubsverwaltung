@@ -1,0 +1,22 @@
+<?xml version="1.1" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+  <changeSet author="schneider" id="company-closure-version-vacation-type">
+    <preConditions onFail="HALT">
+      <tableExists tableName="company_closure_version"/>
+      <tableExists tableName="vacation_type"/>
+    </preConditions>
+
+    <addColumn tableName="company_closure_version">
+      <column name="vacation_type_id" type="bigint"/>
+    </addColumn>
+
+    <addForeignKeyConstraint baseTableName="company_closure_version"
+                             baseColumnNames="vacation_type_id"
+                             constraintName="fk_company_closure_version_vacation_type"
+                             referencedTableName="vacation_type"
+                             referencedColumnNames="id"/>
+  </changeSet>
+</databaseChangeLog>

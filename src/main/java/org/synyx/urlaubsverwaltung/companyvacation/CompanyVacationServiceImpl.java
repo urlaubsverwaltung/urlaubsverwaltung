@@ -135,13 +135,13 @@ class CompanyVacationServiceImpl implements CompanyVacationService {
         DateRange closed = null;
         LocalDate date = from;
         while (date.getYear() == from.getYear() && (closed == null || closed.endDate().isBefore(today))) {
-            final DayLength dayLength = entry.dayLengthOn(date);
+            final DayLength dayLength = entry.closedDayLengthOn(date);
             if (dayLength == ZERO) {
                 date = date.plusDays(1);
                 continue;
             }
             LocalDate end = date;
-            while (end.plusDays(1).isBefore(date.plusYears(1)) && entry.dayLengthOn(end.plusDays(1)) == dayLength) {
+            while (end.plusDays(1).isBefore(date.plusYears(1)) && entry.closedDayLengthOn(end.plusDays(1)) == dayLength) {
                 end = end.plusDays(1);
             }
             closed = new DateRange(date, end);
@@ -154,7 +154,7 @@ class CompanyVacationServiceImpl implements CompanyVacationService {
      * Publishes the days with the day length of the first one.
      */
     private void publish(CompanyClosureEntry entry, String sourceId, LocalDate start, LocalDate end) {
-        final CompanyVacationPublishedEvent companyVacationPublishedEvent = new CompanyVacationPublishedEvent(sourceId, UUID.randomUUID(), Instant.now(), entry.dayLengthOn(start), start, end);
+        final CompanyVacationPublishedEvent companyVacationPublishedEvent = new CompanyVacationPublishedEvent(sourceId, UUID.randomUUID(), Instant.now(), entry.closedDayLengthOn(start), start, end);
         applicationEventPublisher.publishEvent(companyVacationPublishedEvent);
         LOG.info("Published CompanyVacationPublishedEvent {}", companyVacationPublishedEvent);
     }

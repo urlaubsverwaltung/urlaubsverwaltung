@@ -5,6 +5,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import org.synyx.urlaubsverwaltung.SingleTenantTestContainersBase;
+import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
+import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 
@@ -17,6 +19,7 @@ import java.util.Map;
 
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
+import static java.time.Month.JULY;
 import static java.util.Locale.ENGLISH;
 import static java.util.Locale.GERMAN;
 import static java.util.Locale.forLanguageTag;
@@ -39,6 +42,8 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
     private CompanyClosureVersionRepository companyClosureVersionRepository;
     @Autowired
     private PersonService personService;
+    @Autowired
+    private VacationTypeService vacationTypeService;
 
     @Test
     void defaultsExistAfterStartup() {
@@ -112,13 +117,28 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
         sut.updateCompanyClosure(newYearsEveId(), Map.of(), new CompanyClosureVersion(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 31)), ZERO, year.atDay(1)), null, office);
 
         final CompanyClosurePeriod betweenTheYears = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 27), MonthDay.of(JANUARY, 6));
-        sut.createCompanyClosure(betweenTheYears, Map.of(GERMAN, "Zwischen den Jahren"), FULL, year.atDay(1), office);
+        sut.createCompanyClosure(betweenTheYears, Map.of(GERMAN, "Zwischen den Jahren"), FULL, year.atDay(1), null, office);
 
         final LocalDate from = year.atMonthDay(MonthDay.of(DECEMBER, 25));
         final LocalDate to = year.plusYears(1).atMonthDay(MonthDay.of(JANUARY, 10));
         assertThat(sut.getCompanyClosures(from, to))
             .extracting(CompanyClosure::date)
             .containsExactlyElementsOf(from.plusDays(2).datesUntil(to.minusDays(3)).toList());
+    }
+
+    @Test
+    void storesVacationTypeOfVersion() {
+        final Person office = personService.create("office", "Marlene", "Muster", "muster@example.org", List.of(), List.of(USER, OFFICE));
+        final Long companyVacationTypeId = vacationTypeService.getAllVacationTypes().stream()
+            .filter(VacationType::isCompanyVacation).findFirst().orElseThrow().getId();
+
+        final Long id = sut.createCompanyClosure(new CompanyClosurePeriod(MonthDay.of(JULY, 1), MonthDay.of(JULY, 14)),
+            Map.of(GERMAN, "Sommerpause"), FULL, Year.now().atDay(1), companyVacationTypeId, office);
+
+        assertThat(sut.getCompanyClosureEntries())
+            .filteredOn(entry -> entry.id().equals(id))
+            .singleElement()
+            .satisfies(entry -> assertThat(entry.vacationTypeIdOn(Year.now().atMonthDay(MonthDay.of(JULY, 2)))).contains(companyVacationTypeId));
     }
 
     @Test
@@ -129,7 +149,7 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
         final Map<Locale, String> names = Map.of(GERMAN, "Weihnachten");
         final LocalDate validFrom = year.atDay(1);
 
-        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(christmas, names, FULL, validFrom, office));
+        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(christmas, names, FULL, validFrom, null, office));
     }
 
     private Long christmasEveId() {

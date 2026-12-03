@@ -310,7 +310,7 @@ class CompanyClosureViewControllerTest {
             .andExpect(flash().attribute("createdCompanyClosureName", "Bridge day"));
 
         verify(companyClosureService).createCompanyClosure(BETWEEN_THE_YEARS,
-            Map.of(GERMAN, "Brückentag", GERMAN_AUSTRIA, "Fenstertag", ENGLISH, "Bridge day"), FULL, TODAY, SIGNED_IN_USER);
+            Map.of(GERMAN, "Brückentag", GERMAN_AUSTRIA, "Fenstertag", ENGLISH, "Bridge day"), FULL, TODAY, null, SIGNED_IN_USER);
     }
 
     @Test
@@ -365,7 +365,7 @@ class CompanyClosureViewControllerTest {
         assertThat(form.getDayLength()).isEqualTo(FULL);
         assertThat(form.nameFor(GERMAN)).isEqualTo("Heiligabend");
 
-        verify(companyClosureService, never()).createCompanyClosure(any(), any(), any(), any(), any());
+        verify(companyClosureService, never()).createCompanyClosure(any(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -387,7 +387,7 @@ class CompanyClosureViewControllerTest {
             .andExpect(model().attributeHasFieldErrorCode("companyClosure", "period.startMonth", "typeMismatch"))
             .andExpect(model().attributeErrorCount("companyClosure", 2));
 
-        verify(companyClosureService, never()).createCompanyClosure(any(), any(), any(), any(), any());
+        verify(companyClosureService, never()).createCompanyClosure(any(), any(), any(), any(), any(), any());
     }
 
     @Test
