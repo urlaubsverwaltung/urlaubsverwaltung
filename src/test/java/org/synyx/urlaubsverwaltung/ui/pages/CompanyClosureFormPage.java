@@ -2,6 +2,7 @@ package org.synyx.urlaubsverwaltung.ui.pages;
 
 import com.microsoft.playwright.Locator;
 import com.microsoft.playwright.Page;
+import com.microsoft.playwright.options.SelectOption;
 
 import static com.microsoft.playwright.options.AriaRole.BUTTON;
 import static com.microsoft.playwright.options.AriaRole.RADIO;
@@ -45,6 +46,17 @@ public class CompanyClosureFormPage {
 
     public void germanName(String name) {
         page.locator("[data-test-id=company-closure-name-de]").fill(name);
+    }
+
+    /**
+     * @param label the label of the option, e.g. "Betriebsurlaub"
+     */
+    public void vacationType(String label) {
+        page.getByLabel("Abwesenheitsart").selectOption(new SelectOption().setLabel(label));
+    }
+
+    public Locator saveAnywayButton() {
+        return page.getByRole(BUTTON, new Page.GetByRoleOptions().setName("Trotzdem speichern"));
     }
 
     public void save() {

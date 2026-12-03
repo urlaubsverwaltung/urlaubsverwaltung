@@ -258,7 +258,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     private static void keepFormWithShortfalls(CompanyClosureFormDto form, List<Shortfall> shortfalls, RedirectAttributes redirectAttributes) {
         form.setConfirmed(false);
         redirectAttributes.addFlashAttribute(COMPANY_CLOSURE, form);
-        redirectAttributes.addFlashAttribute("shortfalls", shortfalls);
+        redirectAttributes.addFlashAttribute("shortfalls", shortfalls.stream().map(CompanyClosureShortfallDto::of).toList());
     }
 
     private void addEditModel(Model model, CompanyClosureEntry entry, Locale locale) {
