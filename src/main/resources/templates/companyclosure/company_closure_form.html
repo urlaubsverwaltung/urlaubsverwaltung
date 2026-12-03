@@ -303,10 +303,60 @@
           </div>
         </div>
 
+        <div th:if="${shortfalls != null}" class="alert alert-warning mt-16" style="grid-column: label/end">
+          <p th:text="#{company-closure.shortfalls.hint}">Not all persons have enough vacation days.</p>
+          <table class="list">
+            <thead>
+              <tr>
+                <th th:text="#{company-closure.shortfalls.person}">Person</th>
+                <th th:text="#{company-closure.shortfalls.year}">Year</th>
+                <th th:text="#{company-closure.shortfalls.needed}">Needed</th>
+                <th th:text="#{company-closure.shortfalls.remaining}">Remaining</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="shortfall : ${shortfalls}">
+                <td th:text="${shortfall.person().niceName}">Marlene Muster</td>
+                <td th:text="${shortfall.year()}">2026</td>
+                <td th:text="${shortfall.neededDays()}">5</td>
+                <td th:text="${shortfall.remainingDays()}">3</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
         <uv-sticky data-sticky="bottom" class="bottom-bar mt-16" style="grid-column: label/end">
           <div class="bottom-bar-inner flex justify-between items-center">
-            <button type="submit" class="button-main-green w-56" th:text="#{action.save}">Speichern</button>
-            <button data-back-button th:text="#{action.cancel}" type="button" class="button">Abbrechen</button>
+            <button
+              th:if="${shortfalls != null}"
+              type="submit"
+              name="confirmed"
+              value="true"
+              class="button-main-green w-56"
+              th:text="#{company-closure.shortfalls.confirm}"
+            >
+              Trotzdem speichern
+            </button>
+            <button
+              th:unless="${shortfalls != null}"
+              type="submit"
+              class="button-main-green w-56"
+              th:text="#{action.save}"
+            >
+              Speichern
+            </button>
+            <a th:if="${shortfalls != null}" th:href="@{/web/company-closure}" th:text="#{action.cancel}" class="button"
+              >Abbrechen</a
+            >
+            <button
+              th:unless="${shortfalls != null}"
+              data-back-button
+              th:text="#{action.cancel}"
+              type="button"
+              class="button"
+            >
+              Abbrechen
+            </button>
           </div>
         </uv-sticky>
       </form>

@@ -19,6 +19,7 @@ import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.Shortfall;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
@@ -151,11 +152,20 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
             return "redirect:/web/company-closure/new";
         }
 
+        final LocalDate createFrom = Year.now(clock).atDay(1);
+        if (!form.isConfirmed()) {
+            final List<Shortfall> shortfalls = companyClosureApplicationService.shortfalls(validator.resultingEntry(form), createFrom);
+            if (!shortfalls.isEmpty()) {
+                keepFormWithShortfalls(form, shortfalls, redirectAttributes);
+                return "redirect:/web/company-closure/new";
+            }
+        }
+
         final Person signedInUser = personService.getSignedInUser();
         final Long id = companyClosureService.createCompanyClosure(form.getPeriod().toPeriod(), form.getNameByLocale(),
             form.getDayLength(), form.getValidFrom(), form.getVacationTypeId(), signedInUser);
         if (form.getVacationTypeId() != null) {
-            companyClosureApplicationService.syncEntry(id, signedInUser, Year.now(clock).atDay(1));
+            companyClosureApplicationService.syncEntry(id, signedInUser, createFrom);
         }
         redirectAttributes.addFlashAttribute("createdCompanyClosureName", form.nameFor(locale));
 
@@ -201,13 +211,23 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         }
 
         final Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom = form.changesByOldValidFrom(entry);
-        final CompanyClosureVersion newVersion = form.hasNewVersion(entry, LocalDate.now(clock))
+        final LocalDate today = LocalDate.now(clock);
+        final CompanyClosureVersion newVersion = form.hasNewVersion(entry, today)
             ? form.toNewVersion()
             : null;
         // unchanged names keep the translations of a closure provided by the application
         final Map<Locale, String> names = form.getNameByLocale().equals(nameByLocaleOf(entry))
             ? null
             : form.getNameByLocale();
+        if (!form.isConfirmed()) {
+            final CompanyClosureEntry resulting = validator.resultingEntry(entry, form);
+            final LocalDate createFrom = givesAVersionAType(entry, resulting) ? Year.now(clock).atDay(1) : today;
+            final List<Shortfall> shortfalls = companyClosureApplicationService.shortfalls(resulting, createFrom);
+            if (!shortfalls.isEmpty()) {
+                keepFormWithShortfalls(form, shortfalls, redirectAttributes);
+                return "redirect:/web/company-closure/%d/edit".formatted(entry.id());
+            }
+        }
         final Person signedInUser = personService.getSignedInUser();
         companyClosureService.updateCompanyClosure(entry.id(), changesByOldValidFrom, newVersion, names, signedInUser);
         syncApplications(entry, getEntry(entry.id()), signedInUser);
@@ -223,6 +243,15 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     private static void keepFormWithErrors(CompanyClosureFormDto form, BindingResult errors, RedirectAttributes redirectAttributes) {
         redirectAttributes.addFlashAttribute(COMPANY_CLOSURE, form);
         redirectAttributes.addFlashAttribute(MODEL_KEY_PREFIX + COMPANY_CLOSURE, errors);
+    }
+
+    /**
+     * The form is shown again with the persons that get too few vacation days, saving it with {@code confirmed} goes on.
+     */
+    private static void keepFormWithShortfalls(CompanyClosureFormDto form, List<Shortfall> shortfalls, RedirectAttributes redirectAttributes) {
+        form.setConfirmed(false);
+        redirectAttributes.addFlashAttribute(COMPANY_CLOSURE, form);
+        redirectAttributes.addFlashAttribute("shortfalls", shortfalls);
     }
 
     private void addEditModel(Model model, CompanyClosureEntry entry, Locale locale) {

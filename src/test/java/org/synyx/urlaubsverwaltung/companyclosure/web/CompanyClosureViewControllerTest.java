@@ -20,6 +20,8 @@ import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.Shortfall;
+import java.math.BigDecimal;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
@@ -423,6 +425,42 @@ class CompanyClosureViewControllerTest {
             .andExpect(redirectedUrl("/web/company-closure"));
 
         verify(companyClosureApplicationService).syncEntry(1L, SIGNED_IN_USER, LocalDate.of(2026, JANUARY, 1));
+    }
+
+    @Test
+    void unconfirmedSaveWithShortfallShowsHint() throws Exception {
+        final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1), 42L));
+        final CompanyClosureEntry christmasEve = new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions);
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(christmasEve));
+        final Shortfall shortfall = new Shortfall(SIGNED_IN_USER, 2026, BigDecimal.ONE, BigDecimal.ZERO);
+        when(companyClosureApplicationService.shortfalls(any(CompanyClosureEntry.class), eq(TODAY))).thenReturn(List.of(shortfall));
+
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Weihnachten", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", CHRISTMAS_EVE)
+            .param("dayLength", "FULL")
+            .param("vacationTypeId", "42")
+            .param("validFrom", ""))
+            .andExpect(redirectedUrl("/web/company-closure/1/edit"))
+            .andExpect(flash().attribute("shortfalls", List.of(shortfall)));
+
+        verify(companyClosureService, never()).updateCompanyClosure(any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void confirmedSaveWithShortfallSaves() throws Exception {
+        when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
+        final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1), 42L));
+        final CompanyClosureEntry christmasEve = new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions);
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(christmasEve));
+
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Weihnachten", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", CHRISTMAS_EVE)
+            .param("dayLength", "FULL")
+            .param("vacationTypeId", "42")
+            .param("validFrom", "")
+            .param("confirmed", "true"))
+            .andExpect(redirectedUrl("/web/company-closure"));
+
+        verify(companyClosureApplicationService, never()).shortfalls(any(), any());
+        verify(companyClosureApplicationService).syncEntry(1L, SIGNED_IN_USER, TODAY);
     }
 
     @Test

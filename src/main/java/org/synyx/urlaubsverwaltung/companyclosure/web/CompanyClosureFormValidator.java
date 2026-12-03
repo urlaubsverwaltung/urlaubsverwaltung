@@ -197,7 +197,7 @@ class CompanyClosureFormValidator implements Validator {
         }
 
         final CompanyClosureEntry stored = new CompanyClosureEntry(null, locale -> "", Map.of(), List.of());
-        final CompanyClosureEntry resulting = new CompanyClosureEntry(null, locale -> "", Map.of(), List.of(form.toNewVersion()));
+        final CompanyClosureEntry resulting = resultingEntry(form);
         validateNoOverlap(resulting, ATTRIBUTE_PERIOD, errors);
         validateStartNotTaken(form.getPeriod().getStart(), errors);
         validateNoCompanyWideBlackoutPeriod(stored, resulting, errors);
@@ -213,6 +213,22 @@ class CompanyClosureFormValidator implements Validator {
             .filter(other -> start.equals(other.legacyDay()))
             .findFirst()
             .ifPresent(other -> errors.rejectValue(ATTRIBUTE_PERIOD_START, ERROR_PERIOD_START_TAKEN, new Object[]{other.name(LocaleContextHolder.getLocale())}, null));
+    }
+
+    /**
+     * @return the closure a valid form creates, without an id
+     */
+    CompanyClosureEntry resultingEntry(CompanyClosureFormDto form) {
+        return new CompanyClosureEntry(null, locale -> "", Map.of(), List.of(form.toNewVersion()));
+    }
+
+    /**
+     * @return the closure as it is after saving a valid form
+     */
+    CompanyClosureEntry resultingEntry(CompanyClosureEntry entry, CompanyClosureFormDto form) {
+        final LocalDate today = LocalDate.now(clock);
+        final boolean hasNewVersion = form.hasNewVersion(entry, today);
+        return new CompanyClosureEntry(entry.id(), entry.nameByLocale(), entry.names(), resultingVersions(entry, form, hasNewVersion));
     }
 
     /**
@@ -252,8 +268,7 @@ class CompanyClosureFormValidator implements Validator {
             return;
         }
 
-        final List<CompanyClosureVersion> resultingVersions = resultingVersions(entry, form, hasNewVersion);
-        final CompanyClosureEntry resultingEntry = new CompanyClosureEntry(entry.id(), entry.nameByLocale(), entry.names(), resultingVersions);
+        final CompanyClosureEntry resultingEntry = resultingEntry(entry, form);
         final String changedPath = changedVersionPath(entry, form, hasNewVersion);
         validateNoOverlap(resultingEntry, changedPath + ATTRIBUTE_PERIOD, errors);
         validateNoCompanyWideBlackoutPeriod(entry, resultingEntry, errors);

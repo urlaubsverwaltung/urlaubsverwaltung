@@ -1,8 +1,11 @@
 package org.synyx.urlaubsverwaltung.companyclosure.application;
 
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
 import org.synyx.urlaubsverwaltung.person.Person;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * Keeps the applications of company closures with an absence type in line with the closures: every active person
@@ -33,4 +36,20 @@ public interface CompanyClosureApplicationService {
      * @param cancelFrom first day to cancel applications that no longer match
      */
     void syncPerson(Person person, LocalDate createFrom, LocalDate cancelFrom);
+
+    /**
+     * Names the persons whose vacation days do not suffice for the applications a save of the closure creates, without
+     * creating them. Nothing for a closure without a type.
+     *
+     * @param resultingEntry the closure as it is after the save, without an id if it is new
+     * @param createFrom     first day to create missing applications for, as of {@link #syncEntry}
+     */
+    List<Shortfall> shortfalls(CompanyClosureEntry resultingEntry, LocalDate createFrom);
+
+    /**
+     * @param neededDays    work days of the applications to create in the year
+     * @param remainingDays vacation days left in the year, as shown on the account page
+     */
+    record Shortfall(Person person, int year, BigDecimal neededDays, BigDecimal remainingDays) {
+    }
 }
