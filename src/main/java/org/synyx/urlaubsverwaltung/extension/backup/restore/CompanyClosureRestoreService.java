@@ -6,7 +6,6 @@ import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntity;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureImportService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersionEntity;
 import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureDTO;
-import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureVersionDTO;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 
