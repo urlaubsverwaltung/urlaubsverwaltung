@@ -94,6 +94,14 @@
         </div>
       </div>
 
+      <!-- post the settings hidden while the transfer is active, otherwise saving resets them to their defaults -->
+      <th:block th:if="${overtimeSyncActive}">
+        <input type="hidden" th:field="*{overtimeSettings.overtimeWritePrivilegedOnly}" />
+        <input type="hidden" th:field="*{overtimeSettings.overtimeReductionWithoutApplicationActive}" />
+        <input type="hidden" th:field="*{overtimeSettings.maximumOvertime}" />
+        <input type="hidden" th:field="*{overtimeSettings.minimumOvertime}" />
+      </th:block>
+
       <div th:if="${overtimeSyncActive == false}" class="uv-form__group">
         <!-- Overtime Write Privileged Only Settings -->
         <div class="uv-form__input-row">
