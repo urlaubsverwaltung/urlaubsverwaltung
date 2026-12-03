@@ -1,5 +1,6 @@
 package org.synyx.urlaubsverwaltung.sicknote.sickdays;
 
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.department.DepartmentService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonId;
@@ -28,15 +30,20 @@ import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNote;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNotePermissionEvaluator;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteCategory;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteService;
+import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteStatus;
 import org.synyx.urlaubsverwaltung.sicknote.sicknotetype.SickNoteType;
+import org.synyx.urlaubsverwaltung.workingtime.WorkingTime;
+import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeService;
 
 import static java.time.Month.APRIL;
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
+import static java.time.Month.JUNE;
 import static java.time.Month.MARCH;
 import static java.time.Month.MAY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
 import static org.synyx.urlaubsverwaltung.person.Role.DEPARTMENT_HEAD;
@@ -48,6 +55,8 @@ import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteCategory.SICK_NOTE;
 import static org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteCategory.SICK_NOTE_CHILD;
 import static org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteStatus.ACTIVE;
+import static org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteStatus.SUBMITTED;
+import static org.synyx.urlaubsverwaltung.workingtime.FederalState.GERMANY_BADEN_WUERTTEMBERG;
 import static org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendarFactory.workingTimeCalendarMondayToSunday;
 
 @ExtendWith(MockitoExtension.class)
@@ -63,11 +72,13 @@ class SickDaysStatisticsServiceTest {
     private PersonBasedataService personBasedataService;
     @Mock
     private PersonService personService;
+    @Mock
+    private WorkingTimeService workingTimeService;
 
     @BeforeEach
     void setUp() {
         sut = new SickDaysStatisticsService(sickNoteService, departmentService, personBasedataService, personService,
-            new SickNotePermissionEvaluator(departmentService, mock(SettingsService.class)));
+            new SickNotePermissionEvaluator(departmentService, mock(SettingsService.class)), workingTimeService);
     }
 
     @Test
@@ -598,6 +609,99 @@ class SickDaysStatisticsServiceTest {
 
         // the sick days of anna do not count, anna and bert have no child sick days
         assertThat(actual.getContent()).extracting(SickDaysDetailedStatistics::getPerson).containsExactly(office, anna, bert);
+    }
+
+    @Test
+    void ensureBemEligibleContainsOnlyEligiblePersonsSortedByNameBeforeCuttingOutThePage() {
+
+        final LocalDate startDate = LocalDate.of(2022, JANUARY, 1);
+        final LocalDate endDate = LocalDate.of(2022, DECEMBER, 31);
+        final DateRange period = new DateRange(startDate, endDate);
+
+        final Person office = person(42L, "Office", USER, OFFICE);
+        final Person anna = person(1L, "Anna", USER);
+        final Person bert = person(2L, "Bert", USER);
+        final Person carl = person(3L, "Carl", USER);
+
+        when(personService.getActivePersons(PersonPageRequest.unpaged(), "")).thenReturn(new PageImpl<>(List.of(office, carl, bert, anna)));
+        when(sickNoteService.getForStatesAndPerson(List.of(SUBMITTED, ACTIVE), List.of(office, carl, bert, anna), startDate, endDate)).thenReturn(List.of(
+            sickNote(anna, ACTIVE, LocalDate.of(2022, MARCH, 1), LocalDate.of(2022, APRIL, 12)),
+            sickNote(bert, ACTIVE, LocalDate.of(2022, MARCH, 1), LocalDate.of(2022, APRIL, 11)),
+            sickNote(carl, ACTIVE, LocalDate.of(2022, MAY, 1), LocalDate.of(2022, JUNE, 19))
+        ));
+        when(workingTimeService.getWorkingTimesByPersonsAndDateRange(List.of(carl, bert, anna), period)).thenReturn(Map.of(
+            anna, Map.of(period, workingTimeMondayToSunday(anna, startDate)),
+            bert, Map.of(period, workingTimeMondayToSunday(bert, startDate)),
+            carl, Map.of(period, workingTimeMondayToSunday(carl, startDate))
+        ));
+
+        final PageableSearchQuery secondPage = new PageableSearchQuery(PageRequest.of(1, 1, Sort.by("person.firstName")), "");
+        final Page<SickDaysDetailedStatistics> actual = sut.getAllBemEligible(office, startDate, endDate, secondPage);
+
+        // anna 43 and carl 50 calendar days are eligible, bert 42 is not - the first page holds anna
+        assertThat(actual.getContent()).extracting(SickDaysDetailedStatistics::getPerson).containsExactly(carl);
+        assertThat(actual.getTotalElements()).isEqualTo(2);
+        assertThat(actual.getContent().getFirst().getBemEligibility()).hasValueSatisfying(eligibility ->
+            assertThat(eligibility.continuousSince()).isEqualTo(LocalDate.of(2022, JUNE, 12))
+        );
+    }
+
+    @Test
+    void ensureBemEligibleCountsSubmittedSickNotesButShowsTheSickDaysOfActiveOnes() {
+
+        final LocalDate startDate = LocalDate.of(2022, JANUARY, 1);
+        final LocalDate endDate = LocalDate.of(2022, DECEMBER, 31);
+        final DateRange period = new DateRange(startDate, endDate);
+
+        final Person office = person(42L, "Office", USER, OFFICE);
+
+        final SickNote submitted = sickNote(office, SUBMITTED, LocalDate.of(2022, MARCH, 1), LocalDate.of(2022, APRIL, 12));
+        final SickNote active = sickNote(office, ACTIVE, LocalDate.of(2022, MAY, 2), LocalDate.of(2022, MAY, 2));
+
+        when(personService.getActivePersons(PersonPageRequest.unpaged(), "")).thenReturn(new PageImpl<>(List.of(office)));
+        when(sickNoteService.getForStatesAndPerson(List.of(SUBMITTED, ACTIVE), List.of(office), startDate, endDate)).thenReturn(List.of(submitted, active));
+        when(workingTimeService.getWorkingTimesByPersonsAndDateRange(List.of(office), period))
+            .thenReturn(Map.of(office, Map.of(period, workingTimeMondayToSunday(office, startDate))));
+
+        final PageableSearchQuery firstPage = new PageableSearchQuery(PageRequest.of(0, 10, Sort.by("person.firstName")), "");
+        final Page<SickDaysDetailedStatistics> actual = sut.getAllBemEligible(office, startDate, endDate, firstPage);
+
+        assertThat(actual.getContent()).hasSize(1);
+        assertThat(actual.getContent().getFirst().getBemEligibility()).isPresent();
+        assertThat(actual.getContent().getFirst().getSickNotes()).containsExactly(active);
+    }
+
+    @ParameterizedTest
+    @EnumSource(value = Role.class, names = {"BOSS", "DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "SICK_NOTE_VIEW"})
+    void ensureBemEligibleIsEmptyForPersonsWithoutOfficeRole(Role role) {
+
+        final Person person = person(42L, "Person", USER, SICK_NOTE_VIEW, role);
+
+        final PageableSearchQuery firstPage = new PageableSearchQuery(PageRequest.of(0, 10, Sort.by("person.firstName")), "");
+        final Page<SickDaysDetailedStatistics> actual = sut.getAllBemEligible(person, LocalDate.of(2022, JANUARY, 1), LocalDate.of(2022, DECEMBER, 31), firstPage);
+
+        assertThat(actual.getContent()).isEmpty();
+        verifyNoInteractions(personService, sickNoteService, workingTimeService);
+    }
+
+    private static WorkingTime workingTimeMondayToSunday(Person person, LocalDate validFrom) {
+        final WorkingTime workingTime = new WorkingTime(person, validFrom, GERMANY_BADEN_WUERTTEMBERG, false);
+        workingTime.setWorkingDays(List.of(DayOfWeek.values()), FULL);
+        return workingTime;
+    }
+
+    private static SickNote sickNote(Person person, SickNoteStatus status, LocalDate startDate, LocalDate endDate) {
+        final SickNoteType sickNoteType = new SickNoteType();
+        sickNoteType.setCategory(SICK_NOTE);
+        return SickNote.builder()
+            .person(person)
+            .sickNoteType(sickNoteType)
+            .startDate(startDate)
+            .endDate(endDate)
+            .dayLength(FULL)
+            .status(status)
+            .workingTimeCalendar(workingTimeCalendarMondayToSunday(startDate, endDate))
+            .build();
     }
 
     private static Person person(long id, String firstName, Role... roles) {
