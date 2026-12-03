@@ -30,6 +30,10 @@ class CompanyVacationPlannerTest {
 
     private static final LocalDate FROM = LocalDate.of(2026, DECEMBER, 27);
     private static final LocalDate TO = LocalDate.of(2027, JANUARY, 2);
+    private static final CompanyClosurePeriod PERIOD = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 27), MonthDay.of(JANUARY, 2));
+    private static final LocalDate DEC_24 = LocalDate.of(2026, DECEMBER, 24);
+    private static final LocalDate DEC_25 = LocalDate.of(2026, DECEMBER, 25);
+    private static final LocalDate DEC_26 = LocalDate.of(2026, DECEMBER, 26);
     private static final LocalDate DEC_28 = LocalDate.of(2026, DECEMBER, 28);
     private static final LocalDate DEC_29 = LocalDate.of(2026, DECEMBER, 29);
     private static final LocalDate DEC_30 = LocalDate.of(2026, DECEMBER, 30);
@@ -48,18 +52,35 @@ class CompanyVacationPlannerTest {
 
     @Test
     void publicHolidayInsideDoesNotBreakRun() {
-        final Function<LocalDate, DayLength> newYearHoliday = date -> date.equals(JAN_1) ? ZERO : mondayToFriday(date);
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, CompanyVacationPlannerTest::holidayOnDec29, NOTHING_COVERED, Set.of());
 
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, newYearHoliday, NOTHING_COVERED, Set.of());
+        assertThat(runs).containsExactly(new PlannedRun(DEC_28, JAN_1, FULL, 42L));
+    }
+
+    @Test
+    void runEndsOnLastWantedDay() {
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, CompanyVacationPlannerTest::holidayOnJan1, NOTHING_COVERED, Set.of());
 
         assertThat(runs).containsExactly(new PlannedRun(DEC_28, DEC_31, FULL, 42L));
     }
 
     @Test
-    void ownFullDayInsideSplitsRun() {
-        final Function<LocalDate, DayLength> coveredDec30 = date -> date.equals(DEC_30) ? FULL : ZERO;
+    void changedTypeSplitsRun() {
+        final CompanyClosureVersion type42 = new CompanyClosureVersion(PERIOD, FULL, null, 42L);
+        final CompanyClosureVersion type43 = new CompanyClosureVersion(PERIOD, FULL, DEC_30, 43L);
+        final CompanyClosureEntry entry = new CompanyClosureEntry(1L, locale -> "name", Map.of(), List.of(type42, type43));
 
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, coveredDec30, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry, FROM, TO, FULL_WORKING_TIME, NOTHING_COVERED, Set.of());
+
+        assertThat(runs).containsExactly(
+            new PlannedRun(DEC_28, DEC_29, FULL, 42L),
+            new PlannedRun(DEC_30, JAN_1, FULL, 43L)
+        );
+    }
+
+    @Test
+    void ownFullDayInsideSplitsRun() {
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, CompanyVacationPlannerTest::fullDayCoveredOnDec30, Set.of());
 
         assertThat(runs).containsExactly(
             new PlannedRun(DEC_28, DEC_29, FULL, 42L),
@@ -69,9 +90,7 @@ class CompanyVacationPlannerTest {
 
     @Test
     void ownMorningLeavesNoonOfFullClosureDay() {
-        final Function<LocalDate, DayLength> morningDec30 = date -> date.equals(DEC_30) ? MORNING : ZERO;
-
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, morningDec30, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, CompanyVacationPlannerTest::morningCoveredOnDec30, Set.of());
 
         assertThat(runs).containsExactly(
             new PlannedRun(DEC_28, DEC_29, FULL, 42L),
@@ -82,9 +101,7 @@ class CompanyVacationPlannerTest {
 
     @Test
     void halfDayWorkingTimeOfFullClosureDayGivesSingleHalfDayRun() {
-        final Function<LocalDate, DayLength> christmasEveLike = date -> date.equals(DEC_30) ? MORNING : mondayToFriday(date);
-
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, christmasEveLike, NOTHING_COVERED, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, CompanyVacationPlannerTest::morningWorkOnDec30, NOTHING_COVERED, Set.of());
 
         assertThat(runs).containsExactly(
             new PlannedRun(DEC_28, DEC_29, FULL, 42L),
@@ -114,7 +131,7 @@ class CompanyVacationPlannerTest {
         final List<PlannedRun> wanted = List.of(new PlannedRun(DEC_28, JAN_1, FULL, 42L));
         final List<LinkedApplication> existing = List.of(new LinkedApplication(1L, DEC_28, JAN_1, FULL, 42L));
 
-        final Plan plan = CompanyVacationPlanner.plan(wanted, existing, LocalDate.of(2026, DECEMBER, 3));
+        final Plan plan = CompanyVacationPlanner.plan(wanted, existing, LocalDate.of(2026, DECEMBER, 3), FULL_WORKING_TIME);
 
         assertThat(plan.toCancel()).isEmpty();
         assertThat(plan.toCreate()).isEmpty();
@@ -125,7 +142,7 @@ class CompanyVacationPlannerTest {
         final List<PlannedRun> wanted = List.of(new PlannedRun(DEC_28, DEC_30, FULL, 42L));
         final List<LinkedApplication> existing = List.of(new LinkedApplication(1L, DEC_28, JAN_1, FULL, 42L));
 
-        final Plan plan = CompanyVacationPlanner.plan(wanted, existing, LocalDate.of(2026, DECEMBER, 3));
+        final Plan plan = CompanyVacationPlanner.plan(wanted, existing, LocalDate.of(2026, DECEMBER, 3), FULL_WORKING_TIME);
 
         assertThat(plan.toCancel()).containsExactly(1L);
         assertThat(plan.toCreate()).containsExactly(new PlannedRun(DEC_28, DEC_30, FULL, 42L));
@@ -139,7 +156,7 @@ class CompanyVacationPlannerTest {
         );
         final List<LinkedApplication> existing = List.of(new LinkedApplication(1L, DEC_28, JAN_1, FULL, 42L));
 
-        final Plan plan = CompanyVacationPlanner.plan(wanted, existing, DEC_30);
+        final Plan plan = CompanyVacationPlanner.plan(wanted, existing, DEC_30, FULL_WORKING_TIME);
 
         assertThat(plan.toCancel()).containsExactly(1L);
         assertThat(plan.toCreate()).containsExactlyInAnyOrder(
@@ -153,7 +170,7 @@ class CompanyVacationPlannerTest {
         final List<PlannedRun> wanted = List.of(new PlannedRun(DEC_28, JAN_1, FULL, 42L));
         final List<LinkedApplication> existing = List.of(new LinkedApplication(1L, DEC_28, DEC_29, FULL, 42L));
 
-        final Plan plan = CompanyVacationPlanner.plan(wanted, existing, DEC_30);
+        final Plan plan = CompanyVacationPlanner.plan(wanted, existing, DEC_30, FULL_WORKING_TIME);
 
         assertThat(plan.toCancel()).isEmpty();
         assertThat(plan.toCreate()).containsExactly(new PlannedRun(DEC_30, JAN_1, FULL, 42L));
@@ -167,16 +184,74 @@ class CompanyVacationPlannerTest {
             new LinkedApplication(2L, DEC_30, JAN_1, FULL, 42L)
         );
 
-        final Plan plan = CompanyVacationPlanner.plan(wanted, existing, DEC_30);
+        final Plan plan = CompanyVacationPlanner.plan(wanted, existing, DEC_30, FULL_WORKING_TIME);
 
         assertThat(plan.toCancel()).isEmpty();
         assertThat(plan.toCreate()).isEmpty();
     }
 
+    @Test
+    void planTrimsRemainderStartingOnWeekend() {
+        final List<PlannedRun> wanted = List.of(new PlannedRun(DEC_24, DEC_31, FULL, 42L));
+        final List<LinkedApplication> existing = List.of(new LinkedApplication(1L, DEC_24, DEC_25, FULL, 42L));
+
+        final Plan plan = CompanyVacationPlanner.plan(wanted, existing, DEC_26, FULL_WORKING_TIME);
+
+        assertThat(plan.toCancel()).isEmpty();
+        assertThat(plan.toCreate()).containsExactly(new PlannedRun(DEC_28, DEC_31, FULL, 42L));
+    }
+
+    @Test
+    void planKeepsTrimmedRemainderOnNextSync() {
+        final List<PlannedRun> wanted = List.of(new PlannedRun(DEC_24, DEC_31, FULL, 42L));
+        final List<LinkedApplication> existing = List.of(
+            new LinkedApplication(1L, DEC_24, DEC_25, FULL, 42L),
+            new LinkedApplication(2L, DEC_28, DEC_31, FULL, 42L)
+        );
+
+        final Plan plan = CompanyVacationPlanner.plan(wanted, existing, DEC_26, FULL_WORKING_TIME);
+
+        assertThat(plan.toCancel()).isEmpty();
+        assertThat(plan.toCreate()).isEmpty();
+    }
+
+    @Test
+    void planTrimsRecreatedPartOfRunningApplication() {
+        final List<PlannedRun> wanted = List.of(new PlannedRun(DEC_28, JAN_1, FULL, 42L));
+        final List<LinkedApplication> existing = List.of(new LinkedApplication(1L, DEC_24, JAN_1, FULL, 43L));
+
+        final Plan plan = CompanyVacationPlanner.plan(wanted, existing, DEC_28, FULL_WORKING_TIME);
+
+        assertThat(plan.toCancel()).containsExactly(1L);
+        assertThat(plan.toCreate()).containsExactly(
+            new PlannedRun(DEC_24, DEC_25, FULL, 43L),
+            new PlannedRun(DEC_28, JAN_1, FULL, 42L)
+        );
+    }
+
     private static CompanyClosureEntry entry(Long vacationTypeId) {
-        final CompanyClosurePeriod period = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 27), MonthDay.of(JANUARY, 2));
-        final CompanyClosureVersion version = new CompanyClosureVersion(period, FULL, null, vacationTypeId);
+        final CompanyClosureVersion version = new CompanyClosureVersion(PERIOD, FULL, null, vacationTypeId);
         return new CompanyClosureEntry(1L, locale -> "name", Map.of(), List.of(version));
+    }
+
+    private static DayLength holidayOnDec29(LocalDate date) {
+        return date.equals(DEC_29) ? ZERO : mondayToFriday(date);
+    }
+
+    private static DayLength holidayOnJan1(LocalDate date) {
+        return date.equals(JAN_1) ? ZERO : mondayToFriday(date);
+    }
+
+    private static DayLength morningWorkOnDec30(LocalDate date) {
+        return date.equals(DEC_30) ? MORNING : mondayToFriday(date);
+    }
+
+    private static DayLength fullDayCoveredOnDec30(LocalDate date) {
+        return date.equals(DEC_30) ? FULL : ZERO;
+    }
+
+    private static DayLength morningCoveredOnDec30(LocalDate date) {
+        return date.equals(DEC_30) ? MORNING : ZERO;
     }
 
     private static DayLength mondayToFriday(LocalDate date) {
