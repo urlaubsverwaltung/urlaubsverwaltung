@@ -102,8 +102,8 @@ public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale
     }
 
     /**
-     * @return the year the occurrence of the closure belongs to the date belongs to: the year before for a date in the
-     * new year part of a period over the new year, the year of the date otherwise
+     * @return the year in which the occurrence of the closure containing the date started: the year before for a date
+     * in the new year part of a period over the new year, the year of the date otherwise
      */
     public int occurrenceYear(LocalDate date) {
         final CompanyClosurePeriod period = periodAt(date);

@@ -125,6 +125,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         final CompanyClosureVersionEntity version = validAt
             .filter(sameValidFrom -> validFrom.equals(sameValidFrom.getValidFrom()))
             .orElseGet(CompanyClosureVersionEntity::new);
+        requireTypeKept(version, vacationTypeId);
         version.setCompanyClosureId(id);
         version.setValidFrom(validFrom);
         version.setPeriod(period);
@@ -134,6 +135,16 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         version.setLastModifiedBy(modifier);
         companyClosureVersionRepository.save(version);
         applicationEventPublisher.publishEvent(new CompanyClosureChangedEvent(id));
+    }
+
+    /**
+     * Applications are given for the days of a started version, they would stay without its type.
+     */
+    private void requireTypeKept(CompanyClosureVersionEntity version, @Nullable Long newVacationTypeId) {
+        if (version.getVacationTypeId() != null && newVacationTypeId == null
+            && version.getValidFrom() != null && !version.getValidFrom().isAfter(LocalDate.now(clock))) {
+            throw new IllegalArgumentException("The absence type of the company closure version starting at " + version.getValidFrom() + " must not be removed, it has started.");
+        }
     }
 
     private static boolean isSame(CompanyClosureVersionEntity version, CompanyClosurePeriod period, DayLength dayLength, @Nullable Long vacationTypeId) {
@@ -159,11 +170,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
             requireNotBeforeCurrentYear(version.getValidFrom());
             requireNotBeforeCurrentYear(changed.validFrom());
             requireValid(changed.period(), changed.dayLength());
-            // applications are given for the days of a started version, they would stay without the type
-            if (version.getVacationTypeId() != null && changed.vacationTypeId() == null
-                && version.getValidFrom() != null && !version.getValidFrom().isAfter(LocalDate.now(clock))) {
-                throw new IllegalArgumentException("The absence type of company closure " + id + " starting at " + change.getKey() + " must not be removed, it has started.");
-            }
+            requireTypeKept(version, changed.vacationTypeId());
             version.setPeriod(changed.period());
             version.setDayLength(changed.dayLength());
             version.setVacationTypeId(changed.vacationTypeId());
