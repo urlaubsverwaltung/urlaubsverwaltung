@@ -254,8 +254,10 @@
   }
 }
 
-/* start and end of a period side by side, one below the other in a narrow column */
-.company-closure-period {
+/* start and end of a period side by side, one below the other in a narrow column. day and month of the start or the
+   end of a period: one group with two fields */
+.company-closure-period,
+.company-closure-month-day {
   display: flex;
   flex-direction: column;
   gap: --spacing(2);
@@ -271,14 +273,6 @@
   & > * {
     flex: 1 1 --spacing(40);
   }
-}
-
-/* day and month of the start or the end of a period: one group with two fields */
-.company-closure-month-day {
-  display: flex;
-  flex-direction: column;
-  gap: --spacing(2);
-  min-width: 0;
 }
 
 .company-closure-month-day__fields {
@@ -324,12 +318,7 @@
 
 .company-closure-version__valid-from,
 .company-closure-version__period,
-.company-closure-version__day-length {
-  display: flex;
-  flex-direction: column;
-  gap: --spacing(1);
-}
-
+.company-closure-version__day-length,
 /* the versions before the current year, read only */
 .company-closure-version__older {
   display: flex;

@@ -29,10 +29,8 @@ import static java.util.Comparator.comparing;
 import static java.util.Comparator.naturalOrder;
 import static java.util.Comparator.nullsFirst;
 import static org.springframework.util.StringUtils.hasText;
-import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.period.DayLength.MORNING;
 import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
-import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 import static org.synyx.urlaubsverwaltung.period.DateLimits.isTooFarInTheFuture;
 
 @Component
@@ -90,22 +88,26 @@ class CompanyClosureFormValidator implements Validator {
         final CompanyClosureFormDto form = (CompanyClosureFormDto) target;
 
         validateNames(form, errors);
-        validateNewVersion(form, errors);
+        validateVersion("", form.getPeriod(), form.getDayLength(), form.getValidFrom(), errors);
     }
 
-    private void validateNewVersion(CompanyClosureFormDto form, Errors errors) {
-        validatePeriod("", form.getPeriod(), form.getDayLength(), errors);
-
-        if (form.getDayLength() == null) {
-            errors.rejectValue(ATTRIBUTE_DAY_LENGTH, ERROR_MANDATORY_FIELD);
+    /**
+     * Validates the fields of the new version or of a changed one.
+     *
+     * @param path prefix of the fields, e.g. '' or 'versions[0].'
+     */
+    private void validateVersion(String path, CompanyClosurePeriodFormDto period, @Nullable DayLength dayLength,
+                                 @Nullable LocalDate validFrom, Errors errors) {
+        validatePeriod(path, period, dayLength, errors);
+        if (dayLength == null) {
+            errors.rejectValue(path + ATTRIBUTE_DAY_LENGTH, ERROR_MANDATORY_FIELD);
         }
-
-        if (form.getValidFrom() == null) {
-            errors.rejectValue(ATTRIBUTE_VALID_FROM, ERROR_MANDATORY_FIELD);
-        } else if (form.getValidFrom().isBefore(Year.now(clock).atDay(1))) {
-            errors.rejectValue(ATTRIBUTE_VALID_FROM, ERROR_VALID_FROM_PREVIOUS_YEAR);
-        } else if (isTooFarInTheFuture(form.getValidFrom(), clock)) {
-            errors.rejectValue(ATTRIBUTE_VALID_FROM, ERROR_TOO_FAR_IN_THE_FUTURE);
+        if (validFrom == null) {
+            errors.rejectValue(path + ATTRIBUTE_VALID_FROM, ERROR_MANDATORY_FIELD);
+        } else if (validFrom.isBefore(Year.now(clock).atDay(1))) {
+            errors.rejectValue(path + ATTRIBUTE_VALID_FROM, ERROR_VALID_FROM_PREVIOUS_YEAR);
+        } else if (isTooFarInTheFuture(validFrom, clock)) {
+            errors.rejectValue(path + ATTRIBUTE_VALID_FROM, ERROR_TOO_FAR_IN_THE_FUTURE);
         }
     }
 
@@ -137,7 +139,7 @@ class CompanyClosureFormValidator implements Validator {
             return;
         }
 
-        if (!period.toPeriod().isSingleDay() && (dayLength == MORNING || dayLength == NOON)) {
+        if (!period.toPeriod().isSingleDay() && dayLength != null && dayLength.isHalfDay()) {
             errors.rejectValue(path + ATTRIBUTE_DAY_LENGTH, ERROR_DAY_LENGTH_MULTI_DAY);
         }
     }
@@ -191,12 +193,11 @@ class CompanyClosureFormValidator implements Validator {
     void validateEdit(CompanyClosureEntry entry, CompanyClosureFormDto form, Errors errors) {
         final LocalDate today = LocalDate.now(clock);
         final LocalDate startOfYear = Year.now(clock).atDay(1);
-        final DayLength currentDayLength = entry.versionAt(today).map(CompanyClosureVersion::dayLength).orElse(ZERO);
-        final boolean hasNewVersion = form.hasNewVersion(entry.periodAt(today), currentDayLength);
+        final boolean hasNewVersion = form.hasNewVersion(entry.periodAt(today), entry.dayLengthAt(today));
 
         validateNames(form, errors);
         if (hasNewVersion) {
-            validateNewVersion(form, errors);
+            validateVersion("", form.getPeriod(), form.getDayLength(), form.getValidFrom(), errors);
         }
 
         final Set<LocalDate> editableValidFroms = new HashSet<>();
@@ -208,7 +209,7 @@ class CompanyClosureFormValidator implements Validator {
 
         final List<CompanyClosureVersionFormDto> versions = form.getVersions();
         for (int index = 0; index < versions.size(); index++) {
-            validateEditableVersion(versions.get(index), "versions[%d].".formatted(index), editableValidFroms, startOfYear, errors);
+            validateEditableVersion(versions.get(index), "versions[%d].".formatted(index), editableValidFroms, errors);
         }
 
         if (errors.hasErrors()) {
@@ -233,23 +234,13 @@ class CompanyClosureFormValidator implements Validator {
         return validFrom != null && !validFrom.isBefore(startOfYear);
     }
 
-    private void validateEditableVersion(CompanyClosureVersionFormDto version, String path, Set<LocalDate> editableValidFroms, LocalDate startOfYear, Errors errors) {
+    private void validateEditableVersion(CompanyClosureVersionFormDto version, String path, Set<LocalDate> editableValidFroms, Errors errors) {
         // a version of the previous year after the turn of the year, or a manipulated form
         if (!editableValidFroms.contains(version.getOriginalValidFrom())) {
             errors.rejectValue(path + ATTRIBUTE_VALID_FROM, ERROR_VERSION_NOT_EDITABLE);
             return;
         }
-        validatePeriod(path, version.getPeriod(), version.getDayLength(), errors);
-        if (version.getDayLength() == null) {
-            errors.rejectValue(path + ATTRIBUTE_DAY_LENGTH, ERROR_MANDATORY_FIELD);
-        }
-        if (version.getValidFrom() == null) {
-            errors.rejectValue(path + ATTRIBUTE_VALID_FROM, ERROR_MANDATORY_FIELD);
-        } else if (version.getValidFrom().isBefore(startOfYear)) {
-            errors.rejectValue(path + ATTRIBUTE_VALID_FROM, ERROR_VALID_FROM_PREVIOUS_YEAR);
-        } else if (isTooFarInTheFuture(version.getValidFrom(), clock)) {
-            errors.rejectValue(path + ATTRIBUTE_VALID_FROM, ERROR_TOO_FAR_IN_THE_FUTURE);
-        }
+        validateVersion(path, version.getPeriod(), version.getDayLength(), version.getValidFrom(), errors);
     }
 
     /**
@@ -313,10 +304,7 @@ class CompanyClosureFormValidator implements Validator {
         final List<CompanyClosureVersionFormDto> versions = form.getVersions();
         for (int index = 0; index < versions.size(); index++) {
             final CompanyClosureVersionFormDto version = versions.get(index);
-            final boolean changed = entry.versions().stream()
-                .filter(stored -> version.getOriginalValidFrom().equals(stored.validFrom()))
-                .anyMatch(version::isChanged);
-            if (changed) {
+            if (entry.versionAt(version.getOriginalValidFrom()).filter(version::isChanged).isPresent()) {
                 return "versions[%d].%s".formatted(index, ATTRIBUTE_PERIOD);
             }
         }
@@ -358,10 +346,6 @@ class CompanyClosureFormValidator implements Validator {
     private static boolean closesMoreAt(LocalDate date, CompanyClosureEntry stored, CompanyClosureEntry resulting) {
         final DayLength before = stored.dayLengthOn(date);
         final DayLength after = resulting.dayLengthOn(date);
-        return (covers(after, MORNING) && !covers(before, MORNING)) || (covers(after, NOON) && !covers(before, NOON));
-    }
-
-    private static boolean covers(DayLength dayLength, DayLength half) {
-        return dayLength == FULL || dayLength == half;
+        return (after.covers(MORNING) && !before.covers(MORNING)) || (after.covers(NOON) && !before.covers(NOON));
     }
 }

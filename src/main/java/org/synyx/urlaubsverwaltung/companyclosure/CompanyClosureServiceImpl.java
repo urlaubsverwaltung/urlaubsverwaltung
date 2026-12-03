@@ -38,7 +38,6 @@ import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 import static org.springframework.util.StringUtils.hasText;
-import static org.synyx.urlaubsverwaltung.period.DayLength.MORNING;
 import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
 import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 
@@ -72,11 +71,12 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     @Override
     @Transactional(readOnly = true)
     public List<CompanyClosure> getCompanyClosures(LocalDate from, LocalDate to) {
-        DateLimits.requireCalculableDuration(new DateRange(from, to));
+        final DateRange dateRange = new DateRange(from, to);
+        DateLimits.requireCalculableDuration(dateRange);
 
         final List<CompanyClosureEntry> entries = entriesWithoutNames();
         final List<ClosedDay> closedDays = new ArrayList<>();
-        for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
+        for (LocalDate date : dateRange) {
             for (CompanyClosureEntry entry : entries) {
                 final DayLength dayLength = entry.dayLengthOn(date);
                 if (dayLength != ZERO) {
@@ -107,12 +107,8 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
      */
     private List<CompanyClosureEntry> entriesWithoutNames() {
         return versionsByClosureId().entrySet().stream()
-            .map(CompanyClosureServiceImpl::withoutNames)
+            .map(versions -> new CompanyClosureEntry(versions.getKey(), locale -> "", Map.of(), versions.getValue()))
             .toList();
-    }
-
-    private static CompanyClosureEntry withoutNames(Map.Entry<Long, List<CompanyClosureVersion>> versionsByClosureId) {
-        return new CompanyClosureEntry(versionsByClosureId.getKey(), locale -> "", Map.of(), versionsByClosureId.getValue());
     }
 
     @Override
@@ -125,28 +121,18 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     private void addVersion(Long id, CompanyClosurePeriod period, DayLength dayLength, LocalDate validFrom, Person modifier) {
         requireNotBeforeCurrentYear(validFrom);
         requireValid(period, dayLength);
-        final CompanyClosureEntity entity = getEntity(id);
+        getEntity(id);
 
-        final List<CompanyClosureVersionEntity> versions = companyClosureVersionRepository.findAll();
-        final Optional<CompanyClosureVersionEntity> sameValidFrom = versions.stream()
-            .filter(version -> isVersionValidFrom(version, entity.getId(), validFrom))
-            .findFirst();
-
-        final CompanyClosureVersionEntity version;
-        if (sameValidFrom.isPresent()) {
-            version = sameValidFrom.get();
-        } else {
-            final Optional<CompanyClosureVersionEntity> validBefore = versionValidAt(versions, entity.getId(), validFrom);
-            if (validBefore.isPresent() && isSame(validBefore.get(), period, dayLength)) {
-                return;
-            }
-            version = new CompanyClosureVersionEntity();
-            version.setCompanyClosureId(entity.getId());
-            version.setValidFrom(validFrom);
-        }
-        if (isSame(version, period, dayLength)) {
+        // the version starting at validFrom, otherwise the one the new version would follow
+        final Optional<CompanyClosureVersionEntity> validAt = versionValidAt(companyClosureVersionRepository.findAll(), id, validFrom);
+        if (validAt.isPresent() && isSame(validAt.get(), period, dayLength)) {
             return;
         }
+        final CompanyClosureVersionEntity version = validAt
+            .filter(sameValidFrom -> validFrom.equals(sameValidFrom.getValidFrom()))
+            .orElseGet(CompanyClosureVersionEntity::new);
+        version.setCompanyClosureId(id);
+        version.setValidFrom(validFrom);
         version.setPeriod(period);
         version.setDayLength(dayLength);
         version.setLastModifiedAt(Instant.now(clock));
@@ -230,10 +216,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
 
     private CompanyClosureEntry entryOf(CompanyClosureEntity entity, Map<Long, List<CompanyClosureVersion>> versionsByClosureId) {
         final List<CompanyClosureVersion> versions = versionsByClosureId.getOrDefault(entity.getId(), List.of());
-        final MonthDay legacyDay = entity.getMonth() == null || entity.getDayOfMonth() == null
-            ? null
-            : MonthDay.of(entity.getMonth(), entity.getDayOfMonth());
-        return new CompanyClosureEntry(entity.getId(), nameByLocale(entity), namesOf(entity), versions, legacyDay);
+        return new CompanyClosureEntry(entity.getId(), nameByLocale(entity), namesOf(entity), versions, entity.getLegacyDay());
     }
 
     /**
@@ -247,10 +230,6 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
 
     private static CompanyClosureVersion toVersion(CompanyClosureVersionEntity version) {
         return new CompanyClosureVersion(version.getPeriod(), version.getDayLength(), version.getValidFrom());
-    }
-
-    private static boolean isVersionValidFrom(CompanyClosureVersionEntity version, Long closureId, LocalDate validFrom) {
-        return version.getCompanyClosureId().equals(closureId) && validFrom.equals(version.getValidFrom());
     }
 
     @Override
@@ -394,9 +373,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     }
 
     private CompanyClosureEntity getEntity(Long id) {
-        return companyClosureRepository.findAll().stream()
-            .filter(closure -> closure.getId().equals(id))
-            .findFirst()
+        return companyClosureRepository.findById(id)
             .orElseThrow(() -> new IllegalArgumentException("No company closure with id " + id));
     }
 
@@ -404,7 +381,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         if (LEAP_DAY.equals(period.start()) || LEAP_DAY.equals(period.end())) {
             throw new IllegalArgumentException("A company closure starting or ending on " + LEAP_DAY + " does not exist every year.");
         }
-        if (!period.isSingleDay() && (dayLength == MORNING || dayLength == NOON)) {
+        if (!period.isSingleDay() && dayLength.isHalfDay()) {
             throw new IllegalArgumentException("A company closure of several days closes whole days only.");
         }
     }
