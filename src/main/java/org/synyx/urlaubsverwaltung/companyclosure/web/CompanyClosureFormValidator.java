@@ -33,6 +33,7 @@ import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.period.DayLength.MORNING;
 import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
 import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
+import static org.synyx.urlaubsverwaltung.period.DateLimits.isTooFarInTheFuture;
 
 @Component
 class CompanyClosureFormValidator implements Validator {
@@ -40,6 +41,8 @@ class CompanyClosureFormValidator implements Validator {
     private static final String ERROR_MANDATORY_FIELD = "error.entry.mandatory";
     private static final String ERROR_NAMES_MANDATORY = "company-closure.error.names.mandatory";
     private static final String ERROR_VALID_FROM_PREVIOUS_YEAR = "company-closure.error.validFrom.previousYear";
+    // the overlap check walks every day up to the latest "valid from"
+    private static final String ERROR_TOO_FAR_IN_THE_FUTURE = "error.entry.tooFarInTheFuture";
     private static final String ERROR_DAY_RANGE = "company-closure.error.day.range";
     private static final String ERROR_MONTH_RANGE = "company-closure.error.month.range";
     private static final String ERROR_MONTH_DAY_INVALID = "company-closure.error.monthDay.invalid";
@@ -101,6 +104,8 @@ class CompanyClosureFormValidator implements Validator {
             errors.rejectValue(ATTRIBUTE_VALID_FROM, ERROR_MANDATORY_FIELD);
         } else if (form.getValidFrom().isBefore(Year.now(clock).atDay(1))) {
             errors.rejectValue(ATTRIBUTE_VALID_FROM, ERROR_VALID_FROM_PREVIOUS_YEAR);
+        } else if (isTooFarInTheFuture(form.getValidFrom(), clock)) {
+            errors.rejectValue(ATTRIBUTE_VALID_FROM, ERROR_TOO_FAR_IN_THE_FUTURE);
         }
     }
 
@@ -228,7 +233,7 @@ class CompanyClosureFormValidator implements Validator {
         return validFrom != null && !validFrom.isBefore(startOfYear);
     }
 
-    private static void validateEditableVersion(CompanyClosureVersionFormDto version, String path, Set<LocalDate> editableValidFroms, LocalDate startOfYear, Errors errors) {
+    private void validateEditableVersion(CompanyClosureVersionFormDto version, String path, Set<LocalDate> editableValidFroms, LocalDate startOfYear, Errors errors) {
         // a version of the previous year after the turn of the year, or a manipulated form
         if (!editableValidFroms.contains(version.getOriginalValidFrom())) {
             errors.rejectValue(path + ATTRIBUTE_VALID_FROM, ERROR_VERSION_NOT_EDITABLE);
@@ -242,6 +247,8 @@ class CompanyClosureFormValidator implements Validator {
             errors.rejectValue(path + ATTRIBUTE_VALID_FROM, ERROR_MANDATORY_FIELD);
         } else if (version.getValidFrom().isBefore(startOfYear)) {
             errors.rejectValue(path + ATTRIBUTE_VALID_FROM, ERROR_VALID_FROM_PREVIOUS_YEAR);
+        } else if (isTooFarInTheFuture(version.getValidFrom(), clock)) {
+            errors.rejectValue(path + ATTRIBUTE_VALID_FROM, ERROR_TOO_FAR_IN_THE_FUTURE);
         }
     }
 
