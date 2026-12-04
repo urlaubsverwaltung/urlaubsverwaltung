@@ -1,6 +1,7 @@
 package org.synyx.urlaubsverwaltung.companyclosure;
 
 import org.jspecify.annotations.Nullable;
+import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 
 import java.time.LocalDate;
@@ -96,8 +97,12 @@ public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale
     public boolean overlaps(CompanyClosureEntry other, LocalDate from) {
         // after the last "valid from" of both every year is the same, so one more year contains every closed day
         final LocalDate lastValidFrom = latestValidFrom(this, other, from);
-        return from.datesUntil(lastValidFrom.plusYears(1).plusDays(1))
-            .anyMatch(date -> dayLengthOn(date) != ZERO && other.dayLengthOn(date) != ZERO);
+        return new DateRange(from, lastValidFrom.plusYears(1)).stream()
+            .anyMatch(date -> closesBoth(date, other));
+    }
+
+    private boolean closesBoth(LocalDate date, CompanyClosureEntry other) {
+        return !dayLengthOn(date).isZero() && !other.dayLengthOn(date).isZero();
     }
 
     private static LocalDate latestValidFrom(CompanyClosureEntry entry, CompanyClosureEntry other, LocalDate from) {

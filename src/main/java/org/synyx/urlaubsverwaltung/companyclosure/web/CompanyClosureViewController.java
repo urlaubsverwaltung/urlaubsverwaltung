@@ -28,7 +28,6 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Year;
 import java.util.Arrays;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -184,15 +183,8 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
             return "redirect:/web/company-closure/%d/edit".formatted(entry.id());
         }
 
-        final Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom = new LinkedHashMap<>();
-        for (CompanyClosureVersionFormDto version : form.getVersions()) {
-            final CompanyClosureVersion original = entry.versionAt(version.getOriginalValidFrom()).orElseThrow();
-            if (version.isChanged(original)) {
-                changesByOldValidFrom.put(version.getOriginalValidFrom(), version.toVersion());
-            }
-        }
-        final LocalDate today = LocalDate.now(clock);
-        final CompanyClosureVersion newVersion = form.hasNewVersion(entry.periodAt(today), entry.dayLengthAt(today))
+        final Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom = form.changesByOldValidFrom(entry);
+        final CompanyClosureVersion newVersion = form.hasNewVersion(entry, LocalDate.now(clock))
             ? form.toNewVersion()
             : null;
         // unchanged names keep the translations of a closure provided by the application

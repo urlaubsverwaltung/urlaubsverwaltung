@@ -27,7 +27,6 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import static java.time.Month.DECEMBER;
-import static java.time.Month.FEBRUARY;
 import static java.util.Comparator.comparing;
 import static java.util.Comparator.naturalOrder;
 import static java.util.Comparator.nullsFirst;
@@ -39,7 +38,6 @@ import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 import static org.springframework.util.StringUtils.hasText;
 import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
-import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 
 @Service
 class CompanyClosureServiceImpl implements CompanyClosureService {
@@ -48,8 +46,6 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
 
     private static final Comparator<CompanyClosureVersionEntity> BY_VALID_FROM =
         comparing(CompanyClosureVersionEntity::getValidFrom, nullsFirst(naturalOrder()));
-
-    private static final MonthDay LEAP_DAY = MonthDay.of(FEBRUARY, 29);
 
     private final CompanyClosureRepository companyClosureRepository;
     private final CompanyClosureVersionRepository companyClosureVersionRepository;
@@ -79,7 +75,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         for (LocalDate date : dateRange) {
             for (CompanyClosureEntry entry : entries) {
                 final DayLength dayLength = entry.dayLengthOn(date);
-                if (dayLength != ZERO) {
+                if (!dayLength.isZero()) {
                     closedDays.add(new ClosedDay(entry.id(), date, dayLength));
                 }
             }
@@ -142,9 +138,9 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         if (changesByOldValidFrom.isEmpty()) {
             return;
         }
-        final CompanyClosureEntity entity = getEntity(id);
+        getEntity(id);
         final List<CompanyClosureVersionEntity> versions = companyClosureVersionRepository.findAll().stream()
-            .filter(version -> version.getCompanyClosureId().equals(entity.getId()))
+            .filter(version -> version.getCompanyClosureId().equals(id))
             .toList();
 
         final Instant now = Instant.now(clock);
@@ -358,10 +354,10 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     }
 
     private static void requireValid(CompanyClosurePeriod period, DayLength dayLength) {
-        if (LEAP_DAY.equals(period.start()) || LEAP_DAY.equals(period.end())) {
-            throw new IllegalArgumentException("A company closure starting or ending on " + LEAP_DAY + " does not exist every year.");
+        if (CompanyClosurePeriod.LEAP_DAY.equals(period.start()) || CompanyClosurePeriod.LEAP_DAY.equals(period.end())) {
+            throw new IllegalArgumentException("A company closure starting or ending on " + CompanyClosurePeriod.LEAP_DAY + " does not exist every year.");
         }
-        if (!period.isSingleDay() && dayLength.isHalfDay()) {
+        if (!period.allows(dayLength)) {
             throw new IllegalArgumentException("A company closure of several days closes whole days only.");
         }
     }

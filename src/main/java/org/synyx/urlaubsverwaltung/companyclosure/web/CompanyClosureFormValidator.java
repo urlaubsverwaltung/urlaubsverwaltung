@@ -8,7 +8,9 @@ import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 import org.synyx.urlaubsverwaltung.blackoutperiod.BlackoutPeriod;
 import org.synyx.urlaubsverwaltung.blackoutperiod.BlackoutPeriodService;
+import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.period.DayLength;
@@ -18,13 +20,11 @@ import java.time.LocalDate;
 import java.time.MonthDay;
 import java.time.Year;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
-import static java.time.Month.FEBRUARY;
 import static java.util.Comparator.comparing;
 import static java.util.Comparator.naturalOrder;
 import static java.util.Comparator.nullsFirst;
@@ -52,8 +52,6 @@ class CompanyClosureFormValidator implements Validator {
     private static final String ERROR_VERSION_NOT_EDITABLE = "company-closure.error.version.notEditable";
 
     private static final String ERROR_BLACKOUT_PERIOD = "company-closure.error.blackout-period";
-
-    private static final MonthDay LEAP_DAY = MonthDay.of(FEBRUARY, 29);
 
     private static final int MAX_DAY = 31;
     private static final int MAX_MONTH = 12;
@@ -139,7 +137,7 @@ class CompanyClosureFormValidator implements Validator {
             return;
         }
 
-        if (!period.toPeriod().isSingleDay() && dayLength != null && dayLength.isHalfDay()) {
+        if (dayLength != null && !period.toPeriod().allows(dayLength)) {
             errors.rejectValue(path + ATTRIBUTE_DAY_LENGTH, ERROR_DAY_LENGTH_MULTI_DAY);
         }
     }
@@ -147,7 +145,7 @@ class CompanyClosureFormValidator implements Validator {
     private static void validateMonthDay(String field, @Nullable MonthDay monthDay, Errors errors) {
         if (monthDay == null) {
             errors.rejectValue(field, ERROR_MONTH_DAY_INVALID);
-        } else if (monthDay.equals(LEAP_DAY)) {
+        } else if (monthDay.equals(CompanyClosurePeriod.LEAP_DAY)) {
             errors.rejectValue(field, ERROR_MONTH_DAY_LEAP_DAY);
         }
     }
@@ -191,9 +189,8 @@ class CompanyClosureFormValidator implements Validator {
      * blackout periods only block an edit that closes more of a day within them than is closed already.
      */
     void validateEdit(CompanyClosureEntry entry, CompanyClosureFormDto form, Errors errors) {
-        final LocalDate today = LocalDate.now(clock);
         final LocalDate startOfYear = Year.now(clock).atDay(1);
-        final boolean hasNewVersion = form.hasNewVersion(entry.periodAt(today), entry.dayLengthAt(today));
+        final boolean hasNewVersion = form.hasNewVersion(entry, LocalDate.now(clock));
 
         validateNames(form, errors);
         if (hasNewVersion) {
@@ -248,10 +245,7 @@ class CompanyClosureFormValidator implements Validator {
      * of the form stays as it is. Includes the new version, sorted by "valid from" with the initial version first.
      */
     private static List<CompanyClosureVersion> resultingVersions(CompanyClosureEntry entry, CompanyClosureFormDto form, boolean hasNewVersion) {
-        final Map<LocalDate, CompanyClosureVersion> changedByOldValidFrom = new HashMap<>();
-        for (CompanyClosureVersionFormDto version : form.getVersions()) {
-            changedByOldValidFrom.put(version.getOriginalValidFrom(), version.toVersion());
-        }
+        final Map<LocalDate, CompanyClosureVersion> changedByOldValidFrom = form.changesByOldValidFrom(entry);
 
         final List<CompanyClosureVersion> versions = new ArrayList<>();
         for (CompanyClosureVersion version : entry.versions()) {
@@ -339,7 +333,7 @@ class CompanyClosureFormValidator implements Validator {
     }
 
     private static boolean closesMoreIn(BlackoutPeriod period, CompanyClosureEntry stored, CompanyClosureEntry resulting) {
-        return period.getStartDate().datesUntil(period.getEndDate().plusDays(1))
+        return new DateRange(period.getStartDate(), period.getEndDate()).stream()
             .anyMatch(date -> closesMoreAt(date, stored, resulting));
     }
 

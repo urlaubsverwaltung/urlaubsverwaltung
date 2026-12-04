@@ -1,14 +1,17 @@
 package org.synyx.urlaubsverwaltung.extension.backup.restore;
 
+import org.jspecify.annotations.Nullable;
 import org.slf4j.Logger;
 import org.springframework.stereotype.Service;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntity;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureImportService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersionEntity;
 import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureDTO;
+import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureVersionDTO;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 
+import java.time.MonthDay;
 import java.util.List;
 import java.util.Optional;
 
@@ -37,12 +40,16 @@ class CompanyClosureRestoreService {
         for (CompanyClosureDTO dto : companyClosures) {
             final CompanyClosureEntity closure = dto.toEntity(findLastModifier(dto.externalIdOfLastModifier()));
             final List<CompanyClosureVersionEntity> versions = dto.versions().stream()
-                .map(version -> version.toEntity(findLastModifier(version.externalIdOfLastModifier()), closure.getLegacyDay()))
+                .map(version -> toEntity(version, closure.getLegacyDay()))
                 .toList();
             companyClosureImportService.importCompanyClosure(closure, versions);
         }
 
         LOG.info("Restored {} companyClosures.", companyClosures.size());
+    }
+
+    private CompanyClosureVersionEntity toEntity(CompanyClosureVersionDTO dto, @Nullable MonthDay legacyDay) {
+        return dto.toEntity(findLastModifier(dto.externalIdOfLastModifier()), legacyDay);
     }
 
     /**

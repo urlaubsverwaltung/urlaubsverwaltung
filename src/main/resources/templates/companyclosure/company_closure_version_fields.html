@@ -49,7 +49,8 @@
         th:with="
           field=|${path}period|,
           idPrefix=${#strings.replace(#strings.replace(path, '[', ''), ']', '')},
-          hasErrors=${#fields.hasErrors(field)}
+          hasErrors=${#fields.hasErrors(field)},
+          errorId=|${idPrefix}period-error|
         "
       >
         <!--/* named by the label of the form row, a legend would have to be inside */-->
@@ -60,13 +61,13 @@
         >
           <div class="company-closure-period__bounds">
             <th:block
-              th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='start', hintId=${hintId}, periodErrorId=${hasErrors} ? |${idPrefix}period-error| : null, required=${required})}"
+              th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='start', hintId=${hintId}, periodErrorId=${hasErrors} ? ${errorId} : null, required=${required})}"
             ></th:block>
             <th:block
-              th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='end', hintId=${hintId}, periodErrorId=${hasErrors} ? |${idPrefix}period-error| : null, required=${required})}"
+              th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='end', hintId=${hintId}, periodErrorId=${hasErrors} ? ${errorId} : null, required=${required})}"
             ></th:block>
           </div>
-          <p th:id="|${idPrefix}period-error|" class="uv-form__input-error" th:if="${hasErrors}">
+          <p th:id="${errorId}" class="uv-form__input-error" th:if="${hasErrors}">
             <th:block th:errors="*{__${field}__}">period Error</th:block>
           </p>
         </fieldset>

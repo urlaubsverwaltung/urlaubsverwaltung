@@ -2,7 +2,7 @@ package org.synyx.urlaubsverwaltung.companyclosure.web;
 
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.util.StringUtils;
-import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 
@@ -11,6 +11,7 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -123,13 +124,26 @@ public class CompanyClosureFormDto implements Serializable {
     }
 
     /**
-     * @param currentPeriod    the period valid today, which the form starts with
-     * @param currentDayLength the day length valid today, which the form starts with
+     * @param entry the stored closure, the form starts with its period and day length valid today
      * @return whether a new version is entered, i.e. "valid from" is given or another period or day length is chosen
      */
-    public boolean hasNewVersion(CompanyClosurePeriod currentPeriod, DayLength currentDayLength) {
+    public boolean hasNewVersion(CompanyClosureEntry entry, LocalDate today) {
         return validFrom != null
-            || (dayLength != null && dayLength != currentDayLength)
-            || !currentPeriod.equals(period.toPeriod());
+            || (dayLength != null && dayLength != entry.dayLengthAt(today))
+            || !entry.periodAt(today).equals(period.toPeriod());
+    }
+
+    /**
+     * @param entry the stored closure
+     * @return the versions that differ from the stored ones, by the date they started from when the form was shown
+     */
+    public Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom(CompanyClosureEntry entry) {
+        final Map<LocalDate, CompanyClosureVersion> changes = new LinkedHashMap<>();
+        for (CompanyClosureVersionFormDto version : versions) {
+            if (entry.versionAt(version.getOriginalValidFrom()).filter(version::isChanged).isPresent()) {
+                changes.put(version.getOriginalValidFrom(), version.toVersion());
+            }
+        }
+        return changes;
     }
 }

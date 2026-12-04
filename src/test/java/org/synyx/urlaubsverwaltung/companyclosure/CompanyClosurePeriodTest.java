@@ -10,6 +10,8 @@ import static java.time.Month.FEBRUARY;
 import static java.time.Month.JANUARY;
 import static java.time.Month.MARCH;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
+import static org.synyx.urlaubsverwaltung.period.DayLength.MORNING;
 
 class CompanyClosurePeriodTest {
 
@@ -45,5 +47,12 @@ class CompanyClosurePeriodTest {
     void isSingleDay() {
         assertThat(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 24)).isSingleDay()).isTrue();
         assertThat(BETWEEN_THE_YEARS.isSingleDay()).isFalse();
+    }
+
+    @Test
+    void periodOfSeveralDaysAllowsWholeDaysOnly() {
+        assertThat(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 24)).allows(MORNING)).isTrue();
+        assertThat(BETWEEN_THE_YEARS.allows(FULL)).isTrue();
+        assertThat(BETWEEN_THE_YEARS.allows(MORNING)).isFalse();
     }
 }

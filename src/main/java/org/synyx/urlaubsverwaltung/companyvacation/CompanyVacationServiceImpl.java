@@ -23,7 +23,6 @@ import java.util.UUID;
 import static java.lang.invoke.MethodHandles.lookup;
 import static java.time.Month.DECEMBER;
 import static org.slf4j.LoggerFactory.getLogger;
-import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 
 @Service
 class CompanyVacationServiceImpl implements CompanyVacationService {
@@ -136,7 +135,7 @@ class CompanyVacationServiceImpl implements CompanyVacationService {
         LocalDate date = from;
         while (date.getYear() == from.getYear() && (closed == null || closed.endDate().isBefore(today))) {
             final DayLength dayLength = entry.dayLengthOn(date);
-            if (dayLength == ZERO) {
+            if (dayLength.isZero()) {
                 date = date.plusDays(1);
                 continue;
             }
