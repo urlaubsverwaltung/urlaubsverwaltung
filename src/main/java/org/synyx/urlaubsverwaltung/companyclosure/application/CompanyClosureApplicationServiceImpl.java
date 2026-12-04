@@ -180,12 +180,14 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     }
 
     /**
-     * Syncs the occurrences of the current and the next year.
+     * Syncs the occurrences of the current and the next year. Locks the entries first: a concurrent sync waits until
+     * this one committed and then plans on its applications, instead of creating the same days again.
      *
      * @param modifier applier and canceller of the changed applications, {@code null} for the last modifier of the
      *                 version valid on the first day of the application or the person if there is none
      */
     private void sync(List<CompanyClosureEntry> entries, List<Person> persons, LocalDate createFrom, LocalDate cancelFrom, @Nullable Person modifier) {
+        companyClosureService.lockCompanyClosures(entries.stream().map(CompanyClosureEntry::id).toList());
         final Plans plans = plans(entries, persons, createFrom, cancelFrom);
         final Map<Person, Locale> localeByPerson = plans.plans().isEmpty() ? Map.of() : userSettingsService.getEffectiveLocale(persons);
 

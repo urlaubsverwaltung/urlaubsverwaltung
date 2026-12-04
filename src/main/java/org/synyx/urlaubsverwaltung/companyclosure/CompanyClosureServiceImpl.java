@@ -19,6 +19,7 @@ import java.time.LocalDate;
 import java.time.MonthDay;
 import java.time.Year;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -225,6 +226,14 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     public Optional<Person> lastModifierOfVersionAt(Long id, LocalDate date) {
         return versionValidAt(companyClosureVersionRepository.findAll(), id, date)
             .map(CompanyClosureVersionEntity::getLastModifiedBy);
+    }
+
+    @Override
+    @Transactional
+    public void lockCompanyClosures(Collection<Long> ids) {
+        if (!ids.isEmpty()) {
+            companyClosureRepository.lockByIds(ids);
+        }
     }
 
     private CompanyClosureEntry entryOf(CompanyClosureEntity entity, Map<Long, List<CompanyClosureVersion>> versionsByClosureId) {

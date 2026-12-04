@@ -5,6 +5,7 @@ import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -61,6 +62,14 @@ public interface CompanyClosureService {
      * e.g. a default, or there is no version at the date
      */
     Optional<Person> lastModifierOfVersionAt(Long id, LocalDate date);
+
+    /**
+     * Locks the closures until the end of the current transaction, a concurrent transaction locking one of them waits
+     * until then. Lets syncs of the applications of the closures run one after another.
+     *
+     * @param ids identifies the closures, unknown ids are ignored
+     */
+    void lockCompanyClosures(Collection<Long> ids);
 
     /**
      * Creates a new yearly recurring company closure.

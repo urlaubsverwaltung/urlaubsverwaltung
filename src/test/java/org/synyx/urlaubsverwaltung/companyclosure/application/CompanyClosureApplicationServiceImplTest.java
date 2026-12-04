@@ -4,6 +4,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.support.StaticMessageSource;
@@ -65,6 +66,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -165,6 +167,35 @@ class CompanyClosureApplicationServiceImplTest {
                 tuple(bert, LocalDate.of(2026, DECEMBER, 28), LocalDate.of(2027, JANUARY, 1), FULL, 1L),
                 tuple(bert, LocalDate.of(2027, DECEMBER, 27), LocalDate.of(2027, DECEMBER, 31), FULL, 1L));
         assertThat(created).extracting(Application::getVacationType).containsOnly(companyVacation);
+    }
+
+    @Test
+    void syncEntryLocksTheEntryBeforeReadingTheApplications() {
+        final Person anne = person(1L);
+        givenClosureAndTypes();
+        givenWorkingMondayToFriday(List.of(anne));
+
+        sut.syncEntry(1L, person(10L), JANUARY_FIRST);
+
+        final InOrder inOrder = inOrder(companyClosureService, applicationService);
+        inOrder.verify(companyClosureService).lockCompanyClosures(List.of(1L));
+        inOrder.verify(applicationService).getForStatesAndPerson(any(), eq(List.of(anne)), any(), any());
+    }
+
+    @Test
+    void syncPersonLocksTheTypedEntriesBeforeReadingTheApplications() {
+        final Person anne = person(1L);
+        final CompanyClosureEntry untyped = new CompanyClosureEntry(2L, locale -> "Ohne Typ", Map.of(),
+            List.of(new CompanyClosureVersion(new CompanyClosurePeriod(MonthDay.of(AUGUST, 10), MonthDay.of(AUGUST, 14)), FULL, null)));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(untyped, ENTRY));
+        when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
+        givenCalendars(List.of(anne), Instant.parse("2020-01-01T00:00:00Z"));
+
+        sut.syncPerson(anne, JANUARY_FIRST, TODAY);
+
+        final InOrder inOrder = inOrder(companyClosureService, applicationService);
+        inOrder.verify(companyClosureService).lockCompanyClosures(List.of(1L));
+        inOrder.verify(applicationService).getForStatesAndPerson(any(), eq(List.of(anne)), any(), any());
     }
 
     @Test
@@ -469,6 +500,10 @@ class CompanyClosureApplicationServiceImplTest {
 
     private void givenWorkingMondayToFriday(List<Person> persons, Instant activeFrom) {
         when(personService.getActivePersons()).thenReturn(persons);
+        givenCalendars(persons, activeFrom);
+    }
+
+    private void givenCalendars(List<Person> persons, Instant activeFrom) {
         final Map<Person, WorkingTimeCalendar> calendars = new HashMap<>();
         persons.forEach(person -> calendars.put(person, mondayToFriday()));
         when(workingTimeCalendarService.getWorkingTimesByPersons(eq(persons), any(DateRange.class))).thenReturn(calendars);
