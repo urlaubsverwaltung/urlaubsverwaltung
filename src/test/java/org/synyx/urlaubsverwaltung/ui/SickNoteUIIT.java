@@ -44,6 +44,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.stream.Stream;
 
+import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
 import static java.math.BigDecimal.TEN;
 import static java.math.BigDecimal.ZERO;
 import static java.time.DayOfWeek.FRIDAY;
@@ -448,6 +449,12 @@ class SickNoteUIIT {
 
         sickNoteOverviewPage.showsSickNoteStatistic(person.getFirstName(), person.getLastName(), 3, 1);
         sickNoteOverviewPage.showsChildSickNoteStatistic(person.getFirstName(), person.getLastName(), 4, 1);
+
+        // the period datepickers survive choosing the BEM filter
+        page.selectOption("#filter-select", "true");
+        page.waitForURL(url -> url.contains("bem=true"));
+        page.locator("[popovertarget=period-popover]").click();
+        assertThat(page.locator("duet-date-picker.hydrated[name=from]")).isVisible();
     }
 
     private Person createPerson(String firstName, String lastName, List<Role> roles) {
