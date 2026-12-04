@@ -55,10 +55,6 @@ public class CompanyClosureFormPage {
         page.getByLabel("Abwesenheitsart").selectOption(new SelectOption().setLabel(label));
     }
 
-    public Locator saveAnywayButton() {
-        return page.getByRole(BUTTON, new Page.GetByRoleOptions().setName("Trotzdem speichern"));
-    }
-
     public void save() {
         page.getByRole(BUTTON, new Page.GetByRoleOptions().setName("Speichern")).click();
     }

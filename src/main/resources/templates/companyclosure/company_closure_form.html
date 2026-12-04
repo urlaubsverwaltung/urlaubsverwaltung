@@ -321,55 +321,60 @@
           </p>
         </div>
 
-        <div th:if="${shortfalls != null}" class="alert alert-warning mt-16" style="grid-column: label/end">
-          <p th:text="#{company-closure.shortfalls.hint}">Not all persons have enough vacation days.</p>
-          <table class="list">
-            <thead>
-              <tr>
-                <th th:text="#{company-closure.shortfalls.person}">Person</th>
-                <th th:text="#{company-closure.shortfalls.year}">Year</th>
-                <th th:text="#{company-closure.shortfalls.needed}">Needed</th>
-                <th th:text="#{company-closure.shortfalls.remaining}">Remaining</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr th:each="shortfall : ${shortfalls}">
-                <td th:text="${shortfall.personName()}">Marlene Muster</td>
-                <td th:text="${shortfall.year()}">2026</td>
-                <td th:text="${shortfall.neededDays()}">5</td>
-                <td th:text="${shortfall.remainingDays()}">3</td>
-              </tr>
-            </tbody>
-          </table>
+        <div role="group" aria-labelledby="group-companyclosure-impact-label">
+          <h2 id="group-companyclosure-impact-label" class="uv-form-legend" th:text="#{company-closure.impact}">
+            Auswirkung
+          </h2>
+
+          <div class="uv-form__group flex flex-col">
+            <!--/* loaded while the form is filled in, see company-closure-form.js */-->
+            <turbo-frame
+              id="company-closure-impact"
+              data-company-closure-impact
+              th:data-src="${companyClosureId == null} ? @{/web/company-closure/new/impact} : @{/web/company-closure/{id}/edit/impact(id=${companyClosureId})}"
+              th:fragment="impact"
+              aria-live="polite"
+              class="block rounded-lg border border-amber-300 overflow-hidden dark:border-amber-700"
+            >
+              <div
+                class="flex items-start gap-3 p-4 text-amber-950 bg-[repeating-linear-gradient(135deg,var(--color-amber-100)_0_6px,var(--color-amber-50)_6px_12px)] dark:text-amber-50 dark:bg-[repeating-linear-gradient(135deg,var(--color-amber-950)_0_6px,var(--color-zinc-900)_6px_12px)]"
+              >
+                <svg th:replace="~{icon/info::svg(className='w-5 h-5 shrink-0 mt-0.5')}"></svg>
+                <p class="leading-relaxed" th:text="#{${impactMessage ?: 'company-closure.impact.incomplete'}}">
+                  Bei diesen Personen reichen die Urlaubstage nicht für die Betriebsruhe.
+                </p>
+              </div>
+              <div
+                th:if="${not #lists.isEmpty(shortfalls)}"
+                class="p-4 border-t border-amber-300 bg-white dark:border-amber-700 dark:bg-zinc-900"
+              >
+                <table class="list-table text-sm mb-0">
+                  <thead>
+                    <tr>
+                      <th th:text="#{company-closure.shortfalls.person}">Person</th>
+                      <th th:text="#{company-closure.shortfalls.year}">Year</th>
+                      <th class="text-right" th:text="#{company-closure.shortfalls.needed}">Needed</th>
+                      <th class="text-right" th:text="#{company-closure.shortfalls.remaining}">Remaining</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr th:each="shortfall : ${shortfalls}">
+                      <td th:text="${shortfall.personName()}">Marlene Muster</td>
+                      <td th:text="${shortfall.year()}">2026</td>
+                      <td class="text-right tabular-nums" th:text="${shortfall.neededDays()}">5</td>
+                      <td class="text-right tabular-nums" th:text="${shortfall.remainingDays()}">3</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </turbo-frame>
+          </div>
         </div>
 
         <uv-sticky data-sticky="bottom" class="bottom-bar mt-16" style="grid-column: label/end">
           <div class="bottom-bar-inner flex justify-between items-center">
-            <button
-              th:if="${shortfalls != null}"
-              type="submit"
-              name="confirmed"
-              value="true"
-              class="button-main-green w-56"
-              th:text="#{company-closure.shortfalls.confirm}"
-            >
-              Trotzdem speichern
-            </button>
-            <button th:if="${shortfalls == null}" type="submit" class="button-main-green w-56" th:text="#{action.save}">
-              Speichern
-            </button>
-            <a th:if="${shortfalls != null}" th:href="@{/web/company-closure}" th:text="#{action.cancel}" class="button"
-              >Abbrechen</a
-            >
-            <button
-              th:if="${shortfalls == null}"
-              data-back-button
-              th:text="#{action.cancel}"
-              type="button"
-              class="button"
-            >
-              Abbrechen
-            </button>
+            <button type="submit" class="button-main-green w-56" th:text="#{action.save}">Speichern</button>
+            <button data-back-button th:text="#{action.cancel}" type="button" class="button">Abbrechen</button>
           </div>
         </uv-sticky>
       </form>
