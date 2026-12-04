@@ -414,10 +414,11 @@ class ApplicationInteractionServiceImpl implements ApplicationInteractionService
 
     /**
      * Colleagues are told about an application only once it is allowed, so they must not learn about the
-     * cancellation of one that never was.
+     * cancellation of one that never was. The application of a company closure is allowed without telling them.
      */
     private static boolean isKnownToColleagues(Application application) {
-        return application.hasStatus(ALLOWED) || application.hasStatus(ALLOWED_CANCELLATION_REQUESTED);
+        return application.getCompanyClosureId() == null
+            && (application.hasStatus(ALLOWED) || application.hasStatus(ALLOWED_CANCELLATION_REQUESTED));
     }
 
     @Override

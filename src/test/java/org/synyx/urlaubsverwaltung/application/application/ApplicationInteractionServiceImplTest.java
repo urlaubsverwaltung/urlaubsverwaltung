@@ -978,6 +978,31 @@ class ApplicationInteractionServiceImplTest {
     }
 
     @Test
+    void ensureCancellingAnApplicationOfACompanyClosureDoesNotInformColleagues() {
+
+        final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setPermissions(asList(USER, OFFICE));
+
+        final Optional<String> comment = of("arbeitet durch");
+
+        final Application applicationForLeave = getDummyApplication(person);
+        applicationForLeave.setStatus(ALLOWED);
+        applicationForLeave.setCompanyClosureId(1L);
+        when(applicationService.save(applicationForLeave)).thenReturn(applicationForLeave);
+
+        final ApplicationComment applicationComment = new ApplicationComment(
+            1L, Instant.now(clock), applicationForLeave, ApplicationCommentAction.ALLOWED, person, "");
+        when(commentService.create(applicationForLeave, CANCELLED, comment, person)).thenReturn(applicationComment);
+
+        sut.cancel(applicationForLeave, person, comment);
+
+        assertThat(applicationForLeave.getStatus()).isEqualTo(ApplicationStatus.CANCELLED);
+        // colleagues were never told about the application, it was created silently
+        verify(applicationMailService).sendCancelledConfirmationByManagement(applicationForLeave, applicationComment);
+        verify(applicationMailService, never()).sendCancelledToColleagues(any());
+    }
+
+    @Test
     void ensureCancellingAllowedApplicationByOwnerThatIsOfficeCancelsTheApplicationForLeaveDirectly() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
