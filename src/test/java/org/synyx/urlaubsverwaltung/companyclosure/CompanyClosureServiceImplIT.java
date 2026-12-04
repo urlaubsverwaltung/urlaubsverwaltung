@@ -3,6 +3,7 @@ package org.synyx.urlaubsverwaltung.companyclosure;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.synyx.urlaubsverwaltung.SingleTenantTestContainersBase;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
@@ -16,6 +17,9 @@ import java.time.Year;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
@@ -25,6 +29,7 @@ import static java.util.Locale.GERMAN;
 import static java.util.Locale.forLanguageTag;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
@@ -44,6 +49,8 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
     private PersonService personService;
     @Autowired
     private VacationTypeService vacationTypeService;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void defaultsExistAfterStartup() {
@@ -150,6 +157,20 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
         final LocalDate validFrom = year.atDay(1);
 
         assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(christmas, names, FULL, validFrom, null, office));
+    }
+
+    @Test
+    void lockedClosureCannotBeLockedByAnotherTransaction() throws Exception {
+        final Long id = christmasEveId();
+
+        sut.lockCompanyClosures(List.of(id));
+
+        // the test runs in a transaction, another thread gets its own connection
+        try (ExecutorService otherThread = Executors.newSingleThreadExecutor()) {
+            final Future<?> lockByOtherTransaction = otherThread.submit(() ->
+                jdbcTemplate.queryForList("select id from company_closure where id = ? for update nowait", Long.class, id));
+            assertThatThrownBy(lockByOtherTransaction::get).hasStackTraceContaining("could not obtain lock");
+        }
     }
 
     private Long christmasEveId() {
