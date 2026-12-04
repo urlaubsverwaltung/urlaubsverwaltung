@@ -48,11 +48,10 @@
               <a
                 href="#user-applications-block"
                 th:href="@{/web/application}"
-                class="text-xl font-medium no-underline hover:text-black-almost dark:hover:text-zinc-200"
+                class="text-xl font-medium no-underline whitespace-nowrap hover:text-black-almost dark:hover:text-zinc-200"
                 th:classappend="${activeContent == 'application' || activeContent == 'sicknote' ? 'text-black-almost dark:text-zinc-200' : 'text-zinc-400 dark:text-zinc-500'}"
               >
-                <th:block th:text="#{applications.myself.waiting}" />
-                <span
+                <span th:text="#{applications.myself.waiting}" class="whitespace-normal"></span>&nbsp;<span
                   class="inline-flex items-center justify-center rounded-full bg-blue-100 text-blue-700 dark:bg-sky-400 dark:text-zinc-900 text-xs p-0.5 font-bold w-5 h-5 -translate-y-0.5"
                 >
                   <th:block th:text="${#lists.size(userApplications)}" />
@@ -68,11 +67,10 @@
               <a
                 href="#user-replacements-block"
                 th:href="@{/web/application/replacement}"
-                class="text-xl font-medium no-underline hover:text-black-almost dark:hover:text-zinc-200 gap-2"
+                class="text-xl font-medium no-underline whitespace-nowrap hover:text-black-almost dark:hover:text-zinc-200 gap-2"
                 th:classappend="${activeContent == 'replacement' ? 'text-black-almost dark:text-zinc-200' : 'text-zinc-400 dark:text-zinc-500'}"
               >
-                <th:block th:text="#{applications.holiday_replacement}" />
-                <span
+                <span th:text="#{applications.holiday_replacement}" class="whitespace-normal"></span>&nbsp;<span
                   class="inline-flex items-center justify-center rounded-full bg-blue-100 text-blue-700 dark:bg-sky-400 dark:text-zinc-900 text-xs p-0.5 font-bold w-5 h-5 -translate-y-0.5"
                 >
                   <th:block th:text="${#lists.size(applications_holiday_replacements)}" />
@@ -334,11 +332,10 @@
                 <a
                   href="#other-applications-block"
                   th:href="@{/web/application}"
-                  class="text-xl font-medium no-underline hover:text-black-almost dark:hover:text-zinc-200"
+                  class="text-xl font-medium no-underline whitespace-nowrap hover:text-black-almost dark:hover:text-zinc-200"
                   th:classappend="${activeContent == 'application' || activeContent == 'replacement' ? 'text-black-almost dark:text-zinc-200' : 'text-zinc-400 dark:text-zinc-500'}"
                 >
-                  <th:block th:text="#{applications.other.waiting}" />
-                  <span
+                  <span th:text="#{applications.other.waiting}" class="whitespace-normal"></span>&nbsp;<span
                     class="inline-flex items-center justify-center rounded-full bg-blue-100 text-blue-700 dark:bg-sky-400 dark:text-zinc-900 text-xs p-0.5 font-bold w-5 h-5 -translate-y-0.5"
                   >
                     <th:block th:text="${#lists.size(otherApplications)}" />
@@ -355,11 +352,10 @@
                 <a
                   href="#other-sicknotes-block"
                   th:href="@{/web/sicknote/submitted}"
-                  class="text-xl font-medium no-underline hover:text-black-almost dark:hover:text-zinc-200 gap-2"
+                  class="text-xl font-medium no-underline whitespace-nowrap hover:text-black-almost dark:hover:text-zinc-200 gap-2"
                   th:classappend="${activeContent == 'sicknote' ? 'text-black-almost dark:text-zinc-200' : 'text-zinc-400 dark:text-zinc-500'}"
                 >
-                  <th:block th:text="#{sicknotes.submitted}" />
-                  <span
+                  <span th:text="#{sicknotes.submitted}" class="whitespace-normal"></span>&nbsp;<span
                     class="inline-flex items-center justify-center rounded-full bg-blue-100 text-blue-700 dark:bg-sky-400 dark:text-zinc-900 text-xs p-0.5 font-bold w-5 h-5 -translate-y-0.5"
                   >
                     <th:block th:text="${#lists.size(otherSickNotes)}" />

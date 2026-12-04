@@ -9,13 +9,15 @@
         th:replace="~{fragments/section-heading::section-heading(~{::overview-heading-body}, ~{::overview-heading-actions})}"
       >
         <th:block th:ref="overview-heading-body">
-          <h1>
-            <th:block th:text="#{overview.title}"></th:block>
-            <span class="sr-only" th:text="${selectedYear}" />
-          </h1>
-          <div
-            th:replace="~{fragments/year-selector::year-selector(id='year-selection', currentYear=${currentYear}, hrefPrefix=|/web/person/${person.id}/overview?year=|, selectedYear=${selectedYear})}"
-          ></div>
+          <div class="whitespace-nowrap">
+            <h1 class="inline whitespace-normal">
+              <th:block th:text="#{overview.title}"></th:block>
+              <span class="sr-only" th:text="${selectedYear}" />
+            </h1>
+            <div
+              th:replace="~{fragments/year-selector::year-selector(id='year-selection', currentYear=${currentYear}, hrefPrefix=|/web/person/${person.id}/overview?year=|, selectedYear=${selectedYear})}"
+            ></div>
+          </div>
         </th:block>
         <th:block th:ref="overview-heading-actions">
           <a

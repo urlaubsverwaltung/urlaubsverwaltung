@@ -127,10 +127,12 @@
           th:replace="~{fragments/section-heading::section-heading(~{::applications-details-account-heading-body}, ~{})}"
         >
           <th:block th:ref="applications-details-account-heading-body">
-            <h2 th:text="#{person.account.vacation.title}">Urlaubsanspruch für</h2>
-            <div
-              th:replace="~{fragments/year-selector::year-selector(id='year-selection', currentYear=${currentYear}, hrefPrefix=|/web/application/${app.id}?year=|, selectedYear=${selectedYear})}"
-            ></div>
+            <div class="whitespace-nowrap">
+              <h2 th:text="#{person.account.vacation.title}" class="inline whitespace-normal">Urlaubsanspruch für</h2>
+              <div
+                th:replace="~{fragments/year-selector::year-selector(id='year-selection', currentYear=${currentYear}, hrefPrefix=|/web/application/${app.id}?year=|, selectedYear=${selectedYear})}"
+              ></div>
+            </div>
           </th:block>
         </div>
 
@@ -262,7 +264,7 @@
                   alt=""
                 />
               </td>
-              <td>
+              <td class="hidden @xl/main:table-cell">
                 <a
                   th:text="${departmentApplication.person.niceName}"
                   th:href="@{/web/person/__${departmentApplication.person.id}__/overview}"
@@ -271,6 +273,14 @@
                 ></a>
               </td>
               <td>
+                <p class="@xl/main:hidden mb-1">
+                  <a
+                    th:text="${departmentApplication.person.niceName}"
+                    th:href="@{/web/person/__${departmentApplication.person.id}__/overview}"
+                    class="icon-link"
+                    data-turbo="false"
+                  ></a>
+                </p>
                 <span class="flex items-center">
                   <th:block th:text="#{absence.period.for}" />
                   <th:block

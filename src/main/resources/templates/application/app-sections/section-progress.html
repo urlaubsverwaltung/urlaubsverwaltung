@@ -37,7 +37,7 @@
                   alt=""
                 />
               </td>
-              <td th:if="${comment.person != null}">
+              <td th:if="${comment.person != null}" class="hidden @xl/main:table-cell">
                 <a
                   th:text="${comment.person.niceName}"
                   th:href="@{/web/person/__${comment.person.id}__/overview}"
@@ -45,8 +45,25 @@
                   data-turbo="false"
                 ></a>
               </td>
-              <td th:if="${comment.person == null}" th:text="#{application.progress.deleted-author}"></td>
+              <td
+                th:if="${comment.person == null}"
+                th:text="#{application.progress.deleted-author}"
+                class="hidden @xl/main:table-cell"
+              ></td>
               <td>
+                <p class="@xl/main:hidden mb-1">
+                  <a
+                    th:if="${comment.person != null}"
+                    th:text="${comment.person.niceName}"
+                    th:href="@{/web/person/__${comment.person.id}__/overview}"
+                    class="icon-link"
+                    data-turbo="false"
+                  ></a>
+                  <th:block
+                    th:if="${comment.person == null}"
+                    th:text="#{application.progress.deleted-author}"
+                  ></th:block>
+                </p>
                 <p class="mb-1">
                   <th:block th:text="#{'application.progress.' + ${comment.action}}"></th:block>
                   <th:block th:if="${comment.action.name == 'APPLIED'}">

@@ -60,10 +60,12 @@
         th:replace="~{fragments/section-heading::section-heading(~{::absences-statistics-heading-body}, ~{::absences-statistics-heading-actions})}"
       >
         <th:block th:ref="absences-statistics-heading-body">
-          <h1 th:text="#{sicknotes.statistics.title}">Statistik für das Jahr</h1>
-          <div
-            th:replace="~{fragments/year-selector::year-selector(id='year-selection', currentYear=${currentYear}, hrefPrefix=|/web/sicknote/statistics?year=|, selectedYear=${selectedYearStatistics.year})}"
-          ></div>
+          <div class="whitespace-nowrap">
+            <h1 th:text="#{sicknotes.statistics.title}" class="inline whitespace-normal">Statistik für das Jahr</h1>
+            <div
+              th:replace="~{fragments/year-selector::year-selector(id='year-selection', currentYear=${currentYear}, hrefPrefix=|/web/sicknote/statistics?year=|, selectedYear=${selectedYearStatistics.year})}"
+            ></div>
+          </div>
         </th:block>
         <th:block th:ref="absences-statistics-heading-actions">
           <div th:replace="~{fragments/as-of-date::as-of-date(${selectedYearStatistics.asOfDate})}"></div>

@@ -378,7 +378,7 @@
                   />
                 </td>
 
-                <td th:if="${comment.person != null}">
+                <td th:if="${comment.person != null}" class="hidden @xl/main:table-cell">
                   <a
                     th:text="${comment.person.niceName}"
                     th:href="@{/web/person/__${comment.person.id}__/overview}"
@@ -386,9 +386,26 @@
                     data-turbo="false"
                   ></a>
                 </td>
-                <td th:if="${comment.person == null}" th:text="#{sicknote.progress.deleted-author}"></td>
+                <td
+                  th:if="${comment.person == null}"
+                  th:text="#{sicknote.progress.deleted-author}"
+                  class="hidden @xl/main:table-cell"
+                ></td>
 
                 <td>
+                  <p class="@xl/main:hidden mb-1">
+                    <a
+                      th:if="${comment.person != null}"
+                      th:text="${comment.person.niceName}"
+                      th:href="@{/web/person/__${comment.person.id}__/overview}"
+                      class="icon-link"
+                      data-turbo="false"
+                    ></a>
+                    <th:block
+                      th:if="${comment.person == null}"
+                      th:text="#{sicknote.progress.deleted-author}"
+                    ></th:block>
+                  </p>
                   <th:block th:if="${#strings.isEmpty(comment.text)}">
                     <th:block th:text="#{'sicknote.progress.' + ${comment.action}}"></th:block>
                     <th:block th:replace="~{fragments/date::date(${comment.date})}"></th:block>

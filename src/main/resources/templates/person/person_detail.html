@@ -280,10 +280,14 @@
               th:replace="~{fragments/section-heading::section-heading(~{::person-details-account-body}, ~{::person-details-account-actions})}"
             >
               <th:block th:ref="person-details-account-body">
-                <h2 th:text="#{person.account.annualVacation.title}">Urlaubsanspruch</h2>
-                <div
-                  th:replace="~{fragments/year-selector::year-selector(id='year-selection', currentYear=${currentYear}, hrefPrefix=|/web/person/${person.id}?year=|, selectedYear=${selectedYear})}"
-                ></div>
+                <div class="whitespace-nowrap">
+                  <h2 th:text="#{person.account.annualVacation.title}" class="inline whitespace-normal">
+                    Urlaubsanspruch
+                  </h2>
+                  <div
+                    th:replace="~{fragments/year-selector::year-selector(id='year-selection', currentYear=${currentYear}, hrefPrefix=|/web/person/${person.id}?year=|, selectedYear=${selectedYear})}"
+                  ></div>
+                </div>
               </th:block>
               <th:block th:ref="person-details-account-actions">
                 <a
