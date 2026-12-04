@@ -153,20 +153,11 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
             return "redirect:/web/company-closure/new";
         }
 
-        final LocalDate createFrom = Year.now(clock).atDay(1);
-        if (!form.isConfirmed()) {
-            final List<Shortfall> shortfalls = companyClosureApplicationService.shortfalls(validator.resultingEntry(form), createFrom);
-            if (!shortfalls.isEmpty()) {
-                keepFormWithShortfalls(form, shortfalls, redirectAttributes);
-                return "redirect:/web/company-closure/new";
-            }
-        }
-
         final Person signedInUser = personService.getSignedInUser();
         final Long id = companyClosureService.createCompanyClosure(form.getPeriod().toPeriod(), form.getNameByLocale(),
             form.getDayLength(), form.getValidFrom(), form.getVacationTypeId(), signedInUser);
         if (form.getVacationTypeId() != null) {
-            companyClosureApplicationService.syncEntry(id, signedInUser, createFrom);
+            companyClosureApplicationService.syncEntry(id, signedInUser, Year.now(clock).atDay(1));
         }
         redirectAttributes.addFlashAttribute("createdCompanyClosureName", form.nameFor(locale));
 
@@ -226,15 +217,6 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         final Map<Locale, String> names = form.getNameByLocale().equals(nameByLocaleOf(entry))
             ? null
             : form.getNameByLocale();
-        if (!form.isConfirmed()) {
-            final CompanyClosureEntry resulting = validator.resultingEntry(entry, form);
-            final LocalDate createFrom = givesAVersionAType(entry, resulting) ? Year.now(clock).atDay(1) : today;
-            final List<Shortfall> shortfalls = companyClosureApplicationService.shortfalls(resulting, createFrom);
-            if (!shortfalls.isEmpty()) {
-                keepFormWithShortfalls(form, shortfalls, redirectAttributes);
-                return "redirect:/web/company-closure/%d/edit".formatted(entry.id());
-            }
-        }
         final Person signedInUser = personService.getSignedInUser();
         companyClosureService.updateCompanyClosure(entry.id(), changesByOldValidFrom, newVersion, names, signedInUser);
         syncApplications(entry, getEntry(entry.id()), signedInUser);
@@ -253,12 +235,61 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     }
 
     /**
-     * The form is shown again with the persons that get too few vacation days, saving it with {@code confirmed} goes on.
+     * Renders the impact of the new closure of the form while it is filled in: the persons whose vacation days do not
+     * suffice for it. Saving still creates their applications.
      */
-    private static void keepFormWithShortfalls(CompanyClosureFormDto form, List<Shortfall> shortfalls, RedirectAttributes redirectAttributes) {
-        form.setConfirmed(false);
-        redirectAttributes.addFlashAttribute(COMPANY_CLOSURE, form);
-        redirectAttributes.addFlashAttribute("shortfalls", shortfalls.stream().map(CompanyClosureShortfallDto::of).toList());
+    @PreAuthorize(IS_BOSS_OR_OFFICE)
+    @GetMapping("/new/impact")
+    public String newCompanyClosureImpact(@ModelAttribute(COMPANY_CLOSURE) CompanyClosureFormDto form, BindingResult errors, Model model) {
+
+        validator.validateNew(form, errors);
+        if (!isValidApartFromNames(errors)) {
+            return impactFragment("company-closure.impact.incomplete", List.of(), model);
+        }
+
+        return impactFragment(validator.resultingEntry(form), Year.now(clock).atDay(1), model);
+    }
+
+    /**
+     * Renders the impact of the changes of the form while it is filled in: the persons whose vacation days do not
+     * suffice for the closure. Saving still creates their applications.
+     */
+    @PreAuthorize(IS_BOSS_OR_OFFICE)
+    @GetMapping("/{id}/edit/impact")
+    public String editCompanyClosureImpact(@PathVariable("id") Long id,
+                                           @ModelAttribute(COMPANY_CLOSURE) CompanyClosureFormDto form, BindingResult errors,
+                                           Model model) {
+
+        final CompanyClosureEntry entry = getEntry(id);
+        validator.validateEdit(entry, form, errors);
+        if (!isValidApartFromNames(errors)) {
+            return impactFragment("company-closure.impact.incomplete", List.of(), model);
+        }
+
+        final CompanyClosureEntry resulting = validator.resultingEntry(entry, form);
+        final LocalDate createFrom = givesAVersionAType(entry, resulting) ? Year.now(clock).atDay(1) : LocalDate.now(clock);
+        return impactFragment(resulting, createFrom, model);
+    }
+
+    /**
+     * The names do not change the days a closure needs, the impact is shown before they are entered.
+     */
+    private static boolean isValidApartFromNames(BindingResult errors) {
+        return errors.getErrorCount() == errors.getFieldErrorCount("names");
+    }
+
+    private String impactFragment(CompanyClosureEntry resulting, LocalDate createFrom, Model model) {
+        if (!hasType(resulting)) {
+            return impactFragment("company-closure.impact.noType", List.of(), model);
+        }
+        final List<Shortfall> shortfalls = companyClosureApplicationService.shortfalls(resulting, createFrom);
+        return impactFragment(shortfalls.isEmpty() ? "company-closure.impact.enough" : "company-closure.shortfalls.hint", shortfalls, model);
+    }
+
+    private static String impactFragment(String messageKey, List<Shortfall> shortfalls, Model model) {
+        model.addAttribute("impactMessage", messageKey);
+        model.addAttribute("shortfalls", shortfalls.stream().map(CompanyClosureShortfallDto::of).toList());
+        return FORM_VIEW + "::impact";
     }
 
     private void addEditModel(Model model, CompanyClosureEntry entry, Locale locale) {

@@ -194,16 +194,16 @@ class CompanyClosureFormValidator implements Validator {
      */
     void validateNew(CompanyClosureFormDto form, Errors errors) {
 
-        validate(form, errors);
-        if (errors.hasErrors()) {
-            return;
+        validateVersion("", form.getPeriod(), form.getDayLength(), form.getVacationTypeId(), null, form.getValidFrom(), errors);
+        // the names do not change the resulting closure, so its checks run without them, e.g. for the impact
+        if (!errors.hasErrors()) {
+            final CompanyClosureEntry stored = new CompanyClosureEntry(null, locale -> "", Map.of(), List.of());
+            final CompanyClosureEntry resulting = resultingEntry(form);
+            validateNoOverlap(resulting, ATTRIBUTE_PERIOD, errors);
+            validateNoCompanyWideBlackoutPeriod(stored, resulting, errors);
+            validateVacationTypeNotBlocked(stored, resulting, ATTRIBUTE_VACATION_TYPE_ID, errors);
         }
-
-        final CompanyClosureEntry stored = new CompanyClosureEntry(null, locale -> "", Map.of(), List.of());
-        final CompanyClosureEntry resulting = resultingEntry(form);
-        validateNoOverlap(resulting, ATTRIBUTE_PERIOD, errors);
-        validateNoCompanyWideBlackoutPeriod(stored, resulting, errors);
-        validateVacationTypeNotBlocked(stored, resulting, ATTRIBUTE_VACATION_TYPE_ID, errors);
+        validateNames(form, errors);
     }
 
     /**

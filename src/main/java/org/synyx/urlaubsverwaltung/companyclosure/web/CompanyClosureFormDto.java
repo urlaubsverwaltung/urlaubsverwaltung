@@ -50,19 +50,6 @@ public class CompanyClosureFormDto implements Serializable {
      * the versions of an existing closure day that have not started yet, the latest first
      */
     private List<CompanyClosureVersionFormDto> versions = new ArrayList<>();
-    /**
-     * the user saw the persons with too few vacation days and saves anyway
-     */
-    private boolean confirmed;
-
-    public boolean isConfirmed() {
-        return confirmed;
-    }
-
-    public void setConfirmed(boolean confirmed) {
-        this.confirmed = confirmed;
-    }
-
     public CompanyClosurePeriodFormDto getPeriod() {
         return period;
     }

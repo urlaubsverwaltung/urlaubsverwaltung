@@ -461,39 +461,21 @@ class CompanyClosureViewControllerTest {
     }
 
     @Test
-    void unconfirmedSaveWithShortfallShowsHint() throws Exception {
+    void editImpactShowsShortfalls() throws Exception {
         final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1), 42L));
         final CompanyClosureEntry christmasEve = new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions);
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(christmasEve));
         final Shortfall shortfall = new Shortfall(SIGNED_IN_USER, 2026, BigDecimal.ONE, BigDecimal.ZERO);
         when(companyClosureApplicationService.shortfalls(any(CompanyClosureEntry.class), eq(TODAY))).thenReturn(List.of(shortfall));
 
-        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Weihnachten", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", CHRISTMAS_EVE)
+        perform(withPeriod(withNames(get("/web/company-closure/1/edit/impact"), "Weihnachten", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", CHRISTMAS_EVE)
             .param("dayLength", "FULL")
             .param("vacationTypeId", "42")
             .param("validFrom", ""))
-            .andExpect(redirectedUrl("/web/company-closure/1/edit"))
-            .andExpect(flash().attribute("shortfalls", List.of(CompanyClosureShortfallDto.of(shortfall))));
-
-        verify(companyClosureService, never()).updateCompanyClosure(any(), any(), any(), any(), any());
-    }
-
-    @Test
-    void confirmedSaveWithShortfallSaves() throws Exception {
-        when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
-        final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1), 42L));
-        final CompanyClosureEntry christmasEve = new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions);
-        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(christmasEve));
-
-        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Weihnachten", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", CHRISTMAS_EVE)
-            .param("dayLength", "FULL")
-            .param("vacationTypeId", "42")
-            .param("validFrom", "")
-            .param("confirmed", "true"))
-            .andExpect(redirectedUrl("/web/company-closure"));
-
-        verify(companyClosureApplicationService, never()).shortfalls(any(), any());
-        verify(companyClosureApplicationService).syncEntry(1L, SIGNED_IN_USER, TODAY);
+            .andExpect(status().isOk())
+            .andExpect(view().name("companyclosure/company_closure_form::impact"))
+            .andExpect(model().attribute("impactMessage", "company-closure.shortfalls.hint"))
+            .andExpect(model().attribute("shortfalls", List.of(CompanyClosureShortfallDto.of(shortfall))));
     }
 
     @Test
@@ -530,21 +512,45 @@ class CompanyClosureViewControllerTest {
     }
 
     @Test
-    void unconfirmedCreateWithShortfallShowsHint() throws Exception {
+    void newImpactShowsShortfallsBeforeTheNamesAreEntered() throws Exception {
         final VacationType<?> holiday = ProvidedVacationType.builder(messageSource()).id(42L).category(HOLIDAY).build();
         when(vacationTypeService.getById(42L)).thenReturn(Optional.of(holiday));
         givenChristmasEve();
         final Shortfall shortfall = new Shortfall(SIGNED_IN_USER, 2026, BigDecimal.ONE, BigDecimal.ZERO);
         when(companyClosureApplicationService.shortfalls(any(CompanyClosureEntry.class), eq(LocalDate.of(2026, JANUARY, 1)))).thenReturn(List.of(shortfall));
 
-        perform(withPeriod(withNames(post("/web/company-closure/new"), "Brückentag", "", "", ""), "", BETWEEN_THE_YEARS)
+        perform(withPeriod(withNames(get("/web/company-closure/new/impact"), "", "", "", ""), "", BETWEEN_THE_YEARS)
             .param("dayLength", "FULL")
             .param("vacationTypeId", "42")
             .param("validFrom", "06.11.2026"))
-            .andExpect(redirectedUrl("/web/company-closure/new"))
-            .andExpect(flash().attribute("shortfalls", List.of(CompanyClosureShortfallDto.of(shortfall))));
+            .andExpect(status().isOk())
+            .andExpect(model().attribute("impactMessage", "company-closure.shortfalls.hint"))
+            .andExpect(model().attribute("shortfalls", List.of(CompanyClosureShortfallDto.of(shortfall))));
+    }
 
-        verify(companyClosureService, never()).createCompanyClosure(any(), any(), any(), any(), any(), any());
+    @Test
+    void newImpactWithoutTypeCreatesNoApplications() throws Exception {
+        givenChristmasEve();
+
+        perform(withPeriod(withNames(get("/web/company-closure/new/impact"), "Brückentag", "", "", ""), "", BETWEEN_THE_YEARS)
+            .param("dayLength", "FULL")
+            .param("validFrom", "06.11.2026"))
+            .andExpect(status().isOk())
+            .andExpect(model().attribute("impactMessage", "company-closure.impact.noType"))
+            .andExpect(model().attribute("shortfalls", List.of()));
+
+        verify(companyClosureApplicationService, never()).shortfalls(any(), any());
+    }
+
+    @Test
+    void newImpactOfAnIncompleteFormIsIncomplete() throws Exception {
+        perform(get("/web/company-closure/new/impact")
+            .param("dayLength", "FULL")
+            .param("validFrom", "06.11.2026"))
+            .andExpect(status().isOk())
+            .andExpect(model().attribute("impactMessage", "company-closure.impact.incomplete"));
+
+        verify(companyClosureApplicationService, never()).shortfalls(any(), any());
     }
 
     @Test

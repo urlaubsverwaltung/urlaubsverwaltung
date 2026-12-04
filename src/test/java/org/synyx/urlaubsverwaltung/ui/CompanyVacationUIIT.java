@@ -88,12 +88,6 @@ class CompanyVacationUIIT {
         formPage.vacationType("Betriebsurlaub");
         formPage.save();
 
-        // other persons of the shared database may lack days, the hint is not what this test is about
-        page.locator(".company-closure-list").or(formPage.saveAnywayButton()).waitFor();
-        if (formPage.saveAnywayButton().isVisible()) {
-            formPage.saveAnywayButton().click();
-        }
-
         assertThat(page).hasURL(CompanyClosureOverviewPage.url(port));
         assertThat(overviewPage.closureDays()).containsText("Betriebsurlaub Frühjahr");
 

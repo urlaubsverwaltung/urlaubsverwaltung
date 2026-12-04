@@ -47,3 +47,29 @@ document.addEventListener("input", (event) => {
 });
 document.addEventListener("turbo:render", offerHalfDaysOfAllPeriods);
 offerHalfDaysOfAllPeriods();
+
+// like the impact of a blackout period, the persons with too few vacation days for the closure of the form are shown
+// while it is filled in. the frame is looked up each time, the page may have been morphed.
+function loadImpact(changedDate) {
+  const frame = document.querySelector("[data-company-closure-impact]");
+  const parameters = new URLSearchParams(new FormData(frame.closest("form")));
+  // the csrf token must not end up in a url
+  parameters.delete("_csrf");
+  if (changedDate) {
+    // duet-date-picker renders the new value into its hidden input only after the event
+    parameters.set(changedDate.name, changedDate.value);
+  }
+  frame.setAttribute("src", `${frame.dataset.src}?${parameters}`);
+}
+
+document.addEventListener("change", (event) => {
+  // a date is taken from the duetChange event, its hidden input still holds the old value on change
+  if (!event.target.closest("duet-date-picker")) {
+    loadImpact();
+  }
+});
+document.addEventListener("duetChange", (event) =>
+  loadImpact({ name: event.target.getAttribute("name"), value: event.detail.value }),
+);
+document.addEventListener("turbo:render", () => loadImpact());
+loadImpact();
