@@ -33,7 +33,9 @@ public interface CompanyClosureApplicationService {
      * Syncs the applications of one person for all closures with an absence type. Does nothing for an inactive person.
      *
      * @param createFrom first day to create missing applications for
-     * @param cancelFrom first day to cancel applications that no longer match
+     * @param cancelFrom first day to cancel applications that no longer match. Before the current year, e.g. the start
+     *                   of a sick note entered after the new year, it also shrinks the applications of the occurrence
+     *                   containing it, without creating days there.
      */
     void syncPerson(Person person, LocalDate createFrom, LocalDate cancelFrom);
 

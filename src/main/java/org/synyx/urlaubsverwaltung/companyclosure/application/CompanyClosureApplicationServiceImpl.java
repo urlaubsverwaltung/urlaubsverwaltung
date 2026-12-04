@@ -321,8 +321,9 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     }
 
     /**
-     * Plans the applications of the occurrences of the current and the next year without executing them. All data is
-     * loaded once for all persons.
+     * Plans the applications of the occurrences of the current and the next year without executing them, also of the
+     * occurrence containing {@code cancelFrom} if it lies before the current year. All data is loaded once for all
+     * persons.
      */
     private Plans plans(List<CompanyClosureEntry> entries, List<Person> persons, LocalDate createFrom, LocalDate cancelFrom) {
         if (entries.isEmpty() || persons.isEmpty()) {
@@ -330,7 +331,10 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         }
 
         final int currentYear = Year.now(clock).getValue();
-        final LocalDate from = Year.of(currentYear).atDay(1);
+        final LocalDate startOfYear = Year.of(currentYear).atDay(1);
+        // a sick note of an earlier year also changes the applications of the occurrence it falls into, they are only
+        // shrunk: no day before createFrom is created outside a linked application
+        final LocalDate from = cancelFrom.isBefore(startOfYear) ? cancelFrom : startOfYear;
         final Map<Long, LocalDate> lastDayByClosureId = entries.stream()
             .collect(toMap(CompanyClosureEntry::id, entry -> lastDayOfOccurrence(entry, currentYear + 1)));
         final LocalDate to = lastDayByClosureId.values().stream().max(naturalOrder()).orElseThrow();
@@ -345,7 +349,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
             accounts.addAll(accountService.getHolidaysAccount(year, persons));
         }
         final Map<Person, List<Account>> accountsByPerson = accounts.stream().collect(groupingBy(Account::getPerson));
-        final Map<Long, List<CompanyClosureExceptionEntity>> exceptionsByPersonId = companyClosureExceptionRepository.findByOccurrenceYearGreaterThanEqual(currentYear).stream()
+        final Map<Long, List<CompanyClosureExceptionEntity>> exceptionsByPersonId = companyClosureExceptionRepository.findByOccurrenceYearGreaterThanEqual(from.getYear()).stream()
             .collect(groupingBy(CompanyClosureExceptionEntity::getPersonId));
         final Map<Long, VacationType<?>> vacationTypeById = vacationTypeService.getAllVacationTypes().stream()
             .collect(toMap(VacationType::getId, Function.identity()));
@@ -357,12 +361,13 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
 
         final List<PersonPlan> personPlans = new ArrayList<>();
         for (CompanyClosureEntry entry : entries) {
+            final int firstOccurrenceYear = from.isBefore(startOfYear) ? entry.occurrenceYear(from) : currentYear;
             for (Person person : persons) {
                 final WorkingTimeCalendar calendar = calendarByPerson.get(person);
                 final Function<LocalDate, DayLength> workDayLength = date -> workDayLength(calendar, entry, date);
                 final List<Application> applications = applicationsByPerson.getOrDefault(person, List.of());
                 final List<Application> linked = applications.stream()
-                    .filter(application -> isLinkedInWindow(application, entry, currentYear))
+                    .filter(application -> isLinkedInWindow(application, entry, firstOccurrenceYear))
                     .toList();
                 final Map<LocalDate, DayLength> ownDays = ownDays(entry, applications, sickNotesByPerson.getOrDefault(person, List.of()));
                 final List<PersonActivePeriod> activePeriods = activePeriodsByPersonId.getOrDefault(person.getIdAsPersonId(), List.of());
@@ -373,7 +378,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
                     .collect(toSet());
 
                 final List<PlannedRun> wanted = CompanyVacationPlanner.wantedRuns(entry, from, lastDayByClosureId.get(entry.id()), workDayLength, coverage::on, exceptedYears).stream()
-                    .filter(run -> entry.occurrenceYear(run.start()) >= currentYear)
+                    .filter(run -> entry.occurrenceYear(run.start()) >= firstOccurrenceYear)
                     .filter(run -> vacationTypeById.get(run.vacationTypeId()).isOfCategory(HOLIDAY))
                     .toList();
                 final List<LinkedApplication> existing = linked.stream().map(CompanyClosureApplicationServiceImpl::toLinked).toList();
@@ -436,10 +441,10 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     }
 
     /**
-     * Applications of earlier occurrences are left alone, e.g. the new year days of the last one.
+     * Applications of occurrences before the first one are left alone, e.g. the new year days of the last one.
      */
-    private static boolean isLinkedInWindow(Application application, CompanyClosureEntry entry, int currentYear) {
-        return isLinked(entry, application) && entry.occurrenceYear(application.getStartDate()) >= currentYear;
+    private static boolean isLinkedInWindow(Application application, CompanyClosureEntry entry, int firstOccurrenceYear) {
+        return isLinked(entry, application) && entry.occurrenceYear(application.getStartDate()) >= firstOccurrenceYear;
     }
 
     /**
