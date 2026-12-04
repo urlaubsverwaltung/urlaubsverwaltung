@@ -561,6 +561,17 @@ class CompanyClosureFormValidatorTest {
     }
 
     @Test
+    void acceptsStartedVersionKeepingItsTypeThatIsNoLongerOfCategoryHoliday() {
+        // the kept type is not looked up, the vacation type service knows no type of category holiday with id 42
+        final CompanyClosureEntry entry = typedChristmasEveFrom(LocalDate.of(2026, JANUARY, 1));
+        final CompanyClosureFormDto form = formMovingVersion(LocalDate.of(2026, JANUARY, 1), FULL, LocalDate.of(2026, JANUARY, 1));
+        form.getVersions().getFirst().setVacationTypeId(42L);
+        form.setVacationTypeId(42L);
+
+        assertThat(validateEditAsEntered(entry, form).hasErrors()).isFalse();
+    }
+
+    @Test
     void acceptsTypeRemovedFromPlannedVersion() {
         final CompanyClosureFormDto form = unchangedPlannedTypedVersionForm(42L);
         form.getVersions().getFirst().setVacationTypeId(null);
@@ -654,7 +665,6 @@ class CompanyClosureFormValidatorTest {
 
     @Test
     void acceptsUnchangedTypedDayInsideCompanyWideBlackout() {
-        givenType(42L, HOLIDAY);
         coveringChristmasEve2027(true);
 
         final Errors errors = validateEditAsEntered(plannedTypedChristmasEve(42L), unchangedPlannedTypedVersionForm(42L));
