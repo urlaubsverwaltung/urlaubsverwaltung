@@ -75,6 +75,27 @@ public interface ApplicationInteractionService {
     Application directCancel(Application application, Person canceller, Optional<String> comment);
 
     /**
+     * Allows an application of a company closure. Sends no mails.
+     *
+     * @param application for leave
+     * @param applier     that allows the application
+     * @param comment     text of the comment
+     * @return the allowed application for leave
+     */
+    Application allowForCompanyClosure(Application application, Person applier, String comment);
+
+    /**
+     * Cancels an application of a company closure, keeping the link. Sends no mails and publishes no
+     * {@link ApplicationOfCompanyClosureCancelledEvent}.
+     *
+     * @param application for leave
+     * @param canceller   that cancels the application
+     * @param comment     text of the comment
+     * @return the cancelled application for leave
+     */
+    Application cancelForCompanyClosure(Application application, Person canceller, String comment);
+
+    /**
      * Decline a cancellation request
      *
      * @param application to cancel the cancellation request

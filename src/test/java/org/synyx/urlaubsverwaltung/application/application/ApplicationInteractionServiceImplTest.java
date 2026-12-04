@@ -51,6 +51,7 @@ import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
@@ -98,6 +99,74 @@ class ApplicationInteractionServiceImplTest {
     void setUp() {
         sut = new ApplicationInteractionServiceImpl(applicationService, commentService, accountInteractionService,
             applicationMailService, departmentService, new ApplicationForLeavePermissionEvaluator(departmentService), clock, applicationEventPublisher);
+    }
+
+    // COMPANY CLOSURE -------------------------------------------------------------------------------------------------
+    @Test
+    void allowForCompanyClosureSendsNoMail() {
+
+        final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        final Person applier = new Person("office", "Office", "Orlanda", "office@example.org");
+        final Application application = getDummyApplication(person);
+        application.setStartDate(LocalDate.of(2026, DECEMBER, 27));
+        application.setEndDate(LocalDate.of(2026, DECEMBER, 31));
+        when(applicationService.save(application)).thenReturn(application);
+
+        final Application saved = sut.allowForCompanyClosure(application, applier, "Betriebsurlaub");
+
+        assertThat(saved.getStatus()).isEqualTo(ALLOWED);
+        assertThat(saved.getApplier()).isEqualTo(applier);
+        assertThat(saved.getBoss()).isEqualTo(applier);
+        assertThat(saved.getApplicationDate()).isEqualTo(LocalDate.now(UTC));
+        verifyNoInteractions(applicationMailService);
+        verify(commentService).create(application, ApplicationCommentAction.ALLOWED_DIRECTLY, of("Betriebsurlaub"), applier);
+        verify(accountInteractionService).updateRemainingVacationDays(2026, person);
+        verify(applicationEventPublisher).publishEvent(any(ApplicationAllowedEvent.class));
+    }
+
+    @Test
+    void cancelForCompanyClosureSendsNoMailAndNoExceptionEvent() {
+
+        final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        final Person canceller = new Person("office", "Office", "Orlanda", "office@example.org");
+        final Application application = getDummyApplication(person);
+        application.setStatus(ALLOWED);
+        application.setCompanyClosureId(1L);
+        when(applicationService.save(application)).thenReturn(application);
+
+        final Application saved = sut.cancelForCompanyClosure(application, canceller, "Betriebsurlaub entfaellt");
+
+        assertThat(saved.getStatus()).isEqualTo(ApplicationStatus.CANCELLED);
+        assertThat(saved.getCanceller()).isEqualTo(canceller);
+        assertThat(saved.getCancelDate()).isEqualTo(LocalDate.now(UTC));
+        assertThat(saved.getCompanyClosureId()).isEqualTo(1L);
+        verifyNoInteractions(applicationMailService);
+        verify(commentService).create(application, CANCELLED, of("Betriebsurlaub entfaellt"), canceller);
+        verify(accountInteractionService).updateRemainingVacationDays(2013, person);
+
+        final ArgumentCaptor<Object> events = ArgumentCaptor.forClass(Object.class);
+        verify(applicationEventPublisher).publishEvent(events.capture());
+        assertThat(events.getAllValues()).hasSize(1).first().isInstanceOf(ApplicationCancelledEvent.class);
+    }
+
+    @Test
+    void cancelOfLinkedApplicationPublishesExceptionEvent() {
+
+        final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        final Person office = new Person("office", "Office", "Orlanda", "office@example.org");
+        office.setPermissions(asList(USER, OFFICE));
+        final Application application = getDummyApplication(person);
+        application.setStatus(ALLOWED);
+        application.setCompanyClosureId(1L);
+        when(applicationService.save(application)).thenReturn(application);
+        when(commentService.create(application, CANCELLED, of("Foo"), office))
+            .thenReturn(new ApplicationComment(1L, Instant.now(clock), application, ApplicationCommentAction.CANCELLED, office, ""));
+
+        sut.cancel(application, office, of("Foo"));
+
+        final ArgumentCaptor<Object> events = ArgumentCaptor.forClass(Object.class);
+        verify(applicationEventPublisher, times(2)).publishEvent(events.capture());
+        assertThat(events.getAllValues()).contains(new ApplicationOfCompanyClosureCancelledEvent(application));
     }
 
     // APPLY FOR LEAVE -------------------------------------------------------------------------------------------------
@@ -906,6 +975,31 @@ class ApplicationInteractionServiceImplTest {
         assertThat(event.application()).isEqualTo(applicationForLeave);
         assertThat(event.createdAt()).isBeforeOrEqualTo(Instant.now());
         assertThat(event.id()).isNotNull();
+    }
+
+    @Test
+    void ensureCancellingAnApplicationOfACompanyClosureDoesNotInformColleagues() {
+
+        final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setPermissions(asList(USER, OFFICE));
+
+        final Optional<String> comment = of("arbeitet durch");
+
+        final Application applicationForLeave = getDummyApplication(person);
+        applicationForLeave.setStatus(ALLOWED);
+        applicationForLeave.setCompanyClosureId(1L);
+        when(applicationService.save(applicationForLeave)).thenReturn(applicationForLeave);
+
+        final ApplicationComment applicationComment = new ApplicationComment(
+            1L, Instant.now(clock), applicationForLeave, ApplicationCommentAction.ALLOWED, person, "");
+        when(commentService.create(applicationForLeave, CANCELLED, comment, person)).thenReturn(applicationComment);
+
+        sut.cancel(applicationForLeave, person, comment);
+
+        assertThat(applicationForLeave.getStatus()).isEqualTo(ApplicationStatus.CANCELLED);
+        // colleagues were never told about the application, it was created silently
+        verify(applicationMailService).sendCancelledConfirmationByManagement(applicationForLeave, applicationComment);
+        verify(applicationMailService, never()).sendCancelledToColleagues(any());
     }
 
     @Test

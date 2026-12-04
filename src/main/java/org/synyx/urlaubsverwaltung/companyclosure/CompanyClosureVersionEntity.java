@@ -57,6 +57,10 @@ public class CompanyClosureVersionEntity extends AbstractTenantAwareEntity {
     @Column(name = "valid_from")
     private LocalDate validFrom;
 
+    @Nullable
+    @Column(name = "vacation_type_id")
+    private Long vacationTypeId;
+
     /**
      * The last change by a person, {@code null} for rows nobody changed yet, e.g. the defaults or the ones migrated
      * from the settings. Keeps only the last change until the whole history is recorded.
@@ -115,6 +119,15 @@ public class CompanyClosureVersionEntity extends AbstractTenantAwareEntity {
     }
 
     @Nullable
+    public Long getVacationTypeId() {
+        return vacationTypeId;
+    }
+
+    public void setVacationTypeId(@Nullable Long vacationTypeId) {
+        this.vacationTypeId = vacationTypeId;
+    }
+
+    @Nullable
     public Instant getLastModifiedAt() {
         return lastModifiedAt;
     }
@@ -141,6 +154,7 @@ public class CompanyClosureVersionEntity extends AbstractTenantAwareEntity {
             ", end=" + endDayOfMonth + "." + endMonth + "." +
             ", dayLength=" + dayLength +
             ", validFrom=" + validFrom +
+            ", vacationTypeId=" + vacationTypeId +
             '}';
     }
 

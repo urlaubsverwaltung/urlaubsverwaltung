@@ -602,7 +602,7 @@ class SickNoteViewController implements HasLaunchpad, HasPersonSearch {
         } else {
             vacationTypes = vacationTypeService.getActiveVacationTypesWithoutCategory(OVERTIME);
         }
-        return vacationTypes;
+        return vacationTypes.stream().filter(vacationType -> !vacationType.isCompanyVacation()).toList();
     }
 
     private void addVacationTypeColorsToModel(Model model) {

@@ -77,7 +77,10 @@ public class OverlapService {
         final LocalDate startDate = sickNote.getStartDate();
         final LocalDate endDate = sickNote.getEndDate();
 
-        final List<Application> applications = getRelevantApplicationsForLeave(person, startDate, endDate, sickNote.getDayLength());
+        // the days of a company closure are replaced by the sick note, not blocked by it
+        final List<Application> applications = getRelevantApplicationsForLeave(person, startDate, endDate, sickNote.getDayLength()).stream()
+            .filter(application -> application.getCompanyClosureId() == null)
+            .toList();
 
         List<SickNote> sickNotes = getRelevantSickNotes(person, startDate, endDate, sickNote.getDayLength());
         if (sickNote.getId() != null) {

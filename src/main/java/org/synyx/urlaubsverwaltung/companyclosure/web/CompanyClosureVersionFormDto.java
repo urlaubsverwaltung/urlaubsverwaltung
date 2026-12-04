@@ -1,5 +1,6 @@
 package org.synyx.urlaubsverwaltung.companyclosure.web;
 
+import jakarta.annotation.Nullable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.period.DayLength;
@@ -23,6 +24,8 @@ public class CompanyClosureVersionFormDto implements Serializable {
     private LocalDate originalValidFrom;
     private CompanyClosurePeriodFormDto period = new CompanyClosurePeriodFormDto();
     private DayLength dayLength;
+    @Nullable
+    private Long vacationTypeId;
     @DateTimeFormat(pattern = DD_MM_YYYY, fallbackPatterns = {D_M_YY, D_M_YYYY, ISO_DATE})
     private LocalDate validFrom;
 
@@ -34,6 +37,7 @@ public class CompanyClosureVersionFormDto implements Serializable {
         this.originalValidFrom = version.validFrom();
         this.period = new CompanyClosurePeriodFormDto(version.period());
         this.dayLength = version.dayLength();
+        this.vacationTypeId = version.vacationTypeId();
         this.validFrom = version.validFrom();
     }
 
@@ -61,6 +65,15 @@ public class CompanyClosureVersionFormDto implements Serializable {
         this.dayLength = dayLength;
     }
 
+    @Nullable
+    public Long getVacationTypeId() {
+        return vacationTypeId;
+    }
+
+    public void setVacationTypeId(@Nullable Long vacationTypeId) {
+        this.vacationTypeId = vacationTypeId;
+    }
+
     public LocalDate getValidFrom() {
         return validFrom;
     }
@@ -77,11 +90,11 @@ public class CompanyClosureVersionFormDto implements Serializable {
      * @return the version as entered, its period {@code null} while it is incomplete
      */
     public CompanyClosureVersion toVersion() {
-        return new CompanyClosureVersion(period.toPeriod(), dayLength, validFrom);
+        return new CompanyClosureVersion(period.toPeriod(), dayLength, validFrom, vacationTypeId);
     }
 
     /**
-     * @return whether period, day length or "valid from" differ from the version as it was shown
+     * @return whether period, day length, absence type or "valid from" differ from the version as it was shown
      */
     public boolean isChanged(CompanyClosureVersion original) {
         return !original.equals(toVersion());

@@ -69,6 +69,14 @@ public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale
     }
 
     /**
+     * @return the id of the absence type of the version valid at the given date, empty without one. Like
+     * {@link #dayLengthAt(LocalDate)} regardless of whether the date is in its period.
+     */
+    public Optional<Long> vacationTypeIdAt(LocalDate date) {
+        return versionAt(date).map(CompanyClosureVersion::vacationTypeId);
+    }
+
+    /**
      * The version valid at the date decides each day on its own, so a version from 1 January changes the days of a
      * period over the new year from 1 January on and keeps the days before.
      *
@@ -80,6 +88,35 @@ public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale
             .filter(version -> version.period().contains(date))
             .map(CompanyClosureVersion::dayLength)
             .orElse(ZERO);
+    }
+
+    /**
+     * @return the id of the absence type of the version valid at the given date, empty if the day is not in its period
+     * or the version has no type
+     */
+    public Optional<Long> vacationTypeIdOn(LocalDate date) {
+        if (dayLengthOn(date) == ZERO) {
+            return Optional.empty();
+        }
+        return versionAt(date).map(CompanyClosureVersion::vacationTypeId);
+    }
+
+    /**
+     * @return {@link DayLength#ZERO} for a typed day, its days are given as vacation instead of closed. Otherwise
+     * {@link #dayLengthOn(LocalDate)}.
+     */
+    public DayLength closedDayLengthOn(LocalDate date) {
+        return vacationTypeIdOn(date).isPresent() ? ZERO : dayLengthOn(date);
+    }
+
+    /**
+     * @return the year in which the occurrence of the closure containing the date started: the year before for a date
+     * in the new year part of a period over the new year, the year of the date otherwise
+     */
+    public int occurrenceYear(LocalDate date) {
+        final CompanyClosurePeriod period = periodAt(date);
+        final boolean inNewYearPart = period.crossesNewYear() && !date.isAfter(period.end().atYear(date.getYear()));
+        return inNewYearPart ? date.getYear() - 1 : date.getYear();
     }
 
     /**

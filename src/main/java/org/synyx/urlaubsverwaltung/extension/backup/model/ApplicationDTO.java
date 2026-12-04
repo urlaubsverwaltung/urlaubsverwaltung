@@ -1,5 +1,6 @@
 package org.synyx.urlaubsverwaltung.extension.backup.model;
 
+import jakarta.annotation.Nullable;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationEntity;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationStatus;
 import org.synyx.urlaubsverwaltung.application.application.HolidayReplacementEntity;
@@ -23,9 +24,10 @@ public record ApplicationDTO(Long id, String personExternalId, String applierExt
                              ApplicationStatusDTO applicationStatus, boolean teamInformed, Duration hours,
                              LocalDate upcomingHolidayReplacementNotificationSend,
                              LocalDate upcomingApplicationsReminderSend,
-                             List<ApplicationCommentDTO> applicationComments) {
+                             List<ApplicationCommentDTO> applicationComments,
+                             @Nullable Long companyClosureId) {
 
-    public ApplicationEntity toApplicationEntity(VacationTypeEntity vacationType, Person person, Person applier, Person boss, Person canceller, List<HolidayReplacementEntity> holidayReplacements) {
+    public ApplicationEntity toApplicationEntity(VacationTypeEntity vacationType, Person person, Person applier, Person boss, Person canceller, List<HolidayReplacementEntity> holidayReplacements, @Nullable Long restoredCompanyClosureId) {
         final ApplicationEntity applicationEntity = new ApplicationEntity();
         applicationEntity.setPerson(person);
         applicationEntity.setApplier(applier);
@@ -50,6 +52,7 @@ public record ApplicationDTO(Long id, String personExternalId, String applierExt
         applicationEntity.setHours(this.hours());
         applicationEntity.setUpcomingHolidayReplacementNotificationSend(this.upcomingHolidayReplacementNotificationSend());
         applicationEntity.setUpcomingApplicationsReminderSend(this.upcomingApplicationsReminderSend());
+        applicationEntity.setCompanyClosureId(restoredCompanyClosureId);
         return applicationEntity;
     }
 }

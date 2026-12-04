@@ -3,8 +3,11 @@ package org.synyx.urlaubsverwaltung.companyclosure;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 import org.synyx.urlaubsverwaltung.SingleTenantTestContainersBase;
+import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
+import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 
@@ -14,14 +17,19 @@ import java.time.Year;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
+import static java.time.Month.JULY;
 import static java.util.Locale.ENGLISH;
 import static java.util.Locale.GERMAN;
 import static java.util.Locale.forLanguageTag;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
@@ -39,6 +47,10 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
     private CompanyClosureVersionRepository companyClosureVersionRepository;
     @Autowired
     private PersonService personService;
+    @Autowired
+    private VacationTypeService vacationTypeService;
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
 
     @Test
     void defaultsExistAfterStartup() {
@@ -112,13 +124,28 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
         sut.updateCompanyClosure(newYearsEveId(), Map.of(), new CompanyClosureVersion(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 31)), ZERO, year.atDay(1)), null, office);
 
         final CompanyClosurePeriod betweenTheYears = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 27), MonthDay.of(JANUARY, 6));
-        sut.createCompanyClosure(betweenTheYears, Map.of(GERMAN, "Zwischen den Jahren"), FULL, year.atDay(1), office);
+        sut.createCompanyClosure(betweenTheYears, Map.of(GERMAN, "Zwischen den Jahren"), FULL, year.atDay(1), null, office);
 
         final LocalDate from = year.atMonthDay(MonthDay.of(DECEMBER, 25));
         final LocalDate to = year.plusYears(1).atMonthDay(MonthDay.of(JANUARY, 10));
         assertThat(sut.getCompanyClosures(from, to))
             .extracting(CompanyClosure::date)
             .containsExactlyElementsOf(from.plusDays(2).datesUntil(to.minusDays(3)).toList());
+    }
+
+    @Test
+    void storesVacationTypeOfVersion() {
+        final Person office = personService.create("office", "Marlene", "Muster", "muster@example.org", List.of(), List.of(USER, OFFICE));
+        final Long companyVacationTypeId = vacationTypeService.getAllVacationTypes().stream()
+            .filter(VacationType::isCompanyVacation).findFirst().orElseThrow().getId();
+
+        final Long id = sut.createCompanyClosure(new CompanyClosurePeriod(MonthDay.of(JULY, 1), MonthDay.of(JULY, 14)),
+            Map.of(GERMAN, "Sommerpause"), FULL, Year.now().atDay(1), companyVacationTypeId, office);
+
+        assertThat(sut.getCompanyClosureEntries())
+            .filteredOn(entry -> entry.id().equals(id))
+            .singleElement()
+            .satisfies(entry -> assertThat(entry.vacationTypeIdOn(Year.now().atMonthDay(MonthDay.of(JULY, 2)))).contains(companyVacationTypeId));
     }
 
     @Test
@@ -129,7 +156,21 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
         final Map<Locale, String> names = Map.of(GERMAN, "Weihnachten");
         final LocalDate validFrom = year.atDay(1);
 
-        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(christmas, names, FULL, validFrom, office));
+        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(christmas, names, FULL, validFrom, null, office));
+    }
+
+    @Test
+    void lockedClosureCannotBeLockedByAnotherTransaction() throws Exception {
+        final Long id = christmasEveId();
+
+        sut.lockCompanyClosures(List.of(id));
+
+        // the test runs in a transaction, another thread gets its own connection
+        try (ExecutorService otherThread = Executors.newSingleThreadExecutor()) {
+            final Future<?> lockByOtherTransaction = otherThread.submit(() ->
+                jdbcTemplate.queryForList("select id from company_closure where id = ? for update nowait", Long.class, id));
+            assertThatThrownBy(lockByOtherTransaction::get).hasStackTraceContaining("could not obtain lock");
+        }
     }
 
     private Long christmasEveId() {

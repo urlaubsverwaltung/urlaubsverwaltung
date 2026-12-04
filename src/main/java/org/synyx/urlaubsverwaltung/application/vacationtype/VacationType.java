@@ -56,6 +56,10 @@ public abstract class VacationType<T extends VacationType<T>> {
         return visibleToEveryone;
     }
 
+    public boolean isCompanyVacation() {
+        return false;
+    }
+
     public boolean isOfCategory(VacationCategory category) {
         return this.category.equals(category);
     }

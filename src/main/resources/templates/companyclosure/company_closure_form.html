@@ -126,6 +126,14 @@
                 th:replace="~{companyclosure/company_closure_version_fields::day-length(path='', labelId='dayLength-label', required=true)}"
               ></th:block>
             </div>
+            <div th:if="${companyClosureId == null}" class="uv-form__input-row pt-4">
+              <label for="vacationTypeId" class="uv-form__label" th:text="|#{company-closure.data.vacationType}:|">
+                Abwesenheitsart
+              </label>
+              <th:block
+                th:replace="~{companyclosure/company_closure_version_fields::vacation-type(path='')}"
+              ></th:block>
+            </div>
           </div>
         </div>
 
@@ -198,6 +206,14 @@
                     th:replace="~{companyclosure/company_closure_version_fields::day-length(path='', labelId='newVersion-label newVersion-dayLength-label', required=false)}"
                   ></th:block>
                 </div>
+                <div class="company-closure-version__vacation-type">
+                  <label for="vacationTypeId" class="uv-form__label" th:text="|#{company-closure.data.vacationType}:|">
+                    Abwesenheitsart
+                  </label>
+                  <th:block
+                    th:replace="~{companyclosure/company_closure_version_fields::vacation-type(path='')}"
+                  ></th:block>
+                </div>
               </div>
             </div>
 
@@ -251,6 +267,18 @@
                     th:replace="~{companyclosure/company_closure_version_fields::day-length(path=${path}, labelId=|${labelId} ${idPrefix}-dayLength-label|, required=true)}"
                   ></th:block>
                 </div>
+                <div class="company-closure-version__vacation-type">
+                  <label
+                    th:for="|${idPrefix}.vacationTypeId|"
+                    class="uv-form__label"
+                    th:text="|#{company-closure.data.vacationType}:|"
+                  >
+                    Abwesenheitsart
+                  </label>
+                  <th:block
+                    th:replace="~{companyclosure/company_closure_version_fields::vacation-type(path=${path})}"
+                  ></th:block>
+                </div>
               </div>
             </div>
 
@@ -275,10 +303,73 @@
           </div>
         </div>
 
+        <div th:if="${not #lists.isEmpty(summaries)}" class="mt-16" style="grid-column: label/end">
+          <p th:each="summary : ${summaries}">
+            <th:block
+              th:text="#{company-closure.summary(|${summary.year()}|, ${summary.personsWithApplications()})}"
+            ></th:block>
+            <th:block th:if="${not #lists.isEmpty(summary.exceptions())}"
+              >, <th:block th:text="#{company-closure.summary.exceptions}"></th:block>
+              <th:block th:each="exception, status : ${summary.exceptions()}"
+                ><a
+                  th:href="@{/web/application/{id}(id=${exception.applicationId()})}"
+                  th:text="${exception.personName()}"
+                  >Marlene Muster</a
+                ><th:block th:if="${not status.last}">, </th:block></th:block
+              ></th:block
+            >
+          </p>
+        </div>
+
+        <div th:if="${shortfalls != null}" class="alert alert-warning mt-16" style="grid-column: label/end">
+          <p th:text="#{company-closure.shortfalls.hint}">Not all persons have enough vacation days.</p>
+          <table class="list">
+            <thead>
+              <tr>
+                <th th:text="#{company-closure.shortfalls.person}">Person</th>
+                <th th:text="#{company-closure.shortfalls.year}">Year</th>
+                <th th:text="#{company-closure.shortfalls.needed}">Needed</th>
+                <th th:text="#{company-closure.shortfalls.remaining}">Remaining</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="shortfall : ${shortfalls}">
+                <td th:text="${shortfall.personName()}">Marlene Muster</td>
+                <td th:text="${shortfall.year()}">2026</td>
+                <td th:text="${shortfall.neededDays()}">5</td>
+                <td th:text="${shortfall.remainingDays()}">3</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
         <uv-sticky data-sticky="bottom" class="bottom-bar mt-16" style="grid-column: label/end">
           <div class="bottom-bar-inner flex justify-between items-center">
-            <button type="submit" class="button-main-green w-56" th:text="#{action.save}">Speichern</button>
-            <button data-back-button th:text="#{action.cancel}" type="button" class="button">Abbrechen</button>
+            <button
+              th:if="${shortfalls != null}"
+              type="submit"
+              name="confirmed"
+              value="true"
+              class="button-main-green w-56"
+              th:text="#{company-closure.shortfalls.confirm}"
+            >
+              Trotzdem speichern
+            </button>
+            <button th:if="${shortfalls == null}" type="submit" class="button-main-green w-56" th:text="#{action.save}">
+              Speichern
+            </button>
+            <a th:if="${shortfalls != null}" th:href="@{/web/company-closure}" th:text="#{action.cancel}" class="button"
+              >Abbrechen</a
+            >
+            <button
+              th:if="${shortfalls == null}"
+              data-back-button
+              th:text="#{action.cancel}"
+              type="button"
+              class="button"
+            >
+              Abbrechen
+            </button>
           </div>
         </uv-sticky>
       </form>

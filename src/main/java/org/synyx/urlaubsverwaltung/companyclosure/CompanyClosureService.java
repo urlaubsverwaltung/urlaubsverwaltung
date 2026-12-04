@@ -5,9 +5,11 @@ import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
 
 import java.time.LocalDate;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 public interface CompanyClosureService {
 
@@ -39,7 +41,8 @@ public interface CompanyClosureService {
      *                                  starts before the current year, a version would start before the current year,
      *                                  two versions would start at the same date, a period starts or ends on 29.02.,
      *                                  a half day is given for a period of several days, all names are blank or the
-     *                                  resulting closure would overlap another one
+     *                                  resulting closure would overlap another one, or a version that has started
+     *                                  would lose its absence type
      */
     void updateCompanyClosure(Long id, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom,
                               @Nullable CompanyClosureVersion newVersion, @Nullable Map<Locale, String> names,
@@ -53,6 +56,22 @@ public interface CompanyClosureService {
     List<CompanyClosureEntry> getCompanyClosureEntries();
 
     /**
+     * @param id   identifies the closure
+     * @param date a date the version is valid at
+     * @return the person who changed the version of the closure valid at the date last, empty if nobody changed it,
+     * e.g. a default, or there is no version at the date
+     */
+    Optional<Person> lastModifierOfVersionAt(Long id, LocalDate date);
+
+    /**
+     * Locks the closures until the end of the current transaction, a concurrent transaction locking one of them waits
+     * until then. Lets syncs of the applications of the closures run one after another.
+     *
+     * @param ids identifies the closures, unknown ids are ignored
+     */
+    void lockCompanyClosures(Collection<Long> ids);
+
+    /**
      * Creates a new yearly recurring company closure.
      *
      * @param period    days of the closure, neither starting nor ending on 29.02. since it does not exist every year
@@ -60,10 +79,12 @@ public interface CompanyClosureService {
      *                  these languages show a generic name.
      * @param dayLength closed portion of each day, a half day only for a single day period
      * @param validFrom first date the closure applies to, not before the start of the current year
+     * @param vacationTypeId id of the absence type the days are given as vacation with, {@code null} for closed days
      * @param creator   person who creates the closure
+     * @return the id of the new closure
      * @throws IllegalArgumentException if validFrom lies before the current year, the period starts or ends on 29.02.,
      *                                  a half day is given for a period of several days, all names are blank or the
      *                                  closure would overlap another one
      */
-    void createCompanyClosure(CompanyClosurePeriod period, Map<Locale, String> names, DayLength dayLength, LocalDate validFrom, Person creator);
+    Long createCompanyClosure(CompanyClosurePeriod period, Map<Locale, String> names, DayLength dayLength, LocalDate validFrom, @Nullable Long vacationTypeId, Person creator);
 }

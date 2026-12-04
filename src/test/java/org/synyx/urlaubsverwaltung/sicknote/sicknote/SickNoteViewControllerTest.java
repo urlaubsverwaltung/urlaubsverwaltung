@@ -2117,6 +2117,21 @@ class SickNoteViewControllerTest {
     }
 
     @Test
+    void convertFormDoesNotOfferCompanyVacation() throws Exception {
+
+        overtimeActive(false);
+        when(sickNoteService.getById(15L)).thenReturn(Optional.of(SickNote.builder().person(new Person()).status(ACTIVE).build()));
+        when(personService.getSignedInUser()).thenReturn(personWithRole(OFFICE));
+
+        final VacationType<?> holiday = ProvidedVacationType.builder(new StaticMessageSource()).id(1L).messageKey("holiday-key").build();
+        final VacationType<?> companyVacation = ProvidedVacationType.builder(new StaticMessageSource()).id(2L).messageKey(ProvidedVacationType.COMPANY_VACATION_MESSAGE_KEY).build();
+        when(vacationTypeService.getActiveVacationTypesWithoutCategory(OVERTIME)).thenReturn(List.of(holiday, companyVacation));
+
+        perform(get("/web/sicknote/15/convert"))
+            .andExpect(model().attribute("vacationTypes", List.of(holiday)));
+    }
+
+    @Test
     void ensureGetConvertSickNoteToVacationAddModelOvertimeTrue() throws Exception {
 
         overtimeActive(true);

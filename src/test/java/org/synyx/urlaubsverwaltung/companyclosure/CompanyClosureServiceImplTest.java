@@ -86,6 +86,47 @@ class CompanyClosureServiceImplTest {
     }
 
     @Test
+    void getCompanyClosuresLeavesOutTypedDays() {
+        final CompanyClosureVersionEntity typed = version(NOON, null);
+        typed.setVacationTypeId(42L);
+        when(companyClosureVersionRepository.findAll()).thenReturn(List.of(typed));
+
+        assertThat(sut.getCompanyClosures(LocalDate.of(2026, DECEMBER, 24), LocalDate.of(2026, DECEMBER, 24))).isEmpty();
+    }
+
+    @Test
+    void startedVersionKeepsItsType() {
+        final CompanyClosureVersionEntity started = version(NOON, LocalDate.of(2026, JANUARY, 1));
+        started.setVacationTypeId(42L);
+        givenChristmasEveToChange(started);
+
+        final Map<LocalDate, CompanyClosureVersion> changes = Map.of(LocalDate.of(2026, JANUARY, 1), new CompanyClosureVersion(CHRISTMAS_EVE_PERIOD, NOON, LocalDate.of(2026, JANUARY, 1), null));
+        assertThatIllegalArgumentException().isThrownBy(() -> sut.updateCompanyClosure(CHRISTMAS_EVE_ID, changes, null, null, MODIFIER));
+    }
+
+    @Test
+    void addVersionKeepsTypeOfStartedVersion() {
+        final CompanyClosureVersionEntity started = version(NOON, LocalDate.of(2026, JANUARY, 1));
+        started.setVacationTypeId(42L);
+        givenChristmasEveToChange(started);
+
+        final CompanyClosureVersion untyped = new CompanyClosureVersion(CHRISTMAS_EVE_PERIOD, FULL, LocalDate.of(2026, JANUARY, 1), null);
+        assertThatIllegalArgumentException().isThrownBy(() -> sut.updateCompanyClosure(CHRISTMAS_EVE_ID, Map.of(), untyped, null, MODIFIER));
+    }
+
+    @Test
+    void plannedVersionMayLoseItsType() {
+        final CompanyClosureVersionEntity planned = version(NOON, LocalDate.of(2027, JANUARY, 1));
+        planned.setVacationTypeId(42L);
+        givenChristmasEveToChange(planned);
+
+        final Map<LocalDate, CompanyClosureVersion> changes = Map.of(LocalDate.of(2027, JANUARY, 1), new CompanyClosureVersion(CHRISTMAS_EVE_PERIOD, NOON, LocalDate.of(2027, JANUARY, 1), null));
+        sut.updateCompanyClosure(CHRISTMAS_EVE_ID, changes, null, null, MODIFIER);
+
+        assertThat(planned.getVacationTypeId()).isNull();
+    }
+
+    @Test
     void resolvesNameForTheRequestedLocale() {
         givenChristmasEve(version(NOON, null));
         when(messageSource.getMessage("companyclosure.name.christmasEve", new Object[]{}, null, GERMAN)).thenReturn("Heiligabend");
@@ -346,6 +387,17 @@ class CompanyClosureServiceImplTest {
     }
 
     @Test
+    void lastModifierOfVersionAtIsTheOneOfTheVersionValidAtTheDate() {
+        final CompanyClosureVersionEntity initial = version(NOON, null);
+        final CompanyClosureVersionEntity changed = version(FULL, LocalDate.of(2026, NOVEMBER, 6));
+        changed.setLastModifiedBy(MODIFIER);
+        when(companyClosureVersionRepository.findAll()).thenReturn(List.of(initial, changed));
+
+        assertThat(sut.lastModifierOfVersionAt(CHRISTMAS_EVE_ID, LocalDate.of(2026, DECEMBER, 24))).contains(MODIFIER);
+        assertThat(sut.lastModifierOfVersionAt(CHRISTMAS_EVE_ID, LocalDate.of(2026, NOVEMBER, 5))).isEmpty();
+    }
+
+    @Test
     void newVersionRecordsTheModifier() {
         givenChristmasEveToChange(version(NOON, null));
 
@@ -417,7 +469,7 @@ class CompanyClosureServiceImplTest {
         });
         final LocalDate validFrom = LocalDate.of(2026, NOVEMBER, 6);
 
-        sut.createCompanyClosure(BETWEEN_THE_YEARS, Map.of(GERMAN, " Zwischen den Jahren ", ENGLISH, ""), FULL, validFrom, MODIFIER);
+        sut.createCompanyClosure(BETWEEN_THE_YEARS, Map.of(GERMAN, " Zwischen den Jahren ", ENGLISH, ""), FULL, validFrom, null, MODIFIER);
 
         final ArgumentCaptor<CompanyClosureEntity> entityCaptor = ArgumentCaptor.forClass(CompanyClosureEntity.class);
         verify(companyClosureRepository).save(entityCaptor.capture());
@@ -452,7 +504,7 @@ class CompanyClosureServiceImplTest {
         final LocalDate validFrom = LocalDate.of(2026, NOVEMBER, 6);
         final Map<Locale, String> names = Map.of(GERMAN, "Weihnachten");
 
-        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(christmas, names, FULL, validFrom, MODIFIER));
+        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(christmas, names, FULL, validFrom, null, MODIFIER));
         verifyNoInteractions(applicationEventPublisher);
     }
 
@@ -463,8 +515,8 @@ class CompanyClosureServiceImplTest {
         final LocalDate validFrom = LocalDate.of(2026, NOVEMBER, 6);
         final Map<Locale, String> names = Map.of(GERMAN, "Schalttag");
 
-        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(startingOnLeapDay, names, FULL, validFrom, MODIFIER));
-        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(endingOnLeapDay, names, FULL, validFrom, MODIFIER));
+        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(startingOnLeapDay, names, FULL, validFrom, null, MODIFIER));
+        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(endingOnLeapDay, names, FULL, validFrom, null, MODIFIER));
         verifyNoInteractions(companyClosureRepository, companyClosureVersionRepository, applicationEventPublisher);
     }
 
@@ -473,7 +525,7 @@ class CompanyClosureServiceImplTest {
         final LocalDate validFrom = LocalDate.of(2026, NOVEMBER, 6);
         final Map<Locale, String> names = Map.of(GERMAN, "Zwischen den Jahren");
 
-        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(BETWEEN_THE_YEARS, names, NOON, validFrom, MODIFIER));
+        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(BETWEEN_THE_YEARS, names, NOON, validFrom, null, MODIFIER));
         verifyNoInteractions(companyClosureRepository, companyClosureVersionRepository, applicationEventPublisher);
     }
 
@@ -483,7 +535,7 @@ class CompanyClosureServiceImplTest {
         final LocalDate validFrom = LocalDate.of(2025, DECEMBER, 31);
         final Map<Locale, String> names = Map.of(GERMAN, "Brückentag");
 
-        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(bridgeDay, names, FULL, validFrom, MODIFIER));
+        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(bridgeDay, names, FULL, validFrom, null, MODIFIER));
         verifyNoInteractions(companyClosureRepository, companyClosureVersionRepository, applicationEventPublisher);
     }
 
@@ -493,7 +545,7 @@ class CompanyClosureServiceImplTest {
         final LocalDate validFrom = LocalDate.of(2026, NOVEMBER, 6);
         final Map<Locale, String> names = Map.of(GERMAN, " ");
 
-        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(bridgeDay, names, FULL, validFrom, MODIFIER));
+        assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(bridgeDay, names, FULL, validFrom, null, MODIFIER));
         verifyNoInteractions(companyClosureRepository, companyClosureVersionRepository, applicationEventPublisher);
     }
 

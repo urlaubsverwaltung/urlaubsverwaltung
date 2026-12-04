@@ -130,6 +130,11 @@ class ApplicationServiceImpl implements ApplicationService {
     }
 
     @Override
+    public List<Application> getForCompanyClosure(Long companyClosureId, List<ApplicationStatus> statuses, LocalDate since) {
+        return toApplication(applicationRepository.findByCompanyClosureIdAndStatusInAndEndDateIsGreaterThanEqual(companyClosureId, statuses, since));
+    }
+
+    @Override
     public List<Application> getForStates(List<ApplicationStatus> statuses, LocalDate start, LocalDate end) {
         return toApplication(applicationRepository.findByStatusInAndEndDateIsGreaterThanEqualAndStartDateIsLessThanEqual(statuses, start, end));
     }
@@ -289,6 +294,7 @@ class ApplicationServiceImpl implements ApplicationService {
         application.setHours(applicationEntity.getHours());
         application.setUpcomingHolidayReplacementNotificationSend(applicationEntity.getUpcomingHolidayReplacementNotificationSend());
         application.setUpcomingApplicationsReminderSend(applicationEntity.getUpcomingApplicationsReminderSend());
+        application.setCompanyClosureId(applicationEntity.getCompanyClosureId());
         application.setHolidayReplacements(applicationEntity.getHolidayReplacements());
         return application;
     }
@@ -318,6 +324,7 @@ class ApplicationServiceImpl implements ApplicationService {
         applicationEntity.setHours(application.getHours());
         applicationEntity.setUpcomingHolidayReplacementNotificationSend(application.getUpcomingHolidayReplacementNotificationSend());
         applicationEntity.setUpcomingApplicationsReminderSend(application.getUpcomingApplicationsReminderSend());
+        applicationEntity.setCompanyClosureId(application.getCompanyClosureId());
         applicationEntity.setHolidayReplacements(application.getHolidayReplacements());
         return applicationEntity;
     }
