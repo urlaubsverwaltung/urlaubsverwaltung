@@ -16,9 +16,11 @@ import org.synyx.urlaubsverwaltung.application.application.ApplicationService;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationStatus;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.Shortfall;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.Role;
@@ -170,6 +172,23 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
             .containsExactly(tuple(closureId, anne.getId(), nextYear.getValue()));
     }
 
+    @Test
+    void shortfallCountsTheDaysTheStoredClosureClosesUntilTheSaveGivesThemAType() {
+        final Person office = createPersons("office", 1, List.of(USER, OFFICE)).getFirst();
+        final Person anne = createPersons("anne", 1, List.of(USER)).getFirst();
+        final Long closureId = companyClosureService.createCompanyClosure(SUMMER, Map.of(GERMAN, "Sommerpause"), FULL, JANUARY_FIRST, null, office);
+        final CompanyClosureEntry typed = new CompanyClosureEntry(closureId, locale -> "Sommerpause", Map.of(),
+            List.of(new CompanyClosureVersion(SUMMER, FULL, JANUARY_FIRST, companyVacationId())));
+
+        final List<Shortfall> shortfalls = sut.shortfalls(typed, JANUARY_FIRST);
+
+        // anne has no holiday account, so no days left
+        assertThat(shortfalls)
+            .filteredOn(shortfall -> shortfall.person().equals(anne))
+            .extracting(Shortfall::year)
+            .contains(CURRENT_YEAR.getValue() + 1);
+    }
+
     private void saveOwnApplication(Person person, LocalDate day) {
         final VacationType<?> holiday = vacationTypeService.getActiveVacationTypes().stream()
             .filter(type -> type.isOfCategory(HOLIDAY))
@@ -187,12 +206,15 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
     }
 
     private Long createSummerClosure(Person office) {
-        final Long companyVacationId = vacationTypeService.getAllVacationTypes().stream()
+        return companyClosureService.createCompanyClosure(SUMMER, Map.of(GERMAN, "Sommerpause"), FULL, CURRENT_YEAR.atDay(1), companyVacationId(), office);
+    }
+
+    private Long companyVacationId() {
+        return vacationTypeService.getAllVacationTypes().stream()
             .filter(VacationType::isCompanyVacation)
             .map(VacationType::getId)
             .findFirst()
             .orElseThrow();
-        return companyClosureService.createCompanyClosure(SUMMER, Map.of(GERMAN, "Sommerpause"), FULL, CURRENT_YEAR.atDay(1), companyVacationId, office);
     }
 
     private List<Person> createPersons(String prefix, int count, List<Role> roles) {

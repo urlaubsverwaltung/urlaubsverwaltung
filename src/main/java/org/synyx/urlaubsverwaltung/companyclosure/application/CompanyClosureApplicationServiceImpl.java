@@ -33,6 +33,7 @@ import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNote;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteService;
 import org.synyx.urlaubsverwaltung.user.UserSettingsService;
 import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendar;
+import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendar.WorkingDayInformation;
 import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendarService;
 
 import java.math.BigDecimal;
@@ -67,8 +68,12 @@ import static org.synyx.urlaubsverwaltung.application.application.ApplicationSta
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.WAITING;
 import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.HOLIDAY;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
+import static org.synyx.urlaubsverwaltung.period.DayLength.MORNING;
+import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
 import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 import static org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteStatus.activeStatuses;
+import static org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendar.WorkingDayInformation.WorkingTimeCalendarEntryType.COMPANY_CLOSURE;
+import static org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendar.WorkingDayInformation.WorkingTimeCalendarEntryType.WORKDAY;
 
 @Service
 class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationService {
@@ -354,7 +359,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         for (CompanyClosureEntry entry : entries) {
             for (Person person : persons) {
                 final WorkingTimeCalendar calendar = calendarByPerson.get(person);
-                final Function<LocalDate, DayLength> workDayLength = date -> workDayLength(calendar, date);
+                final Function<LocalDate, DayLength> workDayLength = date -> workDayLength(calendar, entry, date);
                 final List<Application> applications = applicationsByPerson.getOrDefault(person, List.of());
                 final List<Application> linked = applications.stream()
                     .filter(application -> isLinkedInWindow(application, entry, currentYear))
@@ -400,8 +405,27 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         return date;
     }
 
-    private static DayLength workDayLength(@Nullable WorkingTimeCalendar calendar, LocalDate date) {
-        return calendar == null ? ZERO : calendar.workingTimeDayLength(date).orElse(ZERO);
+    /**
+     * @return the working time on the date. A day the entry gives as vacation is no closed day: the calendar is computed
+     * from the stored closures, it still closes the day while a save that gives it a type is planned.
+     */
+    private static DayLength workDayLength(@Nullable WorkingTimeCalendar calendar, CompanyClosureEntry entry, LocalDate date) {
+        final WorkingDayInformation day = calendar == null ? null : calendar.workingDays().get(date);
+        if (day == null) {
+            return ZERO;
+        }
+        if (entry.vacationTypeIdOn(date).isEmpty()) {
+            return day.dayLength();
+        }
+        final boolean morning = day.morning() == WORKDAY || day.morning() == COMPANY_CLOSURE;
+        final boolean noon = day.noon() == WORKDAY || day.noon() == COMPANY_CLOSURE;
+        if (morning && noon) {
+            return FULL;
+        }
+        if (morning) {
+            return MORNING;
+        }
+        return noon ? NOON : ZERO;
     }
 
     /**
