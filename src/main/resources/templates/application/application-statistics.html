@@ -279,7 +279,16 @@
           </ul>
         </div>
 
-        <table th:unless="${errors}" id="application-statistic-table" class="mt-8 @3xl/main:mt-16 list-table text-sm">
+        <p
+          th:if="${errors == null and #lists.isEmpty(statisticsPagination.page.content)}"
+          th:text="#{persons.none}"
+          class="mt-8 @3xl/main:mt-16"
+        ></p>
+        <table
+          th:if="${errors == null and not #lists.isEmpty(statisticsPagination.page.content)}"
+          id="application-statistic-table"
+          class="mt-8 @3xl/main:mt-16 list-table text-sm"
+        >
           <thead class="hidden @5xl/main:table-header-group">
             <tr>
               <th scope="col"></th>

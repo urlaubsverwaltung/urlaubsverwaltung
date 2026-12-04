@@ -131,7 +131,13 @@
 
       <div class="max-w-7xl px-8 mx-auto mt-8">
         <hr class="print:hidden" />
-        <div th:each="month : ${absenceOverview.months}" class="mb-14">
+        <!-- every month lists the same persons -->
+        <p
+          th:if="${#lists.isEmpty(absenceOverview.months[0].persons)}"
+          th:text="#{persons.none}"
+          class="mt-8 mb-14"
+        ></p>
+        <div th:each="month : ${absenceOverview.months}" th:if="${not #lists.isEmpty(month.persons)}" class="mb-14">
           <h2
             th:id="${'absence-table-' + month.nameOfMonth}"
             class="text-2xl print:break-after-avoid"
