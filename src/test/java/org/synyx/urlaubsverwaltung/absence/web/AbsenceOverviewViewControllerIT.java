@@ -19,6 +19,7 @@ import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.application.vacationtype.ProvidedVacationType;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
+import org.synyx.urlaubsverwaltung.department.Department;
 import org.synyx.urlaubsverwaltung.department.DepartmentService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
@@ -176,6 +177,25 @@ class AbsenceOverviewViewControllerIT extends SingleTenantTestContainersBase {
         // the legend's colour boxes are absence bars as well, but without a title
         assertThat(Pattern.compile("<a\\s[^>]*class=\"absence-bar[ \"]").matcher(page).results().count()).isZero();
         assertThat(Pattern.compile("<span\\s[^>]*class=\"absence-bar[ \"][^>]*data-title=\"Abwesend\"").matcher(page).results().count()).isEqualTo(1);
+    }
+
+    @Test
+    void saysThatNoPersonsWereFoundForADepartmentWithoutMembers() throws Exception {
+
+        final Department department = new Department();
+        department.setName("Leer");
+        when(departmentService.getNumberOfDepartments()).thenReturn(1L);
+        when(departmentService.getDepartmentsPersonHasAccessTo(office)).thenReturn(List.of(department));
+
+        final String page = mockMvc.perform(get("/web/absences").param("year", "2025").param("department", "Leer")
+                .locale(Locale.GERMAN)
+                .with(csrf())
+                .with(oidcSubject(office, List.of(USER, OFFICE))))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+
+        assertThat(page).contains("Keine Mitarbeitende gefunden.");
+        assertThat(page).doesNotContain("id=\"absence-table\"");
     }
 
     @Test

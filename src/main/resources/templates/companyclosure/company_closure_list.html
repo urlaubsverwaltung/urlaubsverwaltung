@@ -58,7 +58,8 @@
 
       <p th:text="#{company-closure.description}"></p>
 
-      <div class="company-closure-list">
+      <p th:if="${#lists.isEmpty(companyClosures)}" th:text="#{company-closure.none}" class="mt-4"></p>
+      <div th:if="${not #lists.isEmpty(companyClosures)}" class="company-closure-list">
         <!-- column titles for sighted users, every list item names its values itself for screen readers -->
         <div aria-hidden="true" class="company-closure-list__head">
           <span th:text="#{company-closure.data.date}">Datum</span>
