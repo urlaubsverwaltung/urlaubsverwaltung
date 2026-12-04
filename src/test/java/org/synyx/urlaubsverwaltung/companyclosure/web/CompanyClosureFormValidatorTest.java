@@ -588,6 +588,7 @@ class CompanyClosureFormValidatorTest {
 
         assertThat(errors.getFieldError("vacationTypeId").getCode()).isEqualTo("company-closure.error.vacationType.blackout");
         assertThat(errors.getFieldError("vacationTypeId").getArguments()).containsExactly("Inventur");
+        assertThat(errors.getErrorCount()).isOne();
     }
 
     @Test
@@ -608,7 +609,7 @@ class CompanyClosureFormValidatorTest {
         blackout.setVacationTypes(List.of(other));
         when(blackoutPeriodService.getAllBlackoutPeriods()).thenReturn(List.of(blackout));
 
-        assertThat(validateNew(christmasForm(42L)).getFieldError("vacationTypeId")).isNull();
+        assertThat(validateNew(christmasForm(42L)).hasErrors()).isFalse();
     }
 
     @Test
@@ -632,6 +633,23 @@ class CompanyClosureFormValidatorTest {
 
         assertThat(errors.getFieldError("versions[0].vacationTypeId").getCode()).isEqualTo("company-closure.error.vacationType.blackout");
         assertThat(errors.getFieldError("vacationTypeId")).isNull();
+    }
+
+    @Test
+    void untypedVersionGivenATypeInsideCompanyWideBlackoutGetsOnlyTheTypeError() {
+        givenType(42L, HOLIDAY);
+        coveringChristmasEve2027(true);
+        final List<CompanyClosureVersion> versions = List.of(
+            new CompanyClosureVersion(CHRISTMAS_EVE, ZERO, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, LocalDate.of(2027, JANUARY, 1)));
+        final CompanyClosureEntry untyped = new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions);
+        final CompanyClosureFormDto form = unchangedPlannedTypedVersionForm(42L);
+        form.getVersions().getFirst().setDayLength(FULL);
+
+        final Errors errors = validateEditAsEntered(untyped, form);
+
+        assertThat(errors.getFieldError("versions[0].vacationTypeId").getCode()).isEqualTo("company-closure.error.vacationType.blackout");
+        assertThat(errors.getErrorCount()).isOne();
     }
 
     @Test

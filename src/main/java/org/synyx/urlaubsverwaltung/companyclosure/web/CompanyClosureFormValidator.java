@@ -396,9 +396,12 @@ class CompanyClosureFormValidator implements Validator {
             .anyMatch(date -> closesMoreAt(date, stored, resulting));
     }
 
+    /**
+     * Days given as vacation of a type are no closed days, the blackout check of the type covers them.
+     */
     private static boolean closesMoreAt(LocalDate date, CompanyClosureEntry stored, CompanyClosureEntry resulting) {
-        final DayLength before = stored.dayLengthOn(date);
-        final DayLength after = resulting.dayLengthOn(date);
+        final DayLength before = stored.closedDayLengthOn(date);
+        final DayLength after = resulting.closedDayLengthOn(date);
         return (after.covers(MORNING) && !before.covers(MORNING)) || (after.covers(NOON) && !before.covers(NOON));
     }
 
