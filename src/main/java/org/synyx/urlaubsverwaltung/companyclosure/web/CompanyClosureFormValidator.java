@@ -99,18 +99,21 @@ class CompanyClosureFormValidator implements Validator {
         final CompanyClosureFormDto form = (CompanyClosureFormDto) target;
 
         validateNames(form, errors);
-        validateVersion("", form.getPeriod(), form.getDayLength(), form.getVacationTypeId(), form.getValidFrom(), errors);
+        validateVersion("", form.getPeriod(), form.getDayLength(), form.getVacationTypeId(), null, form.getValidFrom(), errors);
     }
 
     /**
      * Validates the fields of the new version or of a changed one.
      *
-     * @param path prefix of the fields, e.g. '' or 'versions[0].'
+     * @param path                 prefix of the fields, e.g. '' or 'versions[0].'
+     * @param storedVacationTypeId the type the version has so far, accepted even if no longer of category holiday
      */
     private void validateVersion(String path, CompanyClosurePeriodFormDto period, @Nullable DayLength dayLength,
-                                 @Nullable Long vacationTypeId, @Nullable LocalDate validFrom, Errors errors) {
+                                 @Nullable Long vacationTypeId, @Nullable Long storedVacationTypeId,
+                                 @Nullable LocalDate validFrom, Errors errors) {
         validatePeriod(path, period, dayLength, errors);
-        if (vacationTypeId != null && !errors.hasFieldErrors(path + ATTRIBUTE_VACATION_TYPE_ID) && !isHolidayType(vacationTypeId)) {
+        if (vacationTypeId != null && !vacationTypeId.equals(storedVacationTypeId)
+            && !errors.hasFieldErrors(path + ATTRIBUTE_VACATION_TYPE_ID) && !isHolidayType(vacationTypeId)) {
             errors.rejectValue(path + ATTRIBUTE_VACATION_TYPE_ID, ERROR_VACATION_TYPE_NOT_HOLIDAY);
         }
         if (dayLength == null) {
@@ -232,7 +235,7 @@ class CompanyClosureFormValidator implements Validator {
 
         validateNames(form, errors);
         if (hasNewVersion) {
-            validateVersion("", form.getPeriod(), form.getDayLength(), form.getVacationTypeId(), form.getValidFrom(), errors);
+            validateVersion("", form.getPeriod(), form.getDayLength(), form.getVacationTypeId(), null, form.getValidFrom(), errors);
         }
 
         final Set<LocalDate> editableValidFroms = new HashSet<>();
@@ -279,12 +282,12 @@ class CompanyClosureFormValidator implements Validator {
         }
         // applications are given for the days of a started version, they would stay without its type
         final Long typeId = version.getVacationTypeId();
+        final Long storedTypeId = entry.vacationTypeIdAt(version.getOriginalValidFrom()).orElse(null);
         final boolean started = !version.getOriginalValidFrom().isAfter(today);
-        final boolean typed = entry.vacationTypeIdAt(version.getOriginalValidFrom()).isPresent();
-        if (started && typed && (typeId == null || !isHolidayType(typeId))) {
+        if (started && storedTypeId != null && (typeId == null || (!typeId.equals(storedTypeId) && !isHolidayType(typeId)))) {
             errors.rejectValue(path + ATTRIBUTE_VACATION_TYPE_ID, ERROR_VACATION_TYPE_STARTED);
         }
-        validateVersion(path, version.getPeriod(), version.getDayLength(), typeId, version.getValidFrom(), errors);
+        validateVersion(path, version.getPeriod(), version.getDayLength(), typeId, storedTypeId, version.getValidFrom(), errors);
     }
 
     /**

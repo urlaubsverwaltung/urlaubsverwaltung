@@ -137,7 +137,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
             form.setValidFrom(LocalDate.now(clock));
             model.addAttribute(COMPANY_CLOSURE, form);
         }
-        addFormModel(model, locale);
+        addFormModel(model, locale, holidayTypes());
 
         return FORM_VIEW;
     }
@@ -268,7 +268,22 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         model.addAttribute("summaries", companyClosureApplicationService.summaries(entry.id()));
         // the label tells planned versions from the ones that have started
         model.addAttribute("today", LocalDate.now(clock));
-        addFormModel(model, locale);
+        addFormModel(model, locale, vacationTypesOf(entry));
+    }
+
+    /**
+     * @return the holiday types and the types the versions store, even if inactive or no longer of category holiday,
+     * so a version keeping its type can be saved
+     */
+    private List<VacationType<?>> vacationTypesOf(CompanyClosureEntry entry) {
+        final List<VacationType<?>> types = holidayTypes();
+        entry.versions().stream()
+            .map(CompanyClosureVersion::vacationTypeId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .filter(id -> types.stream().noneMatch(type -> type.getId().equals(id)))
+            .forEach(id -> vacationTypeService.getById(id).ifPresent(types::add));
+        return types;
     }
 
     /**
@@ -300,11 +315,11 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         return validFrom != null && !validFrom.isBefore(startOfYear);
     }
 
-    private void addFormModel(Model model, Locale locale) {
+    private void addFormModel(Model model, Locale locale, List<VacationType<?>> vacationTypes) {
         model.addAttribute(MIN_VALID_FROM, minValidFrom());
         model.addAttribute("namePlaceholders", namePlaceholders(locale));
         model.addAttribute("dayLengths", DAY_LENGTHS);
-        model.addAttribute("vacationTypes", holidayTypes());
+        model.addAttribute("vacationTypes", vacationTypes);
     }
 
     /**

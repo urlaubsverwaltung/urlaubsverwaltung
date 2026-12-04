@@ -193,6 +193,25 @@ class CompanyClosureViewControllerTest {
     }
 
     @Test
+    void editFormAlsoOffersTheStoredTypesThatAreInactiveOrNoLongerHoliday() throws Exception {
+        final VacationType<?> holiday = ProvidedVacationType.builder(messageSource()).id(1L).category(HOLIDAY).messageKey("application.data.vacationType.holiday").build();
+        final VacationType<?> noLongerHoliday = ProvidedVacationType.builder(messageSource()).id(3L).category(OTHER).messageKey("application.data.vacationType.unpaidleave").build();
+        final VacationType<?> inactive = ProvidedVacationType.builder(messageSource()).id(4L).category(HOLIDAY).active(false).messageKey("application.data.vacationType.companyvacation").build();
+        when(vacationTypeService.getActiveVacationTypes()).thenReturn(List.of(holiday, noLongerHoliday));
+        when(vacationTypeService.getById(3L)).thenReturn(Optional.of(noLongerHoliday));
+        when(vacationTypeService.getById(4L)).thenReturn(Optional.of(inactive));
+        final List<CompanyClosureVersion> versions = List.of(
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1), 3L),
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2027, JANUARY, 1), 4L),
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2028, JANUARY, 1), 1L));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions)));
+
+        perform(get("/web/company-closure/1/edit"))
+            .andExpect(model().attribute("vacationTypes", List.of(holiday, noLongerHoliday, inactive)));
+    }
+
+    @Test
     void editPageShowsSummaries() throws Exception {
         final CompanyClosureEntry christmasEve = new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(),
             List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null)));
