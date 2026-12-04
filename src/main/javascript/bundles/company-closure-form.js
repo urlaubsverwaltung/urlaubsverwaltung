@@ -14,3 +14,36 @@ const validFromInputs = document.querySelectorAll("[data-company-closure-valid-f
 await Promise.all(
   [...validFromInputs].map((input) => createDatepicker(`#${CSS.escape(input.id)}`, { getPersonId: () => {} })),
 );
+
+// a closure of several days closes whole days only, the half days are offered for a single day. the day lengths of a
+// period are marked with the path of its field. listening on the document keeps working after the page is morphed.
+function offerHalfDaysForSingleDay(period) {
+  const path = period.dataset.companyClosurePeriod;
+  const dayLengths = document.querySelector(`[data-company-closure-day-length="${CSS.escape(path)}"]`);
+  const [startDay, startMonth, endDay, endMonth] = [...period.querySelectorAll("input")].map((input) =>
+    Number(input.value.trim()),
+  );
+  const severalDays = endDay > 0 && endMonth > 0 && (startDay !== endDay || startMonth !== endMonth);
+  for (const halfDay of dayLengths.querySelectorAll("[data-half-day]")) {
+    halfDay.hidden = severalDays;
+    const radio = halfDay.querySelector("input");
+    if (severalDays && radio.checked) {
+      dayLengths.querySelector('input[value="FULL"]').checked = true;
+    }
+  }
+}
+
+function offerHalfDaysOfAllPeriods() {
+  for (const period of document.querySelectorAll("[data-company-closure-period]")) {
+    offerHalfDaysForSingleDay(period);
+  }
+}
+
+document.addEventListener("input", (event) => {
+  const period = event.target.closest("[data-company-closure-period]");
+  if (period) {
+    offerHalfDaysForSingleDay(period);
+  }
+});
+document.addEventListener("turbo:render", offerHalfDaysOfAllPeriods);
+offerHalfDaysOfAllPeriods();

@@ -1,6 +1,7 @@
 package org.synyx.urlaubsverwaltung.companyclosure.web;
 
 import org.springframework.format.annotation.DateTimeFormat;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 
 import java.io.Serializable;
@@ -20,6 +21,7 @@ public class CompanyClosureVersionFormDto implements Serializable {
 
     @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
     private LocalDate originalValidFrom;
+    private CompanyClosurePeriodFormDto period = new CompanyClosurePeriodFormDto();
     private DayLength dayLength;
     @DateTimeFormat(pattern = DD_MM_YYYY, fallbackPatterns = {D_M_YY, D_M_YYYY, ISO_DATE})
     private LocalDate validFrom;
@@ -28,10 +30,11 @@ public class CompanyClosureVersionFormDto implements Serializable {
         // used by data binding
     }
 
-    public CompanyClosureVersionFormDto(DayLength dayLength, LocalDate validFrom) {
-        this.originalValidFrom = validFrom;
-        this.dayLength = dayLength;
-        this.validFrom = validFrom;
+    public CompanyClosureVersionFormDto(CompanyClosureVersion version) {
+        this.originalValidFrom = version.validFrom();
+        this.period = new CompanyClosurePeriodFormDto(version.period());
+        this.dayLength = version.dayLength();
+        this.validFrom = version.validFrom();
     }
 
     public LocalDate getOriginalValidFrom() {
@@ -40,6 +43,14 @@ public class CompanyClosureVersionFormDto implements Serializable {
 
     public void setOriginalValidFrom(LocalDate originalValidFrom) {
         this.originalValidFrom = originalValidFrom;
+    }
+
+    public CompanyClosurePeriodFormDto getPeriod() {
+        return period;
+    }
+
+    public void setPeriod(CompanyClosurePeriodFormDto period) {
+        this.period = period;
     }
 
     public DayLength getDayLength() {
@@ -63,9 +74,16 @@ public class CompanyClosureVersionFormDto implements Serializable {
     }
 
     /**
-     * @return whether day length or "valid from" differ from the version as it was shown
+     * @return the version as entered, its period {@code null} while it is incomplete
      */
-    public boolean isChanged(DayLength originalDayLength) {
-        return dayLength != originalDayLength || validFrom == null || !validFrom.equals(originalValidFrom);
+    public CompanyClosureVersion toVersion() {
+        return new CompanyClosureVersion(period.toPeriod(), dayLength, validFrom);
+    }
+
+    /**
+     * @return whether period, day length or "valid from" differ from the version as it was shown
+     */
+    public boolean isChanged(CompanyClosureVersion original) {
+        return !original.equals(toVersion());
     }
 }

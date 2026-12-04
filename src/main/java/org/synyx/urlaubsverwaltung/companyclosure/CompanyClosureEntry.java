@@ -1,5 +1,7 @@
 package org.synyx.urlaubsverwaltung.companyclosure;
 
+import org.jspecify.annotations.Nullable;
+import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 
 import java.time.LocalDate;
@@ -7,22 +9,36 @@ import java.time.MonthDay;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
+import static java.util.Comparator.naturalOrder;
 import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 
 /**
- * A yearly company closure day with all its versions.
+ * A yearly recurring company closure with all its versions.
  *
- * @param monthDay     day of the closure
+ * @param id           identifies the closure, {@code null} for one that is not stored yet
  * @param nameByLocale resolves the name of the closure for a locale, e.g. "Heiligabend" for german
  * @param names        names given by a user per language, without the languages left empty; empty for a closure
  *                     provided by the application that has not been renamed
  * @param versions     sorted by {@code validFrom} ascending: the initial version without {@code validFrom} first,
- *                     the latest version last. {@link #dayLengthAt(LocalDate)} relies on this order.
+ *                     the latest version last. {@link #versionAt(LocalDate)} relies on this order.
+ * @param legacyDay    the day the closure was published to extensions with before closures covered a period, the start
+ *                     of the period it was created with. {@code null} for one that is not stored yet.
  */
-public record CompanyClosureEntry(MonthDay monthDay, Function<Locale, String> nameByLocale, Map<Locale, String> names,
-                                  List<CompanyClosureVersion> versions) {
+public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale, Map<Locale, String> names,
+                                  List<CompanyClosureVersion> versions, @Nullable MonthDay legacyDay) {
+
+    /**
+     * A closure that is not stored or not published, without a legacy day.
+     */
+    public CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale, Map<Locale, String> names,
+                               List<CompanyClosureVersion> versions) {
+        this(id, nameByLocale, names, versions, null);
+    }
 
     /**
      * @param locale language of the reader
@@ -33,15 +49,68 @@ public record CompanyClosureEntry(MonthDay monthDay, Function<Locale, String> na
     }
 
     /**
-     * @return closed portion of the day of the version valid at the given date (the last one starting at or before it), {@link DayLength#ZERO} without one
+     * @return the version valid at the given date, the last one starting at or before it
      */
-    public DayLength dayLengthAt(LocalDate date) {
-        DayLength dayLength = ZERO;
+    public Optional<CompanyClosureVersion> versionAt(LocalDate date) {
+        CompanyClosureVersion valid = null;
         for (CompanyClosureVersion version : versions) {
             if (version.validFrom() == null || !version.validFrom().isAfter(date)) {
-                dayLength = version.dayLength();
+                valid = version;
             }
         }
-        return dayLength;
+        return Optional.ofNullable(valid);
+    }
+
+    /**
+     * @return closed portion of the days of the version valid at the given date, {@link DayLength#ZERO} without one.
+     * Unlike {@link #dayLengthOn(LocalDate)} regardless of whether the date is in its period.
+     */
+    public DayLength dayLengthAt(LocalDate date) {
+        return versionAt(date).map(CompanyClosureVersion::dayLength).orElse(ZERO);
+    }
+
+    /**
+     * The version valid at the date decides each day on its own, so a version from 1 January changes the days of a
+     * period over the new year from 1 January on and keeps the days before.
+     *
+     * @return closed portion of the given date, {@link DayLength#ZERO} if it is not in the period of the version
+     * valid at the date
+     */
+    public DayLength dayLengthOn(LocalDate date) {
+        return versionAt(date)
+            .filter(version -> version.period().contains(date))
+            .map(CompanyClosureVersion::dayLength)
+            .orElse(ZERO);
+    }
+
+    /**
+     * @return the period valid at the given date, the one of the first version before it starts
+     */
+    public CompanyClosurePeriod periodAt(LocalDate date) {
+        return versionAt(date).orElseGet(versions::getFirst).period();
+    }
+
+    /**
+     * @param from first date to compare, earlier days are left as they are
+     * @return whether both closures close a day at or after the given date
+     */
+    public boolean overlaps(CompanyClosureEntry other, LocalDate from) {
+        // after the last "valid from" of both every year is the same, so one more year contains every closed day
+        final LocalDate lastValidFrom = latestValidFrom(this, other, from);
+        return new DateRange(from, lastValidFrom.plusYears(1)).stream()
+            .anyMatch(date -> closesBoth(date, other));
+    }
+
+    private boolean closesBoth(LocalDate date, CompanyClosureEntry other) {
+        return !dayLengthOn(date).isZero() && !other.dayLengthOn(date).isZero();
+    }
+
+    private static LocalDate latestValidFrom(CompanyClosureEntry entry, CompanyClosureEntry other, LocalDate from) {
+        return Stream.concat(entry.versions.stream(), other.versions.stream())
+            .map(CompanyClosureVersion::validFrom)
+            .filter(Objects::nonNull)
+            .filter(from::isBefore)
+            .max(naturalOrder())
+            .orElse(from);
     }
 }

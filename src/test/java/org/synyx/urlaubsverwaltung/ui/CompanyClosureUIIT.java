@@ -14,6 +14,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.synyx.urlaubsverwaltung.SingleTenantTestPostgreSQLContainer;
 import org.synyx.urlaubsverwaltung.TestKeycloakContainer;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
@@ -89,15 +90,15 @@ class CompanyClosureUIIT {
         formPage.markDocument();
 
         formPage.save();
-        assertThat(formPage.dayError()).isVisible();
-        assertThat(formPage.monthError()).isVisible();
+        assertThat(formPage.startDayError()).isVisible();
+        assertThat(formPage.startMonthError()).isVisible();
         assertThat(page).hasURL(CompanyClosureFormPage.newUrl(port));
 
-        formPage.day("31");
-        formPage.month("4");
+        formPage.start("31", "4");
+        formPage.end("31", "4");
         formPage.save();
-        assertThat(formPage.monthDayError()).isVisible();
-        assertThat(formPage.dayError()).isHidden();
+        assertThat(formPage.startError()).isVisible();
+        assertThat(formPage.startDayError()).isHidden();
         assertThat(page).hasURL(CompanyClosureFormPage.newUrl(port));
 
         // the form has been rendered into the page instead of loading it again, with the datepicker still working
@@ -122,10 +123,10 @@ class CompanyClosureUIIT {
         formPage.open(port);
 
         formPage.save();
-        assertThat(formPage.dayError()).isVisible();
+        assertThat(formPage.startDayError()).isVisible();
 
-        formPage.day("15");
-        formPage.month("5");
+        formPage.start("15", "5");
+        formPage.end("15", "5");
         formPage.germanName("Brückentag");
         formPage.save();
 
@@ -135,14 +136,51 @@ class CompanyClosureUIIT {
     }
 
     @Test
-    void ensureClosureDayIsEditedAndCancelLeadsToTheOverviewAfterInvalidSubmits(Page page) {
+    void ensureClosureOfSeveralDaysIsCreatedForWholeDaysOnly(Page page) {
 
-        final Person office = loginAsOffice(page, "closure.edit@example.org");
-        companyClosureService.createCompanyClosure(MonthDay.of(JUNE, 16), Map.of(GERMAN, "Sommerfest"), FULL, LocalDate.now(), office);
+        loginAsOffice(page, "closure.period@example.org");
 
         final CompanyClosureOverviewPage overviewPage = new CompanyClosureOverviewPage(page);
         final CompanyClosureFormPage formPage = new CompanyClosureFormPage(page);
-        final String editUrl = CompanyClosureFormPage.editUrl(port, "06-16");
+
+        formPage.open(port);
+        formPage.start("23", "12");
+        formPage.end("26", "12");
+        formPage.germanName("Weihnachten");
+        formPage.save();
+        // overlaps christmas eve, the fields name the error of the whole period
+        assertThat(formPage.periodError()).isVisible();
+        assertThat(formPage.startDay()).hasAttribute("aria-describedby", Pattern.compile("\\bperiod-error\\b"));
+        assertThat(formPage.startDay()).hasAttribute("aria-invalid", "true");
+
+        formPage.start("3", "8");
+        formPage.end("3", "8");
+        assertThat(formPage.dayLength("vormittags")).isVisible();
+
+        formPage.end("7", "8");
+        assertThat(formPage.dayLength("vormittags")).isHidden();
+        assertThat(formPage.dayLength("nachmittags")).isHidden();
+        assertThat(formPage.dayLength("ganztägig")).isChecked();
+
+        formPage.germanName("Sommerpause");
+        formPage.save();
+
+        assertThat(page).hasURL(CompanyClosureOverviewPage.url(port));
+        assertThat(overviewPage.closureDays()).containsText("3. August – 7. August");
+    }
+
+    @Test
+    void ensureClosureDayIsEditedAndCancelLeadsToTheOverviewAfterInvalidSubmits(Page page) {
+
+        final Person office = loginAsOffice(page, "closure.edit@example.org");
+        companyClosureService.createCompanyClosure(CompanyClosurePeriod.of(MonthDay.of(JUNE, 16)), Map.of(GERMAN, "Sommerfest"), FULL, LocalDate.now(), office);
+        final Long id = companyClosureService.getCompanyClosureEntries().stream()
+            .filter(entry -> entry.name(GERMAN).equals("Sommerfest"))
+            .findFirst().orElseThrow().id();
+
+        final CompanyClosureOverviewPage overviewPage = new CompanyClosureOverviewPage(page);
+        final CompanyClosureFormPage formPage = new CompanyClosureFormPage(page);
+        final String editUrl = CompanyClosureFormPage.editUrl(port, id);
 
         overviewPage.open(port);
         overviewPage.clickEdit("Sommerfest");
