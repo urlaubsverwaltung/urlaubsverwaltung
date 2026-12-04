@@ -113,7 +113,7 @@
                 autocomplete="off"
                 th:field="*{__${partField}__}"
                 th:errorclass="error"
-                th:classappend="${hasErrors} ? 'error'"
+                th:classappend="${hasErrors or periodErrorId != null} ? 'error'"
                 th:aria-invalid="${hasErrors or hasPartErrors or periodErrorId != null} ? 'true'"
                 th:aria-describedby="${#strings.trim((hintId ?: '') + (periodErrorId != null ? ' ' + periodErrorId : '') + (hasErrors ? ' ' + groupId + '-error' : '') + (hasPartErrors ? ' ' + groupId + '-' + part + '-error' : ''))}"
                 th:data-test-id="${path == ''} ? |company-closure-${bound}-${part}|"
