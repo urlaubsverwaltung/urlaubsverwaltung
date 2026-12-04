@@ -315,7 +315,7 @@
                   th:href="@{/web/application/{id}(id=${exception.applicationId()})}"
                   th:text="${exception.personName()}"
                   >Marlene Muster</a
-                ><th:block th:unless="${status.last}">, </th:block></th:block
+                ><th:block th:if="${not status.last}">, </th:block></th:block
               ></th:block
             >
           </p>
@@ -355,19 +355,14 @@
             >
               Trotzdem speichern
             </button>
-            <button
-              th:unless="${shortfalls != null}"
-              type="submit"
-              class="button-main-green w-56"
-              th:text="#{action.save}"
-            >
+            <button th:if="${shortfalls == null}" type="submit" class="button-main-green w-56" th:text="#{action.save}">
               Speichern
             </button>
             <a th:if="${shortfalls != null}" th:href="@{/web/company-closure}" th:text="#{action.cancel}" class="button"
               >Abbrechen</a
             >
             <button
-              th:unless="${shortfalls != null}"
+              th:if="${shortfalls == null}"
               data-back-button
               th:text="#{action.cancel}"
               type="button"
