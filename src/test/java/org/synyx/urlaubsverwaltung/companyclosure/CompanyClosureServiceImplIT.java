@@ -3,6 +3,7 @@ package org.synyx.urlaubsverwaltung.companyclosure;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.transaction.annotation.Transactional;
 import org.synyx.urlaubsverwaltung.SingleTenantTestContainersBase;
 import org.synyx.urlaubsverwaltung.person.Person;
@@ -17,10 +18,12 @@ import java.util.Map;
 
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
+import static java.time.Month.MAY;
 import static java.util.Locale.ENGLISH;
 import static java.util.Locale.GERMAN;
 import static java.util.Locale.forLanguageTag;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.assertThatIllegalArgumentException;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
@@ -35,6 +38,8 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
 
     @Autowired
     private CompanyClosureService sut;
+    @Autowired
+    private CompanyClosureRepository companyClosureRepository;
     @Autowired
     private CompanyClosureVersionRepository companyClosureVersionRepository;
     @Autowired
@@ -130,6 +135,25 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
         final LocalDate validFrom = year.atDay(1);
 
         assertThatIllegalArgumentException().isThrownBy(() -> sut.createCompanyClosure(christmas, names, FULL, validFrom, office));
+    }
+
+    /**
+     * Two concurrent saves of the same new closure, e.g. by a double click, both pass the overlap check.
+     */
+    @Test
+    void rejectsSecondClosureWithSameDay() {
+        companyClosureRepository.saveAndFlush(closureOn(MonthDay.of(MAY, 15)));
+        final CompanyClosureEntity sameDay = closureOn(MonthDay.of(MAY, 15));
+
+        assertThatExceptionOfType(DataIntegrityViolationException.class).isThrownBy(() -> companyClosureRepository.saveAndFlush(sameDay));
+    }
+
+    private static CompanyClosureEntity closureOn(MonthDay day) {
+        final CompanyClosureEntity closure = new CompanyClosureEntity();
+        closure.setMonth(day.getMonthValue());
+        closure.setDayOfMonth(day.getDayOfMonth());
+        closure.setNameByLocale(Map.of(GERMAN, "Brückentag"));
+        return closure;
     }
 
     private Long christmasEveId() {

@@ -46,6 +46,7 @@ class CompanyClosureFormValidator implements Validator {
     private static final String ERROR_MONTH_DAY_INVALID = "company-closure.error.monthDay.invalid";
     private static final String ERROR_MONTH_DAY_LEAP_DAY = "company-closure.error.monthDay.leapDay";
     private static final String ERROR_PERIOD_OVERLAP = "company-closure.error.period.overlap";
+    private static final String ERROR_PERIOD_START_TAKEN = "company-closure.error.period.start.taken";
     private static final String ERROR_DAY_LENGTH_MULTI_DAY = "company-closure.error.dayLength.multiDay";
 
     private static final String ERROR_VALID_FROM_DUPLICATE = "company-closure.error.validFrom.duplicate";
@@ -58,6 +59,7 @@ class CompanyClosureFormValidator implements Validator {
 
     // errors that concern the whole period
     private static final String ATTRIBUTE_PERIOD = "period";
+    private static final String ATTRIBUTE_PERIOD_START = "period.start";
     private static final String ATTRIBUTE_NAMES = "names";
     private static final String ATTRIBUTE_DAY_LENGTH = "dayLength";
     private static final String ATTRIBUTE_VALID_FROM = "validFrom";
@@ -179,7 +181,19 @@ class CompanyClosureFormValidator implements Validator {
         final CompanyClosureEntry stored = new CompanyClosureEntry(null, locale -> "", Map.of(), List.of());
         final CompanyClosureEntry resulting = new CompanyClosureEntry(null, locale -> "", Map.of(), List.of(form.toNewVersion()));
         validateNoOverlap(resulting, ATTRIBUTE_PERIOD, errors);
+        validateStartNotTaken(form.getPeriod().getStart(), errors);
         validateNoCompanyWideBlackoutPeriod(stored, resulting, errors);
+    }
+
+    /**
+     * A closure stores the start it was created with as its day, which is unique. It stays when a version moves the
+     * period, so a new closure must not start on the day another one was created with, even if it overlaps none.
+     */
+    private void validateStartNotTaken(MonthDay start, Errors errors) {
+        companyClosureService.getCompanyClosureEntries().stream()
+            .filter(other -> start.equals(other.legacyDay()))
+            .findFirst()
+            .ifPresent(other -> errors.rejectValue(ATTRIBUTE_PERIOD_START, ERROR_PERIOD_START_TAKEN, new Object[]{other.name(LocaleContextHolder.getLocale())}, null));
     }
 
     /**

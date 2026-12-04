@@ -35,4 +35,19 @@
     <dropNotNullConstraint tableName="company_closure" columnName="month" columnDataType="integer"/>
     <dropNotNullConstraint tableName="company_closure" columnName="day_of_month" columnDataType="integer"/>
   </changeSet>
+
+  <!--
+    New closures store the start of their period as their day. Two concurrent saves of the same new closure, e.g. by a
+    double click, both pass the overlap check and would both insert a row. Rows without a day do not collide.
+  -->
+  <changeSet author="schneider" id="company-closure-period--unique-day">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <uniqueConstraintExists tableName="company_closure" constraintName="uq_company_closure_day"/>
+      </not>
+    </preConditions>
+
+    <addUniqueConstraint tableName="company_closure" columnNames="tenant_id, month, day_of_month"
+                         constraintName="uq_company_closure_day"/>
+  </changeSet>
 </databaseChangeLog>

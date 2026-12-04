@@ -265,6 +265,29 @@ class CompanyClosureFormValidatorTest {
     }
 
     @Test
+    void rejectsStartAnotherClosureWasCreatedWithAfterItMoved() {
+        final List<CompanyClosureVersion> versions = List.of(
+            new CompanyClosureVersion(CompanyClosurePeriod.of(MonthDay.of(MAY, 15)), FULL, LocalDate.of(2026, JANUARY, 1)),
+            new CompanyClosureVersion(CompanyClosurePeriod.of(MonthDay.of(JUNE, 15)), FULL, LocalDate.of(2026, JUNE, 1)));
+        final CompanyClosureEntry moved = new CompanyClosureEntry(1L, locale -> "Brückentag", Map.of(), versions, MonthDay.of(MAY, 15));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(moved));
+
+        final Errors errors = validateNew(validForm());
+
+        assertThat(errors.getFieldError("period.start").getCode()).isEqualTo("company-closure.error.period.start.taken");
+        assertThat(errors.getFieldError("period.start").getArguments()).containsExactly("Brückentag");
+    }
+
+    @Test
+    void acceptsStartOtherThanTheOneAnotherClosureWasCreatedWith() {
+        final CompanyClosureVersion version = new CompanyClosureVersion(CompanyClosurePeriod.of(MonthDay.of(MAY, 1)), FULL, LocalDate.of(2026, JANUARY, 1));
+        final CompanyClosureEntry other = new CompanyClosureEntry(1L, locale -> "Maifeiertag", Map.of(), List.of(version), MonthDay.of(MAY, 1));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(other));
+
+        assertThat(validateNew(validForm()).hasErrors()).isFalse();
+    }
+
+    @Test
     void acceptsPeriodTouchingOtherClosureWithoutClosureFromCurrentYear() {
         final List<CompanyClosureVersion> versions = List.of(
             new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),
