@@ -72,6 +72,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.synyx.urlaubsverwaltung.TestDataCreator.createSickNote;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.ALLOWED;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.ALLOWED_CANCELLATION_REQUESTED;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.CANCELLED;
@@ -360,6 +361,67 @@ class CompanyClosureApplicationServiceImplTest {
 
         verify(applicationInteractionService).cancelForCompanyClosure(future, office, "Betriebsruhe geändert");
         verify(applicationInteractionService, never()).allowForCompanyClosure(any(), any(), any());
+    }
+
+    @Test
+    void sickNoteEnteredAfterNewYearCancelsTheApplicationOfTheLastOccurrence() {
+        final Person anne = person(1L);
+        final Application application = linkedApplicationOfLastOccurrence(anne);
+        givenSickAfterNewYear(anne, application, LocalDate.of(2026, DECEMBER, 28));
+
+        syncAfterNewYear().syncPerson(anne, LocalDate.of(2027, JANUARY, 1), LocalDate.of(2026, DECEMBER, 28));
+
+        verify(applicationInteractionService).cancelForCompanyClosure(application, anne, "Betriebsruhe geändert");
+        // the occurrences of 2027 and 2028 are created as usual
+        assertThat(createdApplications(2))
+            .extracting(Application::getStartDate)
+            .noneMatch(start -> start.isBefore(LocalDate.of(2027, DECEMBER, 1)));
+    }
+
+    @Test
+    void sickNoteEnteredAfterNewYearShrinksTheApplicationOfTheLastOccurrence() {
+        final Person anne = person(1L);
+        final Application application = linkedApplicationOfLastOccurrence(anne);
+        givenSickAfterNewYear(anne, application, LocalDate.of(2026, DECEMBER, 29));
+
+        syncAfterNewYear().syncPerson(anne, LocalDate.of(2027, JANUARY, 1), LocalDate.of(2026, DECEMBER, 29));
+
+        verify(applicationInteractionService).cancelForCompanyClosure(application, anne, "Betriebsruhe geändert");
+        assertThat(createdApplications(3))
+            .filteredOn(created -> created.getStartDate().isBefore(LocalDate.of(2027, DECEMBER, 1)))
+            .extracting(Application::getStartDate, Application::getEndDate)
+            .containsExactly(tuple(LocalDate.of(2026, DECEMBER, 28), LocalDate.of(2026, DECEMBER, 28)));
+    }
+
+    private static Application linkedApplicationOfLastOccurrence(Person person) {
+        final Application application = linkedApplication(person, LocalDate.of(2026, DECEMBER, 28));
+        application.setId(5L);
+        application.setEndDate(LocalDate.of(2027, JANUARY, 1));
+        application.setDayLength(FULL);
+        application.setStatus(ALLOWED);
+        return application;
+    }
+
+    /**
+     * The sick note until 02.01.2027 is entered on 05.01.2027.
+     */
+    private void givenSickAfterNewYear(Person person, Application application, LocalDate sickFrom) {
+        application.setVacationType(companyVacation);
+        givenClosureAndTypes();
+        givenCalendars(List.of(person), Instant.parse("2020-01-01T00:00:00Z"));
+        when(applicationService.getForStatesAndPerson(any(), eq(List.of(person)), any(), any())).thenReturn(List.of(application));
+        when(sickNoteService.getForStatesAndPerson(any(), eq(List.of(person)), any(), any()))
+            .thenReturn(List.of(createSickNote(person, sickFrom, LocalDate.of(2027, JANUARY, 2), FULL)));
+    }
+
+    private CompanyClosureApplicationServiceImpl syncAfterNewYear() {
+        final StaticMessageSource messageSource = new StaticMessageSource();
+        messageSource.addMessage("company-closure.application.comment.created", GERMAN, "Angelegt aus Betriebsruhe „{0}“");
+        messageSource.addMessage("company-closure.application.comment.changed", GERMAN, "Betriebsruhe geändert");
+        final Clock clock = Clock.fixed(LocalDate.of(2027, JANUARY, 5).atStartOfDay(ZoneId.of("UTC")).toInstant(), ZoneId.of("UTC"));
+        return new CompanyClosureApplicationServiceImpl(companyClosureService, companyClosureExceptionRepository, personService,
+            personActivePeriodService, applicationService, applicationInteractionService, sickNoteService, workingTimeCalendarService, accountService,
+            vacationDaysService, vacationTypeService, userSettingsService, messageSource, clock);
     }
 
     @Test
