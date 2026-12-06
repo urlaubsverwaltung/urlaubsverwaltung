@@ -2,6 +2,26 @@ apiVersion: v1
 entries:
   urlaubsverwaltung:
   - apiVersion: v2
+    appVersion: 6.28.0
+    created: "2026-12-06T14:01:56.347585111Z"
+    description: Helm Chart for the urlaubsverwaltung
+    digest: aaa741de686a050efd081e5f78332ad310b52f0eccd025f790f702bf40593560
+    home: https://github.com/urlaubsverwaltung/urlaubsverwaltung
+    keywords:
+    - urlaub
+    maintainers:
+    - email: Johannes.Graf@focus-shift.de
+      name: Johannes Graf
+    - email: Tobias.Schneider@focus-shift.de
+      name: Tobias Schneider
+    name: urlaubsverwaltung
+    sources:
+    - https://github.com/urlaubsverwaltung/urlaubsverwaltung
+    type: application
+    urls:
+    - https://urlaubsverwaltung.github.io/urlaubsverwaltung/urlaubsverwaltung-7.28.0.tgz
+    version: 7.28.0
+  - apiVersion: v2
     appVersion: 6.27.0
     created: "2026-12-03T14:38:52.95433921Z"
     description: Helm Chart for the urlaubsverwaltung
@@ -3338,4 +3358,4 @@ entries:
     urls:
     - https://urlaubsverwaltung.github.io/urlaubsverwaltung/urlaubsverwaltung-0.1.0.tgz
     version: 0.1.0
-generated: "2026-12-03T14:38:52.952591765Z"
+generated: "2026-12-06T14:01:56.346369259Z"
