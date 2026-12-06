@@ -10,8 +10,8 @@
       >
         <th:block th:ref="overview-heading-body">
           <div class="whitespace-nowrap">
-            <h1 class="inline whitespace-normal">
-              <th:block th:text="#{overview.title}"></th:block>
+            <h1 class="inline">
+              <span th:text="#{overview.title}" class="whitespace-normal"></span>
               <span class="sr-only" th:text="${selectedYear}" />
             </h1>
             <div
