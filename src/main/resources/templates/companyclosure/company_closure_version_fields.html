@@ -16,8 +16,14 @@
         "
       >
         <div class="company-closure-day-length">
-          <div role="radiogroup" th:aria-labelledby="${labelId}" class="company-closure-day-length__options">
-            <label th:each="dayLength : ${dayLengths}">
+          <div
+            role="radiogroup"
+            th:aria-labelledby="${labelId}"
+            th:data-company-closure-day-length="|${path}period|"
+            class="company-closure-day-length__options"
+          >
+            <!--/* the half days are hidden by script for a period of several days */-->
+            <label th:each="dayLength : ${dayLengths}" th:data-half-day="${dayLength.halfDay} ? 'true'">
               <input
                 type="radio"
                 th:required="${required}"
@@ -35,6 +41,107 @@
         </p>
       </th:block>
     </th:block>
+
+    <!--/* the period of a version: day and month of its start and its end. path is the prefix of the field, e.g. ''
+           or 'versions[0].', labelId the id of the element naming the period, hintId the id of a hint or null */-->
+    <th:block th:fragment="period(path, labelId, hintId, required)">
+      <th:block
+        th:with="
+          field=|${path}period|,
+          idPrefix=${#strings.replace(#strings.replace(path, '[', ''), ']', '')},
+          hasErrors=${#fields.hasErrors(field)},
+          errorId=|${idPrefix}period-error|
+        "
+      >
+        <!--/* named by the label of the form row, a legend would have to be inside */-->
+        <fieldset
+          th:aria-labelledby="${labelId}"
+          th:data-company-closure-period="${field}"
+          class="company-closure-period"
+        >
+          <div class="company-closure-period__bounds">
+            <th:block
+              th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='start', hintId=${hintId}, periodErrorId=${hasErrors} ? ${errorId} : null, required=${required})}"
+            ></th:block>
+            <th:block
+              th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='end', hintId=${hintId}, periodErrorId=${hasErrors} ? ${errorId} : null, required=${required})}"
+            ></th:block>
+          </div>
+          <p th:id="${errorId}" class="uv-form__input-error" th:if="${hasErrors}">
+            <th:block th:errors="*{__${field}__}">period Error</th:block>
+          </p>
+        </fieldset>
+      </th:block>
+    </th:block>
+
+    <!--/* day and month of the start or the end of a period, bound is 'start' or 'end', periodErrorId the id of the
+           error of the whole period or null */-->
+    <th:block th:fragment="month-day(path, idPrefix, bound, hintId, periodErrorId, required)">
+      <th:block
+        th:with="
+          field=|${path}period.${bound}|,
+          groupId=|${idPrefix}period-${bound}|,
+          hasErrors=${#fields.hasErrors(field)}
+        "
+      >
+        <fieldset class="company-closure-month-day">
+          <legend class="company-closure-month-day__bound" th:text="#{|company-closure.data.period.${bound}|}">
+            Von
+          </legend>
+          <div class="company-closure-month-day__fields">
+            <!--/* part is 'day' or 'month', the field e.g. 'startDay' */-->
+            <div
+              th:each="part : ${ {'day', 'month'} }"
+              th:with="
+                partField=|${path}period.${bound}${#strings.capitalize(part)}|,
+                hasPartErrors=${#fields.hasErrors(partField)}
+              "
+              class="company-closure-month-day__field"
+            >
+              <label
+                th:for="|${idPrefix}period.${bound}${#strings.capitalize(part)}|"
+                class="company-closure-month-day__label"
+                th:text="#{|company-closure.data.${part}|}"
+              >
+                Tag
+              </label>
+              <input
+                th:required="${required}"
+                type="text"
+                inputmode="numeric"
+                maxlength="2"
+                autocomplete="off"
+                th:placeholder="#{|company-closure.data.${part}.placeholder|}"
+                th:field="*{__${partField}__}"
+                th:errorclass="error"
+                th:classappend="${hasErrors or periodErrorId != null} ? 'error'"
+                th:aria-invalid="${hasErrors or hasPartErrors or periodErrorId != null} ? 'true'"
+                th:aria-describedby="${#strings.trim((hintId ?: '') + (periodErrorId != null ? ' ' + periodErrorId : '') + (hasErrors ? ' ' + groupId + '-error' : '') + (hasPartErrors ? ' ' + groupId + '-' + part + '-error' : ''))}"
+                th:data-test-id="${path == ''} ? |company-closure-${bound}-${part}|"
+              />
+              <p th:id="|${groupId}-${part}-error|" class="uv-form__input-error" th:if="${hasPartErrors}">
+                <th:block th:errors="*{__${partField}__}">day Error</th:block>
+              </p>
+            </div>
+          </div>
+          <p th:id="|${groupId}-error|" class="uv-form__input-error" th:if="${hasErrors}">
+            <th:block th:errors="*{__${field}__}">start Error</th:block>
+          </p>
+        </fieldset>
+      </th:block>
+    </th:block>
+
+    <!--/* a period as text, e.g. "27. Dezember – 30. Dezember" or "24. Dezember" for a single day */-->
+    <th:block
+      th:fragment="period-text(period)"
+      th:with="
+        pattern=#{company-closure.data.monthDay.pattern},
+        start=${#temporals.format(#temporals.create(2000, period.start.monthValue, period.start.dayOfMonth), pattern)},
+        end=${#temporals.format(#temporals.create(2000, period.end.monthValue, period.end.dayOfMonth), pattern)}
+      "
+      th:text="${period.singleDay} ? ${start} : #{company-closure.data.period.range(${start}, ${end})}"
+      >24. Dezember</th:block
+    >
 
     <!--/* the "valid from" of a version, enhanced to a datepicker. id is the one th:field generates for the path */-->
     <th:block th:fragment="valid-from(path, id, required, min, isoValue)">

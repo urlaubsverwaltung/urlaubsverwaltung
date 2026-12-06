@@ -7,6 +7,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntity;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureImportService;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersionEntity;
 import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureDTO;
 import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureVersionDTO;
@@ -16,9 +17,11 @@ import org.synyx.urlaubsverwaltung.person.Person;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.MonthDay;
 import java.util.List;
 import java.util.Map;
 
+import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
 import static java.util.Locale.GERMAN;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -28,6 +31,7 @@ import static org.mockito.Mockito.when;
 class CompanyClosureDataCollectionServiceTest {
 
     private static final Instant LAST_MODIFIED_AT = Instant.parse("2026-11-06T10:00:00Z");
+    private static final MonthDay CHRISTMAS_EVE = MonthDay.of(DECEMBER, 24);
 
     @InjectMocks
     private CompanyClosureDataCollectionService sut;
@@ -45,14 +49,17 @@ class CompanyClosureDataCollectionServiceTest {
             changedVersion(1L, DayLength.FULL, LocalDate.of(2027, JANUARY, 1)),
             version(2L, DayLength.MORNING, null),
             version(1L, DayLength.NOON, null));
+        versions.getFirst().setPeriod(new CompanyClosurePeriod(CHRISTMAS_EVE, MonthDay.of(DECEMBER, 26)));
+        versions.get(1).setPeriod(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 31)));
         when(companyClosureImportService.findAllVersions()).thenReturn(versions);
 
         final List<CompanyClosureDTO> actual = sut.collectCompanyClosures();
 
         final List<CompanyClosureVersionDTO> christmasEveVersions = List.of(
-            new CompanyClosureVersionDTO(DayLengthDTO.NOON, null, null, null),
-            new CompanyClosureVersionDTO(DayLengthDTO.FULL, LocalDate.of(2027, JANUARY, 1), LAST_MODIFIED_AT, "office"));
-        final List<CompanyClosureVersionDTO> newYearsEveVersions = List.of(new CompanyClosureVersionDTO(DayLengthDTO.MORNING, null, null, null));
+            new CompanyClosureVersionDTO(DayLengthDTO.NOON, CHRISTMAS_EVE, CHRISTMAS_EVE, null, null, null),
+            new CompanyClosureVersionDTO(DayLengthDTO.FULL, CHRISTMAS_EVE, MonthDay.of(DECEMBER, 26), LocalDate.of(2027, JANUARY, 1), LAST_MODIFIED_AT, "office"));
+        final List<CompanyClosureVersionDTO> newYearsEveVersions = List.of(
+            new CompanyClosureVersionDTO(DayLengthDTO.MORNING, MonthDay.of(DECEMBER, 31), MonthDay.of(DECEMBER, 31), null, null, null));
         assertThat(actual).containsExactly(
             new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, null, null, christmasEveVersions),
             new CompanyClosureDTO(12, 31, "companyclosure.name.newYearsEve", Map.of(GERMAN, "Jahresabschluss"), null, null, newYearsEveVersions));
@@ -77,6 +84,7 @@ class CompanyClosureDataCollectionServiceTest {
     private static CompanyClosureVersionEntity version(Long closureId, DayLength dayLength, LocalDate validFrom) {
         final CompanyClosureVersionEntity entity = new CompanyClosureVersionEntity();
         entity.setCompanyClosureId(closureId);
+        entity.setPeriod(CompanyClosurePeriod.of(CHRISTMAS_EVE));
         entity.setDayLength(dayLength);
         entity.setValidFrom(validFrom);
         return entity;

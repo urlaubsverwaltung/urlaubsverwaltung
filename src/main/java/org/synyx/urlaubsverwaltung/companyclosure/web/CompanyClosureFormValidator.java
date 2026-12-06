@@ -2,12 +2,15 @@ package org.synyx.urlaubsverwaltung.companyclosure.web;
 
 import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
+import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.Errors;
 import org.springframework.validation.Validator;
 import org.synyx.urlaubsverwaltung.blackoutperiod.BlackoutPeriod;
 import org.synyx.urlaubsverwaltung.blackoutperiod.BlackoutPeriodService;
+import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.period.DayLength;
@@ -17,23 +20,18 @@ import java.time.LocalDate;
 import java.time.MonthDay;
 import java.time.Year;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Stream;
 
-import static java.time.Month.FEBRUARY;
 import static java.util.Comparator.comparing;
 import static java.util.Comparator.naturalOrder;
 import static java.util.Comparator.nullsFirst;
-import static java.util.stream.IntStream.rangeClosed;
-import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
+import static org.springframework.util.StringUtils.hasText;
 import static org.synyx.urlaubsverwaltung.period.DayLength.MORNING;
 import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
-import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
-import static org.springframework.util.StringUtils.hasText;
+import static org.synyx.urlaubsverwaltung.period.DateLimits.isTooFarInTheFuture;
 
 @Component
 class CompanyClosureFormValidator implements Validator {
@@ -41,11 +39,15 @@ class CompanyClosureFormValidator implements Validator {
     private static final String ERROR_MANDATORY_FIELD = "error.entry.mandatory";
     private static final String ERROR_NAMES_MANDATORY = "company-closure.error.names.mandatory";
     private static final String ERROR_VALID_FROM_PREVIOUS_YEAR = "company-closure.error.validFrom.previousYear";
+    // the overlap check walks every day up to the latest "valid from"
+    private static final String ERROR_TOO_FAR_IN_THE_FUTURE = "error.entry.tooFarInTheFuture";
     private static final String ERROR_DAY_RANGE = "company-closure.error.day.range";
     private static final String ERROR_MONTH_RANGE = "company-closure.error.month.range";
     private static final String ERROR_MONTH_DAY_INVALID = "company-closure.error.monthDay.invalid";
     private static final String ERROR_MONTH_DAY_LEAP_DAY = "company-closure.error.monthDay.leapDay";
-    private static final String ERROR_MONTH_DAY_EXISTS = "company-closure.error.monthDay.exists";
+    private static final String ERROR_PERIOD_OVERLAP = "company-closure.error.period.overlap";
+    private static final String ERROR_PERIOD_START_TAKEN = "company-closure.error.period.start.taken";
+    private static final String ERROR_DAY_LENGTH_MULTI_DAY = "company-closure.error.dayLength.multiDay";
 
     private static final String ERROR_VALID_FROM_DUPLICATE = "company-closure.error.validFrom.duplicate";
     private static final String ERROR_VERSION_NOT_EDITABLE = "company-closure.error.version.notEditable";
@@ -55,10 +57,9 @@ class CompanyClosureFormValidator implements Validator {
     private static final int MAX_DAY = 31;
     private static final int MAX_MONTH = 12;
 
-    private static final String ATTRIBUTE_DAY = "day";
-    private static final String ATTRIBUTE_MONTH = "month";
-    // errors that concern day and month together
-    private static final String ATTRIBUTE_MONTH_DAY = "monthDay";
+    // errors that concern the whole period
+    private static final String ATTRIBUTE_PERIOD = "period";
+    private static final String ATTRIBUTE_PERIOD_START = "period.start";
     private static final String ATTRIBUTE_NAMES = "names";
     private static final String ATTRIBUTE_DAY_LENGTH = "dayLength";
     private static final String ATTRIBUTE_VALID_FROM = "validFrom";
@@ -79,7 +80,7 @@ class CompanyClosureFormValidator implements Validator {
     }
 
     /**
-     * Validates the fields of an existing closure day: names, day length and valid from.
+     * Validates the fields of a new closure: names, period, day length and valid from.
      */
     @Override
     public void validate(@NonNull Object target, @NonNull Errors errors) {
@@ -87,18 +88,26 @@ class CompanyClosureFormValidator implements Validator {
         final CompanyClosureFormDto form = (CompanyClosureFormDto) target;
 
         validateNames(form, errors);
-        validateNewVersion(form, errors);
+        validateVersion("", form.getPeriod(), form.getDayLength(), form.getValidFrom(), errors);
     }
 
-    private void validateNewVersion(CompanyClosureFormDto form, Errors errors) {
-        if (form.getDayLength() == null) {
-            errors.rejectValue(ATTRIBUTE_DAY_LENGTH, ERROR_MANDATORY_FIELD);
+    /**
+     * Validates the fields of the new version or of a changed one.
+     *
+     * @param path prefix of the fields, e.g. '' or 'versions[0].'
+     */
+    private void validateVersion(String path, CompanyClosurePeriodFormDto period, @Nullable DayLength dayLength,
+                                 @Nullable LocalDate validFrom, Errors errors) {
+        validatePeriod(path, period, dayLength, errors);
+        if (dayLength == null) {
+            errors.rejectValue(path + ATTRIBUTE_DAY_LENGTH, ERROR_MANDATORY_FIELD);
         }
-
-        if (form.getValidFrom() == null) {
-            errors.rejectValue(ATTRIBUTE_VALID_FROM, ERROR_MANDATORY_FIELD);
-        } else if (form.getValidFrom().isBefore(Year.now(clock).atDay(1))) {
-            errors.rejectValue(ATTRIBUTE_VALID_FROM, ERROR_VALID_FROM_PREVIOUS_YEAR);
+        if (validFrom == null) {
+            errors.rejectValue(path + ATTRIBUTE_VALID_FROM, ERROR_MANDATORY_FIELD);
+        } else if (validFrom.isBefore(Year.now(clock).atDay(1))) {
+            errors.rejectValue(path + ATTRIBUTE_VALID_FROM, ERROR_VALID_FROM_PREVIOUS_YEAR);
+        } else if (isTooFarInTheFuture(validFrom, clock)) {
+            errors.rejectValue(path + ATTRIBUTE_VALID_FROM, ERROR_TOO_FAR_IN_THE_FUTURE);
         }
     }
 
@@ -110,19 +119,96 @@ class CompanyClosureFormValidator implements Validator {
     }
 
     /**
-     * Validates the changes of an existing closure day: the names, the new version if one is entered, and the versions
+     * Validates start and end of a period and that a period of several days closes whole days only.
+     *
+     * @param path prefix of the fields, e.g. '' or 'versions[0].'
+     */
+    private static void validatePeriod(String path, CompanyClosurePeriodFormDto period, @Nullable DayLength dayLength, Errors errors) {
+        final String periodPath = path + ATTRIBUTE_PERIOD;
+        validateNumber(periodPath + ".startDay", period.getStartDay(), MAX_DAY, ERROR_DAY_RANGE, errors);
+        validateNumber(periodPath + ".startMonth", period.getStartMonth(), MAX_MONTH, ERROR_MONTH_RANGE, errors);
+        validateNumber(periodPath + ".endDay", period.getEndDay(), MAX_DAY, ERROR_DAY_RANGE, errors);
+        validateNumber(periodPath + ".endMonth", period.getEndMonth(), MAX_MONTH, ERROR_MONTH_RANGE, errors);
+        if (errors.hasFieldErrors(periodPath + ".*")) {
+            return;
+        }
+
+        validateMonthDay(periodPath + ".start", period.getStart(), errors);
+        validateMonthDay(periodPath + ".end", period.getEnd(), errors);
+        if (errors.hasFieldErrors(periodPath + ".*")) {
+            return;
+        }
+
+        if (dayLength != null && !period.toPeriod().allows(dayLength)) {
+            errors.rejectValue(path + ATTRIBUTE_DAY_LENGTH, ERROR_DAY_LENGTH_MULTI_DAY);
+        }
+    }
+
+    private static void validateMonthDay(String field, @Nullable MonthDay monthDay, Errors errors) {
+        if (monthDay == null) {
+            errors.rejectValue(field, ERROR_MONTH_DAY_INVALID);
+        } else if (monthDay.equals(CompanyClosurePeriod.LEAP_DAY)) {
+            errors.rejectValue(field, ERROR_MONTH_DAY_LEAP_DAY);
+        }
+    }
+
+    /**
+     * Validates that the number is given and between 1 and {@code max}. A field with an error already, i.e. an input
+     * that is not a number, is left as it is: its value is {@code null} without being missing.
+     */
+    private static void validateNumber(String field, @Nullable Integer value, int max, String rangeError, Errors errors) {
+        if (errors.hasFieldErrors(field)) {
+            return;
+        }
+        if (value == null) {
+            errors.rejectValue(field, ERROR_MANDATORY_FIELD);
+        } else if (value < 1 || value > max) {
+            errors.rejectValue(field, rangeError);
+        }
+    }
+
+    /**
+     * Validates a new closure: the fields of {@link #validate(Object, Errors)}, that it overlaps no other closure and
+     * that it closes no day of a company-wide blackout period.
+     */
+    void validateNew(CompanyClosureFormDto form, Errors errors) {
+
+        validate(form, errors);
+        if (errors.hasErrors()) {
+            return;
+        }
+
+        final CompanyClosureEntry stored = new CompanyClosureEntry(null, locale -> "", Map.of(), List.of());
+        final CompanyClosureEntry resulting = new CompanyClosureEntry(null, locale -> "", Map.of(), List.of(form.toNewVersion()));
+        validateNoOverlap(resulting, ATTRIBUTE_PERIOD, errors);
+        validateStartNotTaken(form.getPeriod().getStart(), errors);
+        validateNoCompanyWideBlackoutPeriod(stored, resulting, errors);
+    }
+
+    /**
+     * A closure stores the start it was created with as its day, which is unique. It stays when a version moves the
+     * period, so a new closure must not start on the day another one was created with, even if it overlaps none.
+     */
+    private void validateStartNotTaken(MonthDay start, Errors errors) {
+        companyClosureService.getCompanyClosureEntries().stream()
+            .filter(other -> start.equals(other.legacyDay()))
+            .findFirst()
+            .ifPresent(other -> errors.rejectValue(ATTRIBUTE_PERIOD_START, ERROR_PERIOD_START_TAKEN, new Object[]{other.name(LocaleContextHolder.getLocale())}, null));
+    }
+
+    /**
+     * Validates the changes of an existing closure: the names, the new version if one is entered, and the versions
      * starting in the current year or later, which may be changed. A version must not start at the same date as
-     * another one, nor before the current year. Company-wide blackout periods only block an edit that closes more of
-     * a day within them than is closed already.
+     * another one, nor before the current year. The resulting closure must not overlap another one. Company-wide
+     * blackout periods only block an edit that closes more of a day within them than is closed already.
      */
     void validateEdit(CompanyClosureEntry entry, CompanyClosureFormDto form, Errors errors) {
-        final LocalDate today = LocalDate.now(clock);
         final LocalDate startOfYear = Year.now(clock).atDay(1);
-        final boolean hasNewVersion = form.hasNewVersion(entry.dayLengthAt(today));
+        final boolean hasNewVersion = form.hasNewVersion(entry, LocalDate.now(clock));
 
         validateNames(form, errors);
         if (hasNewVersion) {
-            validateNewVersion(form, errors);
+            validateVersion("", form.getPeriod(), form.getDayLength(), form.getValidFrom(), errors);
         }
 
         final Set<LocalDate> editableValidFroms = new HashSet<>();
@@ -134,7 +220,7 @@ class CompanyClosureFormValidator implements Validator {
 
         final List<CompanyClosureVersionFormDto> versions = form.getVersions();
         for (int index = 0; index < versions.size(); index++) {
-            validateEditableVersion(versions.get(index), "versions[%d]".formatted(index), editableValidFroms, startOfYear, errors);
+            validateEditableVersion(versions.get(index), "versions[%d].".formatted(index), editableValidFroms, errors);
         }
 
         if (errors.hasErrors()) {
@@ -147,7 +233,8 @@ class CompanyClosureFormValidator implements Validator {
         }
 
         final List<CompanyClosureVersion> resultingVersions = resultingVersions(entry, form, hasNewVersion);
-        final CompanyClosureEntry resultingEntry = new CompanyClosureEntry(entry.monthDay(), entry.nameByLocale(), entry.names(), resultingVersions);
+        final CompanyClosureEntry resultingEntry = new CompanyClosureEntry(entry.id(), entry.nameByLocale(), entry.names(), resultingVersions);
+        validateNoOverlap(resultingEntry, changedPeriodPath(entry, form, hasNewVersion), errors);
         validateNoCompanyWideBlackoutPeriod(entry, resultingEntry, errors);
     }
 
@@ -158,20 +245,13 @@ class CompanyClosureFormValidator implements Validator {
         return validFrom != null && !validFrom.isBefore(startOfYear);
     }
 
-    private static void validateEditableVersion(CompanyClosureVersionFormDto version, String path, Set<LocalDate> editableValidFroms, LocalDate startOfYear, Errors errors) {
+    private void validateEditableVersion(CompanyClosureVersionFormDto version, String path, Set<LocalDate> editableValidFroms, Errors errors) {
         // a version of the previous year after the turn of the year, or a manipulated form
         if (!editableValidFroms.contains(version.getOriginalValidFrom())) {
-            errors.rejectValue(path + "." + ATTRIBUTE_VALID_FROM, ERROR_VERSION_NOT_EDITABLE);
+            errors.rejectValue(path + ATTRIBUTE_VALID_FROM, ERROR_VERSION_NOT_EDITABLE);
             return;
         }
-        if (version.getDayLength() == null) {
-            errors.rejectValue(path + "." + ATTRIBUTE_DAY_LENGTH, ERROR_MANDATORY_FIELD);
-        }
-        if (version.getValidFrom() == null) {
-            errors.rejectValue(path + "." + ATTRIBUTE_VALID_FROM, ERROR_MANDATORY_FIELD);
-        } else if (version.getValidFrom().isBefore(startOfYear)) {
-            errors.rejectValue(path + "." + ATTRIBUTE_VALID_FROM, ERROR_VALID_FROM_PREVIOUS_YEAR);
-        }
+        validateVersion(path, version.getPeriod(), version.getDayLength(), version.getValidFrom(), errors);
     }
 
     /**
@@ -179,10 +259,7 @@ class CompanyClosureFormValidator implements Validator {
      * of the form stays as it is. Includes the new version, sorted by "valid from" with the initial version first.
      */
     private static List<CompanyClosureVersion> resultingVersions(CompanyClosureEntry entry, CompanyClosureFormDto form, boolean hasNewVersion) {
-        final Map<LocalDate, CompanyClosureVersion> changedByOldValidFrom = new HashMap<>();
-        for (CompanyClosureVersionFormDto version : form.getVersions()) {
-            changedByOldValidFrom.put(version.getOriginalValidFrom(), new CompanyClosureVersion(version.getDayLength(), version.getValidFrom()));
-        }
+        final Map<LocalDate, CompanyClosureVersion> changedByOldValidFrom = form.changesByOldValidFrom(entry);
 
         final List<CompanyClosureVersion> versions = new ArrayList<>();
         for (CompanyClosureVersion version : entry.versions()) {
@@ -190,7 +267,7 @@ class CompanyClosureFormValidator implements Validator {
             versions.add(changed == null ? version : changed);
         }
         if (hasNewVersion) {
-            versions.add(new CompanyClosureVersion(form.getDayLength(), form.getValidFrom()));
+            versions.add(form.toNewVersion());
         }
         versions.sort(comparing(CompanyClosureVersion::validFrom, nullsFirst(naturalOrder())));
         return versions;
@@ -224,54 +301,41 @@ class CompanyClosureFormValidator implements Validator {
         }
     }
 
-    private static boolean covers(DayLength dayLength, DayLength half) {
-        return dayLength == FULL || dayLength == half;
-    }
-
     /**
-     * Validates a new closure day: the fields of {@link #validate(Object, Errors)} plus day and month.
+     * @return the period field an overlap is shown at: the one of the new version, otherwise of the first changed
+     * version. Only these changes can make the closure overlap another one.
      */
-    void validateNew(CompanyClosureFormDto form, Errors errors) {
-
-        validate(form, errors);
-
-        validateNumber(ATTRIBUTE_DAY, form.getDay(), MAX_DAY, ERROR_DAY_RANGE, errors);
-        validateNumber(ATTRIBUTE_MONTH, form.getMonth(), MAX_MONTH, ERROR_MONTH_RANGE, errors);
-        if (errors.hasFieldErrors(ATTRIBUTE_DAY) || errors.hasFieldErrors(ATTRIBUTE_MONTH)) {
-            return;
+    private static String changedPeriodPath(CompanyClosureEntry entry, CompanyClosureFormDto form, boolean hasNewVersion) {
+        if (hasNewVersion) {
+            return ATTRIBUTE_PERIOD;
         }
-
-        final MonthDay monthDay = form.getMonthDay();
-        if (monthDay == null) {
-            errors.rejectValue(ATTRIBUTE_MONTH_DAY, ERROR_MONTH_DAY_INVALID);
-        } else if (monthDay.equals(MonthDay.of(FEBRUARY, 29))) {
-            errors.rejectValue(ATTRIBUTE_MONTH_DAY, ERROR_MONTH_DAY_LEAP_DAY);
-        } else if (companyClosureService.getCompanyClosureEntries().stream().map(CompanyClosureEntry::monthDay).anyMatch(monthDay::equals)) {
-            errors.rejectValue(ATTRIBUTE_MONTH_DAY, ERROR_MONTH_DAY_EXISTS);
-        } else {
-            validateNoCompanyWideBlackoutPeriod(monthDay, form.getDayLength(), form.getValidFrom(), errors);
+        final List<CompanyClosureVersionFormDto> versions = form.getVersions();
+        for (int index = 0; index < versions.size(); index++) {
+            final CompanyClosureVersionFormDto version = versions.get(index);
+            if (entry.versionAt(version.getOriginalValidFrom()).filter(version::isChanged).isPresent()) {
+                return "versions[%d].%s".formatted(index, ATTRIBUTE_PERIOD);
+            }
         }
+        return ATTRIBUTE_PERIOD;
     }
 
     /**
-     * Validates that the number is given and between 1 and {@code max}. A field with an error already, i.e. an input
-     * that is not a number, is left as it is: its value is {@code null} without being missing.
+     * Two closures must not close the same day of the current year or later, earlier days are left as they are.
      */
-    private static void validateNumber(String field, @Nullable Integer value, int max, String rangeError, Errors errors) {
-        if (errors.hasFieldErrors(field)) {
-            return;
-        }
-        if (value == null) {
-            errors.rejectValue(field, ERROR_MANDATORY_FIELD);
-        } else if (value < 1 || value > max) {
-            errors.rejectValue(field, rangeError);
-        }
+    private void validateNoOverlap(CompanyClosureEntry resulting, String field, Errors errors) {
+        final LocalDate startOfYear = Year.now(clock).atDay(1);
+        companyClosureService.getCompanyClosureEntries().stream()
+            .filter(other -> !other.id().equals(resulting.id()))
+            .filter(other -> resulting.overlaps(other, startOfYear))
+            .findFirst()
+            .ifPresent(other -> errors.rejectValue(field, ERROR_PERIOD_OVERLAP, new Object[]{other.name(LocaleContextHolder.getLocale())}, null));
     }
 
     /**
-     * An edit must not close more of a closure day within a company-wide blackout period than is closed already. Each
-     * day is compared before and after the edit, since a changed or moved version also changes the days the versions
-     * next to it apply to, e.g. a later "valid from" extends the version before it.
+     * A closure must not close more of a day within a company-wide blackout period than is closed already. Each day is
+     * compared before and after the change, since a changed or moved version also changes the days the versions next
+     * to it apply to, e.g. a later "valid from" extends the version before it. Removing a closure ({@code ZERO}) is
+     * never blocked.
      */
     private void validateNoCompanyWideBlackoutPeriod(CompanyClosureEntry stored, CompanyClosureEntry resulting, Errors errors) {
         blackoutPeriodService.getAllBlackoutPeriods().stream()
@@ -283,48 +347,13 @@ class CompanyClosureFormValidator implements Validator {
     }
 
     private static boolean closesMoreIn(BlackoutPeriod period, CompanyClosureEntry stored, CompanyClosureEntry resulting) {
-        return closureDaysIn(period, stored.monthDay())
+        return new DateRange(period.getStartDate(), period.getEndDate()).stream()
             .anyMatch(date -> closesMoreAt(date, stored, resulting));
     }
 
     private static boolean closesMoreAt(LocalDate date, CompanyClosureEntry stored, CompanyClosureEntry resulting) {
-        final DayLength before = stored.dayLengthAt(date);
-        final DayLength after = resulting.dayLengthAt(date);
-        return (covers(after, MORNING) && !covers(before, MORNING)) || (covers(after, NOON) && !covers(before, NOON));
-    }
-
-    /**
-     * A new closure day recurs every year from "valid from", so a company-wide blackout period in any of these years
-     * containing the day blocks it. Removing the closure ({@code ZERO}) is never blocked.
-     */
-    private void validateNoCompanyWideBlackoutPeriod(MonthDay monthDay, @Nullable DayLength dayLength, @Nullable LocalDate validFrom, Errors errors) {
-        if (dayLength == null || dayLength == ZERO || validFrom == null) {
-            return;
-        }
-
-        blackoutPeriodService.getAllBlackoutPeriods().stream()
-            .filter(BlackoutPeriod::isCompanyWide)
-            .sorted(comparing(BlackoutPeriod::getStartDate))
-            .filter(period -> containsClosureDayFrom(period, monthDay, validFrom))
-            .findFirst()
-            .ifPresent(period -> errors.reject(ERROR_BLACKOUT_PERIOD, new Object[]{period.getTitle()}, null));
-    }
-
-    private static boolean containsClosureDayFrom(BlackoutPeriod period, MonthDay monthDay, LocalDate validFrom) {
-        return closureDaysIn(period, monthDay).anyMatch(date -> !date.isBefore(validFrom));
-    }
-
-    /**
-     * @return the dates of the closure day within the period
-     */
-    private static Stream<LocalDate> closureDaysIn(BlackoutPeriod period, MonthDay monthDay) {
-        return rangeClosed(period.getStartDate().getYear(), period.getEndDate().getYear())
-            .filter(monthDay::isValidYear)
-            .mapToObj(monthDay::atYear)
-            .filter(date -> isInPeriod(date, period));
-    }
-
-    private static boolean isInPeriod(LocalDate date, BlackoutPeriod period) {
-        return !date.isBefore(period.getStartDate()) && !date.isAfter(period.getEndDate());
+        final DayLength before = stored.dayLengthOn(date);
+        final DayLength after = resulting.dayLengthOn(date);
+        return (after.covers(MORNING) && !before.covers(MORNING)) || (after.covers(NOON) && !before.covers(NOON));
     }
 }

@@ -27,17 +27,17 @@ import java.util.Optional;
 import java.util.function.Function;
 
 import static java.time.Month.DECEMBER;
-import static java.time.Month.FEBRUARY;
 import static java.util.Comparator.comparing;
 import static java.util.Comparator.naturalOrder;
 import static java.util.Comparator.nullsFirst;
 import static java.util.Locale.forLanguageTag;
 import static java.util.Optional.ofNullable;
 import static java.util.stream.Collectors.groupingBy;
+import static java.util.stream.Collectors.mapping;
+import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 import static org.springframework.util.StringUtils.hasText;
 import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
-import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 
 @Service
 class CompanyClosureServiceImpl implements CompanyClosureService {
@@ -46,8 +46,6 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
 
     private static final Comparator<CompanyClosureVersionEntity> BY_VALID_FROM =
         comparing(CompanyClosureVersionEntity::getValidFrom, nullsFirst(naturalOrder()));
-
-    private static final MonthDay LEAP_DAY = MonthDay.of(FEBRUARY, 29);
 
     private final CompanyClosureRepository companyClosureRepository;
     private final CompanyClosureVersionRepository companyClosureVersionRepository;
@@ -69,85 +67,86 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     @Override
     @Transactional(readOnly = true)
     public List<CompanyClosure> getCompanyClosures(LocalDate from, LocalDate to) {
-        DateLimits.requireCalculableDuration(new DateRange(from, to));
+        final DateRange dateRange = new DateRange(from, to);
+        DateLimits.requireCalculableDuration(dateRange);
 
-        // only closure days within the range need their versions, most ranges contain none
-        final List<Map.Entry<CompanyClosureEntity, LocalDate>> candidates = new ArrayList<>();
-        for (CompanyClosureEntity entity : companyClosureRepository.findAll()) {
-            final MonthDay monthDay = monthDayOf(entity);
-            for (int year = from.getYear(); year <= to.getYear(); year++) {
-                if (!monthDay.isValidYear(year)) {
-                    continue;
-                }
-                final LocalDate date = monthDay.atYear(year);
-                if (!date.isBefore(from) && !date.isAfter(to)) {
-                    candidates.add(Map.entry(entity, date));
+        final List<CompanyClosureEntry> entries = entriesWithoutNames();
+        final List<ClosedDay> closedDays = new ArrayList<>();
+        for (LocalDate date : dateRange) {
+            for (CompanyClosureEntry entry : entries) {
+                final DayLength dayLength = entry.dayLengthOn(date);
+                if (!dayLength.isZero()) {
+                    closedDays.add(new ClosedDay(entry.id(), date, dayLength));
                 }
             }
         }
-        if (candidates.isEmpty()) {
+        // only closures within the range need their names, most ranges contain none
+        if (closedDays.isEmpty()) {
             return List.of();
         }
 
-        final List<CompanyClosureVersionEntity> versions = companyClosureVersionRepository.findAll();
-        final List<CompanyClosure> closures = new ArrayList<>();
-        for (Map.Entry<CompanyClosureEntity, LocalDate> candidate : candidates) {
-            final CompanyClosureEntity entity = candidate.getKey();
-            final LocalDate date = candidate.getValue();
-            final Function<Locale, String> nameByLocale = nameByLocale(entity);
-            versionValidAt(versions, entity.getId(), date)
-                .map(CompanyClosureVersionEntity::getDayLength)
-                .filter(dayLength -> dayLength != ZERO)
-                .ifPresent(dayLength -> closures.add(new CompanyClosure(date, dayLength, nameByLocale)));
-        }
-        closures.sort(comparing(CompanyClosure::date));
-        return closures;
+        final Map<Long, Function<Locale, String>> nameByLocaleByClosureId = companyClosureRepository.findAll().stream()
+            .collect(toMap(CompanyClosureEntity::getId, this::nameByLocale));
+        return closedDays.stream()
+            .map(closedDay -> closedDay.toCompanyClosure(nameByLocaleByClosureId))
+            .toList();
     }
 
-    @Override
-    @Transactional
-    public void changeCompanyClosure(MonthDay monthDay, DayLength dayLength, LocalDate validFrom, Person modifier) {
+    private record ClosedDay(Long closureId, LocalDate date, DayLength dayLength) {
+        CompanyClosure toCompanyClosure(Map<Long, Function<Locale, String>> nameByLocaleByClosureId) {
+            return new CompanyClosure(date, dayLength, nameByLocaleByClosureId.get(closureId));
+        }
+    }
+
+    /**
+     * @return the closures with their versions only, for computations that need no names
+     */
+    private List<CompanyClosureEntry> entriesWithoutNames() {
+        return versionsByClosureId().entrySet().stream()
+            .map(versions -> new CompanyClosureEntry(versions.getKey(), locale -> "", Map.of(), versions.getValue()))
+            .toList();
+    }
+
+    /**
+     * @return whether the version was saved, {@code false} if the version valid at validFrom has the same values
+     */
+    private boolean addVersion(Long id, CompanyClosurePeriod period, DayLength dayLength, LocalDate validFrom, Person modifier) {
         requireNotBeforeCurrentYear(validFrom);
+        requireValid(period, dayLength);
+        getEntity(id);
 
-        final CompanyClosureEntity entity = findEntity(monthDay)
-            .orElseThrow(() -> new IllegalArgumentException("No company closure for " + monthDay));
-
-        final List<CompanyClosureVersionEntity> versions = companyClosureVersionRepository.findAll();
-        final Optional<CompanyClosureVersionEntity> sameValidFrom = versions.stream()
-            .filter(version -> isVersionValidFrom(version, entity.getId(), validFrom))
-            .findFirst();
-
-        final CompanyClosureVersionEntity version;
-        if (sameValidFrom.isPresent()) {
-            version = sameValidFrom.get();
-        } else {
-            if (versionValidAt(versions, entity.getId(), validFrom).map(CompanyClosureVersionEntity::getDayLength).filter(dayLength::equals).isPresent()) {
-                return;
-            }
-            version = new CompanyClosureVersionEntity();
-            version.setCompanyClosureId(entity.getId());
-            version.setValidFrom(validFrom);
+        // the version starting at validFrom, otherwise the one the new version would follow
+        final Optional<CompanyClosureVersionEntity> validAt = versionValidAt(companyClosureVersionRepository.findAll(), id, validFrom);
+        if (validAt.isPresent() && isSame(validAt.get(), period, dayLength)) {
+            return false;
         }
-        if (dayLength.equals(version.getDayLength())) {
-            return;
-        }
+        final CompanyClosureVersionEntity version = validAt
+            .filter(sameValidFrom -> validFrom.equals(sameValidFrom.getValidFrom()))
+            .orElseGet(CompanyClosureVersionEntity::new);
+        version.setCompanyClosureId(id);
+        version.setValidFrom(validFrom);
+        version.setPeriod(period);
         version.setDayLength(dayLength);
         version.setLastModifiedAt(Instant.now(clock));
         version.setLastModifiedBy(modifier);
         companyClosureVersionRepository.save(version);
-        applicationEventPublisher.publishEvent(new CompanyClosureChangedEvent(monthDay));
+        return true;
     }
 
-    @Override
-    @Transactional
-    public void changeCompanyClosureVersions(MonthDay monthDay, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom, Person modifier) {
+    private static boolean isSame(CompanyClosureVersionEntity version, CompanyClosurePeriod period, DayLength dayLength) {
+        return dayLength.equals(version.getDayLength()) && period.equals(version.getPeriod());
+    }
+
+    /**
+     * @return whether versions were changed
+     */
+    private boolean changeVersions(Long id, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom, Person modifier) {
         if (changesByOldValidFrom.isEmpty()) {
-            return;
+            return false;
         }
-        final CompanyClosureEntity entity = findEntity(monthDay)
-            .orElseThrow(() -> new IllegalArgumentException("No company closure for " + monthDay));
+        getEntity(id);
         final List<CompanyClosureVersionEntity> versions = companyClosureVersionRepository.findAll().stream()
-            .filter(version -> version.getCompanyClosureId().equals(entity.getId()))
+            .filter(version -> version.getCompanyClosureId().equals(id))
             .toList();
 
         final Instant now = Instant.now(clock);
@@ -155,86 +154,86 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
             final CompanyClosureVersionEntity version = versions.stream()
                 .filter(candidate -> change.getKey().equals(candidate.getValidFrom()))
                 .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("No version of " + monthDay + " starting at " + change.getKey()));
+                .orElseThrow(() -> new IllegalArgumentException("No version of company closure " + id + " starting at " + change.getKey()));
+            final CompanyClosureVersion changed = change.getValue();
             requireNotBeforeCurrentYear(version.getValidFrom());
-            requireNotBeforeCurrentYear(change.getValue().validFrom());
-            version.setDayLength(change.getValue().dayLength());
-            version.setValidFrom(change.getValue().validFrom());
+            requireNotBeforeCurrentYear(changed.validFrom());
+            requireValid(changed.period(), changed.dayLength());
+            version.setPeriod(changed.period());
+            version.setDayLength(changed.dayLength());
+            version.setValidFrom(changed.validFrom());
             version.setLastModifiedAt(now);
             version.setLastModifiedBy(modifier);
         }
 
         final long distinctValidFroms = versions.stream().map(CompanyClosureVersionEntity::getValidFrom).distinct().count();
         if (distinctValidFroms < versions.size()) {
-            throw new IllegalArgumentException("Two versions of " + monthDay + " would start at the same date.");
+            throw new IllegalArgumentException("Two versions of company closure " + id + " would start at the same date.");
         }
 
         companyClosureVersionRepository.saveAll(versions);
-        applicationEventPublisher.publishEvent(new CompanyClosureChangedEvent(monthDay));
+        return true;
     }
 
     @Override
     @Transactional
-    public void updateCompanyClosure(MonthDay monthDay, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom,
+    public void updateCompanyClosure(Long id, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom,
                                      @Nullable CompanyClosureVersion newVersion, @Nullable Map<Locale, String> names,
                                      Person modifier) {
         // the calls run in the transaction of this method, a failing one rolls back the changes of the others
-        changeCompanyClosureVersions(monthDay, changesByOldValidFrom, modifier);
-        if (newVersion != null) {
-            changeCompanyClosure(monthDay, newVersion.dayLength(), newVersion.validFrom(), modifier);
-        }
+        final boolean versionsChanged = changeVersions(id, changesByOldValidFrom, modifier);
+        final boolean versionAdded = newVersion != null
+            && addVersion(id, newVersion.period(), newVersion.dayLength(), newVersion.validFrom(), modifier);
         if (names != null) {
-            renameCompanyClosure(monthDay, names, modifier);
+            rename(id, names, modifier);
+        }
+        requireNoOverlap(id);
+        // once for all changes, and only for changes that passed the check above
+        if (versionsChanged || versionAdded) {
+            applicationEventPublisher.publishEvent(new CompanyClosureChangedEvent(id));
         }
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<CompanyClosureEntry> getCompanyClosureEntries() {
-        final Map<Long, List<CompanyClosureVersionEntity>> versionsByClosureId = companyClosureVersionRepository.findAll().stream()
-            .collect(groupingBy(CompanyClosureVersionEntity::getCompanyClosureId));
+        final LocalDate today = LocalDate.now(clock);
+        final Map<Long, List<CompanyClosureVersion>> versionsByClosureId = versionsByClosureId();
         return companyClosureRepository.findAll().stream()
             .map(entity -> entryOf(entity, versionsByClosureId))
-            .sorted(comparing(CompanyClosureEntry::monthDay))
+            .sorted(comparing(entry -> entry.periodAt(today).start()))
             .toList();
     }
 
-    private CompanyClosureEntry entryOf(CompanyClosureEntity entity, Map<Long, List<CompanyClosureVersionEntity>> versionsByClosureId) {
-        final List<CompanyClosureVersion> versions = versionsOf(versionsByClosureId.getOrDefault(entity.getId(), List.of()));
-        return new CompanyClosureEntry(monthDayOf(entity), nameByLocale(entity), namesOf(entity), versions);
+    private CompanyClosureEntry entryOf(CompanyClosureEntity entity, Map<Long, List<CompanyClosureVersion>> versionsByClosureId) {
+        final List<CompanyClosureVersion> versions = versionsByClosureId.getOrDefault(entity.getId(), List.of());
+        return new CompanyClosureEntry(entity.getId(), nameByLocale(entity), namesOf(entity), versions, entity.getLegacyDay());
     }
 
-    private static List<CompanyClosureVersion> versionsOf(List<CompanyClosureVersionEntity> versionEntities) {
-        return versionEntities.stream()
+    /**
+     * @return the versions of each closure sorted by {@code validFrom}, the initial version first
+     */
+    private Map<Long, List<CompanyClosureVersion>> versionsByClosureId() {
+        return companyClosureVersionRepository.findAll().stream()
             .sorted(BY_VALID_FROM)
-            .map(CompanyClosureServiceImpl::toVersion)
-            .toList();
+            .collect(groupingBy(CompanyClosureVersionEntity::getCompanyClosureId, mapping(CompanyClosureServiceImpl::toVersion, toList())));
     }
 
     private static CompanyClosureVersion toVersion(CompanyClosureVersionEntity version) {
-        return new CompanyClosureVersion(version.getDayLength(), version.getValidFrom());
-    }
-
-    private static boolean isVersionValidFrom(CompanyClosureVersionEntity version, Long closureId, LocalDate validFrom) {
-        return version.getCompanyClosureId().equals(closureId) && validFrom.equals(version.getValidFrom());
+        return new CompanyClosureVersion(version.getPeriod(), version.getDayLength(), version.getValidFrom());
     }
 
     @Override
     @Transactional
-    public void createCompanyClosure(MonthDay monthDay, Map<Locale, String> names, DayLength dayLength, LocalDate validFrom, Person creator) {
+    public void createCompanyClosure(CompanyClosurePeriod period, Map<Locale, String> names, DayLength dayLength, LocalDate validFrom, Person creator) {
         requireNotBeforeCurrentYear(validFrom);
+        requireValid(period, dayLength);
         final Map<Locale, String> nameByLocale = requireName(names);
-        if (LEAP_DAY.equals(monthDay)) {
-            throw new IllegalArgumentException("A company closure on " + monthDay + " does not exist every year.");
-        }
-        if (findEntity(monthDay).isPresent()) {
-            throw new IllegalArgumentException("Company closure for " + monthDay + " exists already.");
-        }
 
         final Instant now = Instant.now(clock);
         final CompanyClosureEntity entity = new CompanyClosureEntity();
-        entity.setMonth(monthDay.getMonthValue());
-        entity.setDayOfMonth(monthDay.getDayOfMonth());
+        entity.setMonth(period.start().getMonthValue());
+        entity.setDayOfMonth(period.start().getDayOfMonth());
         entity.setNameByLocale(nameByLocale);
         entity.setLastModifiedAt(now);
         entity.setLastModifiedBy(creator);
@@ -242,21 +241,20 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
 
         final CompanyClosureVersionEntity version = new CompanyClosureVersionEntity();
         version.setCompanyClosureId(saved.getId());
+        version.setPeriod(period);
         version.setDayLength(dayLength);
         version.setValidFrom(validFrom);
         version.setLastModifiedAt(now);
         version.setLastModifiedBy(creator);
         companyClosureVersionRepository.save(version);
 
-        applicationEventPublisher.publishEvent(new CompanyClosureChangedEvent(monthDay));
+        requireNoOverlap(saved.getId());
+        applicationEventPublisher.publishEvent(new CompanyClosureChangedEvent(saved.getId()));
     }
 
-    @Override
-    @Transactional
-    public void renameCompanyClosure(MonthDay monthDay, Map<Locale, String> names, Person modifier) {
+    private void rename(Long id, Map<Locale, String> names, Person modifier) {
         final Map<Locale, String> nameByLocale = requireName(names);
-        final CompanyClosureEntity entity = findEntity(monthDay)
-            .orElseThrow(() -> new IllegalArgumentException("No company closure for " + monthDay));
+        final CompanyClosureEntity entity = getEntity(id);
         entity.setNameByLocale(nameByLocale);
         entity.setLastModifiedAt(Instant.now(clock));
         entity.setLastModifiedBy(modifier);
@@ -297,10 +295,11 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
 
         final CompanyClosureVersionEntity version = new CompanyClosureVersionEntity();
         version.setCompanyClosureId(saved.getId());
+        version.setPeriod(CompanyClosurePeriod.of(monthDay));
         version.setDayLength(NOON);
         companyClosureVersionRepository.save(version);
 
-        applicationEventPublisher.publishEvent(new CompanyClosureChangedEvent(monthDay));
+        applicationEventPublisher.publishEvent(new CompanyClosureChangedEvent(saved.getId()));
     }
 
     /**
@@ -358,14 +357,38 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         }
     }
 
-    private Optional<CompanyClosureEntity> findEntity(MonthDay monthDay) {
-        return companyClosureRepository.findAll().stream()
-            .filter(closure -> monthDayOf(closure).equals(monthDay))
-            .findFirst();
+    private CompanyClosureEntity getEntity(Long id) {
+        return companyClosureRepository.findById(id)
+            .orElseThrow(() -> new IllegalArgumentException("No company closure with id " + id));
     }
 
-    private static MonthDay monthDayOf(CompanyClosureEntity entity) {
-        return MonthDay.of(entity.getMonth(), entity.getDayOfMonth());
+    private static void requireValid(CompanyClosurePeriod period, DayLength dayLength) {
+        if (CompanyClosurePeriod.LEAP_DAY.equals(period.start()) || CompanyClosurePeriod.LEAP_DAY.equals(period.end())) {
+            throw new IllegalArgumentException("A company closure starting or ending on " + CompanyClosurePeriod.LEAP_DAY + " does not exist every year.");
+        }
+        if (!period.allows(dayLength)) {
+            throw new IllegalArgumentException("A company closure of several days closes whole days only.");
+        }
+    }
+
+    /**
+     * Two closures must not close the same day of the current year or later, earlier days are left as they are.
+     */
+    private void requireNoOverlap(Long id) {
+        final LocalDate startOfYear = Year.now(clock).atDay(1);
+        final List<CompanyClosureEntry> entries = entriesWithoutNames();
+        final Optional<CompanyClosureEntry> changed = entries.stream()
+            .filter(entry -> entry.id().equals(id))
+            .findFirst();
+        // a closure without versions closes no day
+        if (changed.isEmpty()) {
+            return;
+        }
+        for (CompanyClosureEntry other : entries) {
+            if (!other.id().equals(id) && changed.get().overlaps(other, startOfYear)) {
+                throw new IllegalArgumentException("Company closure " + id + " overlaps company closure " + other.id());
+            }
+        }
     }
 
     private static Optional<CompanyClosureVersionEntity> versionValidAt(List<CompanyClosureVersionEntity> versions, Long closureId, LocalDate date) {

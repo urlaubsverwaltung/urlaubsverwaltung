@@ -22,7 +22,7 @@ public class CompanyClosureOverviewPage {
     }
 
     public void clickCreate() {
-        page.getByRole(LINK, new Page.GetByRoleOptions().setName("Neuer Tag")).click();
+        page.getByRole(LINK, new Page.GetByRoleOptions().setName("Neue Betriebsruhe")).click();
     }
 
     /**

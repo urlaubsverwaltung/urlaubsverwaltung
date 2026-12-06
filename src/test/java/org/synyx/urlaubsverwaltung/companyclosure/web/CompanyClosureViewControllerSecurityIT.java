@@ -11,6 +11,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.web.context.WebApplicationContext;
 import org.synyx.urlaubsverwaltung.SingleTenantTestContainersBase;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 
@@ -31,6 +32,8 @@ class CompanyClosureViewControllerSecurityIT extends SingleTenantTestContainersB
 
     @MockitoBean
     private PersonService personService;
+    @Autowired
+    private CompanyClosureService companyClosureService;
 
     @ParameterizedTest
     @ValueSource(strings = {"OFFICE", "BOSS"})
@@ -50,7 +53,7 @@ class CompanyClosureViewControllerSecurityIT extends SingleTenantTestContainersB
         perform(get("/web/company-closure/new")
             .with(oidcLogin().authorities(new SimpleGrantedAuthority("USER"), new SimpleGrantedAuthority(role))))
             .andExpect(status().isOk());
-        perform(get("/web/company-closure/12-24/edit")
+        perform(get(editUrl())
             .with(oidcLogin().authorities(new SimpleGrantedAuthority("USER"), new SimpleGrantedAuthority(role))))
             .andExpect(status().isOk());
     }
@@ -65,13 +68,13 @@ class CompanyClosureViewControllerSecurityIT extends SingleTenantTestContainersB
         perform(get("/web/company-closure/new")
             .with(oidcLogin().authorities(new SimpleGrantedAuthority("USER"))))
             .andExpect(status().isForbidden());
-        perform(get("/web/company-closure/12-24/edit")
+        perform(get(editUrl())
             .with(oidcLogin().authorities(new SimpleGrantedAuthority("USER"))))
             .andExpect(status().isForbidden());
         perform(post("/web/company-closure/new").with(csrf())
             .with(oidcLogin().authorities(new SimpleGrantedAuthority("USER"))))
             .andExpect(status().isForbidden());
-        perform(post("/web/company-closure/12-24/edit").with(csrf())
+        perform(post(editUrl()).with(csrf())
             .with(oidcLogin().authorities(new SimpleGrantedAuthority("USER"))))
             .andExpect(status().isForbidden());
     }
@@ -80,6 +83,13 @@ class CompanyClosureViewControllerSecurityIT extends SingleTenantTestContainersB
         final Person person = new Person();
         person.setId(1L);
         when(personService.getSignedInUser()).thenReturn(person);
+    }
+
+    /**
+     * @return the edit url of a closure provided by the application
+     */
+    private String editUrl() {
+        return "/web/company-closure/%d/edit".formatted(companyClosureService.getCompanyClosureEntries().getFirst().id());
     }
 
     private ResultActions perform(MockHttpServletRequestBuilder builder) throws Exception {
