@@ -111,6 +111,7 @@
                 inputmode="numeric"
                 maxlength="2"
                 autocomplete="off"
+                th:placeholder="#{|company-closure.data.${part}.placeholder|}"
                 th:field="*{__${partField}__}"
                 th:errorclass="error"
                 th:classappend="${hasErrors or periodErrorId != null} ? 'error'"
