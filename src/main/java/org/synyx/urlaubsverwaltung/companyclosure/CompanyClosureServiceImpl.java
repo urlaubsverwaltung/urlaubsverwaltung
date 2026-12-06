@@ -107,7 +107,10 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
             .toList();
     }
 
-    private void addVersion(Long id, CompanyClosurePeriod period, DayLength dayLength, LocalDate validFrom, Person modifier) {
+    /**
+     * @return whether the version was saved, {@code false} if the version valid at validFrom has the same values
+     */
+    private boolean addVersion(Long id, CompanyClosurePeriod period, DayLength dayLength, LocalDate validFrom, Person modifier) {
         requireNotBeforeCurrentYear(validFrom);
         requireValid(period, dayLength);
         getEntity(id);
@@ -115,7 +118,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         // the version starting at validFrom, otherwise the one the new version would follow
         final Optional<CompanyClosureVersionEntity> validAt = versionValidAt(companyClosureVersionRepository.findAll(), id, validFrom);
         if (validAt.isPresent() && isSame(validAt.get(), period, dayLength)) {
-            return;
+            return false;
         }
         final CompanyClosureVersionEntity version = validAt
             .filter(sameValidFrom -> validFrom.equals(sameValidFrom.getValidFrom()))
@@ -127,16 +130,19 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         version.setLastModifiedAt(Instant.now(clock));
         version.setLastModifiedBy(modifier);
         companyClosureVersionRepository.save(version);
-        applicationEventPublisher.publishEvent(new CompanyClosureChangedEvent(id));
+        return true;
     }
 
     private static boolean isSame(CompanyClosureVersionEntity version, CompanyClosurePeriod period, DayLength dayLength) {
         return dayLength.equals(version.getDayLength()) && period.equals(version.getPeriod());
     }
 
-    private void changeVersions(Long id, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom, Person modifier) {
+    /**
+     * @return whether versions were changed
+     */
+    private boolean changeVersions(Long id, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom, Person modifier) {
         if (changesByOldValidFrom.isEmpty()) {
-            return;
+            return false;
         }
         getEntity(id);
         final List<CompanyClosureVersionEntity> versions = companyClosureVersionRepository.findAll().stream()
@@ -166,7 +172,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         }
 
         companyClosureVersionRepository.saveAll(versions);
-        applicationEventPublisher.publishEvent(new CompanyClosureChangedEvent(id));
+        return true;
     }
 
     @Override
@@ -175,14 +181,17 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
                                      @Nullable CompanyClosureVersion newVersion, @Nullable Map<Locale, String> names,
                                      Person modifier) {
         // the calls run in the transaction of this method, a failing one rolls back the changes of the others
-        changeVersions(id, changesByOldValidFrom, modifier);
-        if (newVersion != null) {
-            addVersion(id, newVersion.period(), newVersion.dayLength(), newVersion.validFrom(), modifier);
-        }
+        final boolean versionsChanged = changeVersions(id, changesByOldValidFrom, modifier);
+        final boolean versionAdded = newVersion != null
+            && addVersion(id, newVersion.period(), newVersion.dayLength(), newVersion.validFrom(), modifier);
         if (names != null) {
             rename(id, names, modifier);
         }
         requireNoOverlap(id);
+        // once for all changes, and only for changes that passed the check above
+        if (versionsChanged || versionAdded) {
+            applicationEventPublisher.publishEvent(new CompanyClosureChangedEvent(id));
+        }
     }
 
     @Override

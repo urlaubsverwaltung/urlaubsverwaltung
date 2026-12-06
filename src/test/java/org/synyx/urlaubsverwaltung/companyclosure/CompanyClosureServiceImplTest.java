@@ -335,6 +335,7 @@ class CompanyClosureServiceImplTest {
         final LocalDate validFrom = LocalDate.of(2026, NOVEMBER, 6);
 
         assertThatIllegalArgumentException().isThrownBy(() -> sut.updateCompanyClosure(CHRISTMAS_EVE_ID, Map.of(), new CompanyClosureVersion(untilNewYear, FULL, validFrom), null, MODIFIER));
+        verifyNoInteractions(applicationEventPublisher);
     }
 
     @Test
@@ -533,6 +534,7 @@ class CompanyClosureServiceImplTest {
             .extracting(CompanyClosureVersionEntity::getDayLength, CompanyClosureVersionEntity::getValidFrom, CompanyClosureVersionEntity::getLastModifiedBy)
             .containsExactly(ZERO, LocalDate.of(2026, DECEMBER, 1), MODIFIER);
         assertThat(christmasEve.getNameByLocale()).isEqualTo(Map.of(GERMAN, "Weihnachten"));
+        verify(applicationEventPublisher).publishEvent(new CompanyClosureChangedEvent(CHRISTMAS_EVE_ID));
     }
 
     @Test
