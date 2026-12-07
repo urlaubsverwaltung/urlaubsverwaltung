@@ -408,6 +408,8 @@ class CompanyClosureApplicationServiceImplTest {
 
         verify(applicationInteractionService).cancelForCompanyClosure(future, office, "Betriebsruhe geändert");
         verify(applicationInteractionService, never()).allowForCompanyClosure(any(), any(), any());
+        // the cancelled days count as left again, so they carry over into the remaining days of the following years
+        verify(accountInteractionService).updateRemainingVacationDays(2026, List.of(anne));
     }
 
     @Test
@@ -423,6 +425,8 @@ class CompanyClosureApplicationServiceImplTest {
         assertThat(createdApplications(2))
             .extracting(Application::getStartDate)
             .noneMatch(start -> start.isBefore(LocalDate.of(2027, DECEMBER, 1)));
+        // from the year of the cancelled application, the earliest one changed
+        verify(accountInteractionService).updateRemainingVacationDays(2026, List.of(anne));
     }
 
     @Test
