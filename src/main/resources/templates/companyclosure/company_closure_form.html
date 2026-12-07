@@ -361,8 +361,12 @@
                     <tr th:each="shortfall : ${shortfalls}">
                       <td th:text="${shortfall.personName()}">Marlene Muster</td>
                       <td th:text="${shortfall.year()}">2026</td>
-                      <td class="text-right tabular-nums" th:text="${shortfall.neededDays()}">5</td>
-                      <td class="text-right tabular-nums" th:text="${shortfall.remainingDays()}">3</td>
+                      <td class="text-right tabular-nums">
+                        <th:block th:replace="~{fragments/number::number(${shortfall.neededDays()})}">5</th:block>
+                      </td>
+                      <td class="text-right tabular-nums">
+                        <th:block th:replace="~{fragments/number::number(${shortfall.remainingDays()})}">3</th:block>
+                      </td>
                     </tr>
                   </tbody>
                 </table>
