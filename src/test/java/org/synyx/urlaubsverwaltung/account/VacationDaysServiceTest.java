@@ -752,6 +752,45 @@ class VacationDaysServiceTest {
     }
 
     @Test
+    void getVacationDaysLeftLooksUpTheRemainingVacationDaysUsedNextYearOfAllPersonsAtOnce() {
+        final Person anne = new Person("anne", "Muster", "Anne", "anne@example.org");
+        anne.setId(1L);
+        final Person bert = new Person("bert", "Muster", "Bert", "bert@example.org");
+        bert.setId(2L);
+        final Year year = Year.of(2022);
+        final Year nextYear = year.plusYears(1);
+
+        final Account anneNextYear = anyAccount(anne, nextYear);
+        anneNextYear.setRemainingVacationDays(new BigDecimal("5"));
+        anneNextYear.setDoRemainingVacationDaysExpireLocally(true);
+        final Account bertNextYear = anyAccount(bert, nextYear);
+        bertNextYear.setRemainingVacationDays(new BigDecimal("5"));
+        bertNextYear.setDoRemainingVacationDaysExpireLocally(true);
+
+        // anne takes 33 days next year: her 30 days of next year and 3 of the 5 carried over
+        final Application anne33Days = anyApplication(anne);
+        anne33Days.setStartDate(LocalDate.of(2023, JANUARY, 1));
+        anne33Days.setEndDate(LocalDate.of(2023, JANUARY, 1).plusDays(32));
+        anne33Days.setStatus(ALLOWED);
+        when(applicationService.getForStatesAndPerson(activeStatuses(), List.of(anne, bert), nextYear.atDay(1), nextYear.atDay(1).with(lastDayOfYear())))
+            .thenReturn(List.of(anne33Days));
+        final WorkingTimeCalendar calendarNextYear = workingTimeCalendarMondayToSunday(nextYear.atDay(1), nextYear.atDay(1).with(lastDayOfYear()));
+        when(workingTimeCalendarService.getWorkingTimesByPersons(List.of(anne, bert), nextYear))
+            .thenReturn(Map.of(anne, calendarNextYear, bert, calendarNextYear));
+
+        when(applicationService.getForStatesAndPerson(activeStatuses(), List.of(anne, bert), year.atDay(1), year.atDay(1).with(lastDayOfYear())))
+            .thenReturn(List.of());
+        when(workingTimeCalendarService.getWorkingTimesByPersons(List.of(anne, bert), year)).thenReturn(Map.of());
+
+        final Account anneAccount = anyAccount(anne, year);
+        final Account bertAccount = anyAccount(bert, year);
+        final Map<Account, HolidayAccountVacationDays> actual = sut.getVacationDaysLeft(List.of(anneAccount, bertAccount), year, List.of(anneNextYear, bertNextYear));
+
+        assertThat(actual.get(anneAccount).vacationDaysYear().getVacationDaysUsedNextYear()).isEqualByComparingTo("3");
+        assertThat(actual.get(bertAccount).vacationDaysYear().getVacationDaysUsedNextYear()).isEqualByComparingTo(ZERO);
+    }
+
+    @Test
     void ensureUsesRemainingVacationDaysWithNegativeRemainingUsedReturnsZero() {
         final Person person = anyPerson();
 
