@@ -81,6 +81,20 @@ public class VacationDaysService {
         return getTotalLeftVacationDays(account, Year.of(account.getYear()).atDay(1).with(lastDayOfYear()));
     }
 
+    /**
+     * Same as {@link #getTotalLeftVacationDaysAtEndOfYear(Account)} for several accounts of the year at once.
+     *
+     * @param accounts accounts of the given year
+     * @param year     year of the accounts
+     * @return the total number of left vacation days on the last day of the year per account
+     */
+    Map<Account, BigDecimal> getTotalLeftVacationDaysAtEndOfYear(List<Account> accounts, Year year) {
+        final LocalDate lastDayOfYear = year.atDay(1).with(lastDayOfYear());
+        return getVacationDaysLeft(accounts, year).values().stream()
+            .collect(toMap(HolidayAccountVacationDays::account, left -> left.vacationDaysYear()
+                .getLeftVacationDays(lastDayOfYear, left.account().doRemainingVacationDaysExpire(), left.account().getExpiryDate())));
+    }
+
     private BigDecimal getTotalLeftVacationDays(Account account, LocalDate date) {
         return getVacationDaysLeft(List.of(account), Year.of(account.getYear()))
             .get(account)

@@ -5,6 +5,7 @@ import org.synyx.urlaubsverwaltung.person.Person;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 /**
  * Provides interactions with {@link Account}s like creating or editing.
@@ -80,6 +81,16 @@ public interface AccountInteractionService {
      * @param person to update the remaining vacation days for
      */
     void updateRemainingVacationDays(int year, Person person);
+
+    /**
+     * Same as {@link #updateRemainingVacationDays(int, Person)} for several persons at once, e.g. after a company
+     * vacation changed the applications of many persons: their accounts and vacation days left are looked up once per
+     * year instead of once per person.
+     *
+     * @param year    to start the update for
+     * @param persons to update the remaining vacation days for
+     */
+    void updateRemainingVacationDays(int year, List<Person> persons);
 
 
     /**

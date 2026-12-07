@@ -10,6 +10,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import org.synyx.urlaubsverwaltung.SingleTenantTestContainersBase;
+import org.synyx.urlaubsverwaltung.account.Account;
+import org.synyx.urlaubsverwaltung.account.AccountService;
 import org.synyx.urlaubsverwaltung.application.application.Application;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationInteractionService;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationService;
@@ -35,6 +37,8 @@ import java.util.Map;
 import java.util.Optional;
 
 import static java.lang.invoke.MethodHandles.lookup;
+import static java.math.BigDecimal.ZERO;
+import static java.math.BigDecimal.valueOf;
 import static java.time.DayOfWeek.SATURDAY;
 import static java.time.DayOfWeek.SUNDAY;
 import static java.time.Month.AUGUST;
@@ -82,6 +86,8 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
     private VacationTypeService vacationTypeService;
     @Autowired
     private WorkingTimeWriteService workingTimeWriteService;
+    @Autowired
+    private AccountService accountService;
     @Autowired
     private EntityManager entityManager;
     @Autowired
@@ -170,6 +176,33 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
         assertThat(companyClosureExceptionRepository.findAll())
             .extracting(CompanyClosureExceptionEntity::getCompanyClosureId, CompanyClosureExceptionEntity::getPersonId, CompanyClosureExceptionEntity::getOccurrenceYear)
             .containsExactly(tuple(closureId, anne.getId(), nextYear.getValue()));
+    }
+
+    @Test
+    void syncEntryCarriesTheDaysLeftOverIntoTheRemainingVacationDaysOfNextYear() {
+        final Person office = createPersons("office", 1, List.of(USER, OFFICE)).getFirst();
+        final List<Person> persons = createPersons("person", 2, List.of(USER));
+        for (Person person : persons) {
+            // the default account a person gets on creation is pro rata, take the whole year instead
+            final Account account = accountService.getHolidaysAccount(CURRENT_YEAR.getValue(), person).orElseThrow();
+            account.setAnnualVacationDays(valueOf(30));
+            account.setActualVacationDays(valueOf(30));
+            account.setRemainingVacationDays(ZERO);
+            account.setRemainingVacationDaysNotExpiring(ZERO);
+            accountService.save(account);
+            final Year nextYear = CURRENT_YEAR.plusYears(1);
+            accountService.save(new Account(person, nextYear.atDay(1), nextYear.atMonth(DECEMBER).atEndOfMonth(), false, null, valueOf(30), valueOf(30), ZERO, ""));
+        }
+        final Long closureId = createSummerClosure(office);
+
+        sut.syncEntry(closureId, office, JANUARY_FIRST);
+
+        final long workDaysOfSummer = SUMMER.start().atYear(CURRENT_YEAR.getValue()).datesUntil(SUMMER.end().atYear(CURRENT_YEAR.getValue()).plusDays(1))
+            .filter(day -> day.getDayOfWeek() != SATURDAY && day.getDayOfWeek() != SUNDAY)
+            .count();
+        assertThat(accountService.getHolidaysAccount(CURRENT_YEAR.getValue() + 1, persons))
+            .extracting(account -> account.getRemainingVacationDays().stripTrailingZeros())
+            .containsExactly(valueOf(30 - workDaysOfSummer), valueOf(30 - workDaysOfSummer));
     }
 
     @Test

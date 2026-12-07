@@ -75,7 +75,8 @@ public interface ApplicationInteractionService {
     Application directCancel(Application application, Person canceller, Optional<String> comment);
 
     /**
-     * Allows an application of a company closure. Sends no mails.
+     * Allows an application of a company closure. Sends no mails. Leaves the remaining vacation days of the following
+     * years to the caller, which updates them once for all applications it changes.
      *
      * @param application for leave
      * @param applier     that allows the application
@@ -86,7 +87,8 @@ public interface ApplicationInteractionService {
 
     /**
      * Cancels an application of a company closure, keeping the link. Sends no mails and publishes no
-     * {@link ApplicationOfCompanyClosureCancelledEvent}.
+     * {@link ApplicationOfCompanyClosureCancelledEvent}. Leaves the remaining vacation days of the following years to
+     * the caller, which updates them once for all applications it changes.
      *
      * @param application for leave
      * @param canceller   that cancels the application

@@ -120,7 +120,8 @@ class ApplicationInteractionServiceImplTest {
         assertThat(saved.getApplicationDate()).isEqualTo(LocalDate.now(UTC));
         verifyNoInteractions(applicationMailService);
         verify(commentService).create(application, ApplicationCommentAction.ALLOWED_DIRECTLY, of("Betriebsurlaub"), applier);
-        verify(accountInteractionService).updateRemainingVacationDays(2026, person);
+        // the sync updates the remaining vacation days once for all applications it changes
+        verifyNoInteractions(accountInteractionService);
         verify(applicationEventPublisher).publishEvent(any(ApplicationAllowedEvent.class));
     }
 
@@ -142,7 +143,8 @@ class ApplicationInteractionServiceImplTest {
         assertThat(saved.getCompanyClosureId()).isEqualTo(1L);
         verifyNoInteractions(applicationMailService);
         verify(commentService).create(application, CANCELLED, of("Betriebsurlaub entfaellt"), canceller);
-        verify(accountInteractionService).updateRemainingVacationDays(2013, person);
+        // the sync updates the remaining vacation days once for all applications it changes
+        verifyNoInteractions(accountInteractionService);
 
         final ArgumentCaptor<Object> events = ArgumentCaptor.forClass(Object.class);
         verify(applicationEventPublisher).publishEvent(events.capture());

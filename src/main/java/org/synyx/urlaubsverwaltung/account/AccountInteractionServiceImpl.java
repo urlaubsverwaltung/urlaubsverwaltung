@@ -12,6 +12,8 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Year;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
@@ -22,6 +24,8 @@ import static java.time.temporal.TemporalAdjusters.firstDayOfYear;
 import static java.time.temporal.TemporalAdjusters.lastDayOfYear;
 import static java.util.Objects.requireNonNullElse;
 import static java.util.Objects.requireNonNullElseGet;
+import static java.util.function.Function.identity;
+import static java.util.stream.Collectors.toMap;
 import static org.slf4j.LoggerFactory.getLogger;
 
 /**
@@ -173,6 +177,30 @@ class AccountInteractionServiceImpl implements AccountInteractionService {
     }
 
     @Override
+    public void updateRemainingVacationDays(int year, List<Person> persons) {
+
+        List<Person> following = persons;
+        for (int startYear = year; !following.isEmpty(); startYear++) {
+            final Map<Person, Account> nextYearsAccountByPerson = accountService.getHolidaysAccount(startYear + 1, following).stream()
+                .collect(toMap(Account::getPerson, identity(), (first, second) -> first));
+            final List<Account> accounts = nextYearsAccountByPerson.isEmpty()
+                ? List.of()
+                : accountService.getHolidaysAccount(startYear, following.stream().filter(nextYearsAccountByPerson::containsKey).toList());
+            if (accounts.isEmpty()) {
+                return;
+            }
+
+            final Map<Account, BigDecimal> leftByAccount = vacationDaysService.getTotalLeftVacationDaysAtEndOfYear(accounts, Year.of(startYear));
+            final List<Account> nextYearsAccounts = accounts.stream()
+                .map(account -> setRemainingVacationDays(nextYearsAccountByPerson.get(account.getPerson()), leftByAccount.get(account)))
+                .toList();
+            accountService.saveAll(nextYearsAccounts);
+            nextYearsAccounts.forEach(nextYearsAccount -> LOG.info("Updated remaining vacation days of holidays account: {}", nextYearsAccount));
+            following = accounts.stream().map(Account::getPerson).toList();
+        }
+    }
+
+    @Override
     public void deleteAllByPerson(Person person) {
         accountService.deleteAllByPerson(person);
     }
@@ -228,8 +256,11 @@ class AccountInteractionServiceImpl implements AccountInteractionService {
      * @param lastAccount as reference to be used for calculation of remaining vacation days
      */
     private void updateRemainingVacationDays(Account newAccount, Account lastAccount) {
+        accountService.save(setRemainingVacationDays(newAccount, vacationDaysService.getTotalLeftVacationDaysAtEndOfYear(lastAccount)));
+    }
 
-        final BigDecimal leftVacationDays = vacationDaysService.getTotalLeftVacationDaysAtEndOfYear(lastAccount);
+    private static Account setRemainingVacationDays(Account newAccount, BigDecimal leftVacationDays) {
+
         newAccount.setRemainingVacationDays(leftVacationDays);
 
         // number of not expiring remaining vacation days is greater than remaining vacation days
@@ -237,6 +268,6 @@ class AccountInteractionServiceImpl implements AccountInteractionService {
             newAccount.setRemainingVacationDaysNotExpiring(leftVacationDays);
         }
 
-        accountService.save(newAccount);
+        return newAccount;
     }
 }

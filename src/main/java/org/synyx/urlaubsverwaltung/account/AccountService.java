@@ -49,6 +49,13 @@ public interface AccountService {
     Account save(Account account);
 
     /**
+     * Saves the given {@link Account}s at once.
+     *
+     * @param accounts to be saved
+     */
+    void saveAll(List<Account> accounts);
+
+    /**
      * Deletes all {@link Account}s in the database of person id.
      *
      * @param person the person whose account should be deleted

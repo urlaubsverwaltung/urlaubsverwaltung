@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.account.Account;
+import org.synyx.urlaubsverwaltung.account.AccountInteractionService;
 import org.synyx.urlaubsverwaltung.account.AccountService;
 import org.synyx.urlaubsverwaltung.account.HolidayAccountVacationDays;
 import org.synyx.urlaubsverwaltung.account.VacationDaysService;
@@ -45,12 +46,14 @@ import java.time.Year;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
@@ -60,6 +63,7 @@ import static java.util.Comparator.naturalOrder;
 import static java.util.stream.Collectors.collectingAndThen;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.mapping;
+import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 import static java.util.stream.Collectors.toSet;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.ALLOWED;
@@ -91,6 +95,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     private final WorkingTimeCalendarService workingTimeCalendarService;
     private final AccountService accountService;
     private final VacationDaysService vacationDaysService;
+    private final AccountInteractionService accountInteractionService;
     private final VacationTypeService vacationTypeService;
     private final UserSettingsService userSettingsService;
     private final MessageSource messageSource;
@@ -106,6 +111,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
                                          SickNoteService sickNoteService,
                                          WorkingTimeCalendarService workingTimeCalendarService,
                                          AccountService accountService, VacationDaysService vacationDaysService,
+                                         AccountInteractionService accountInteractionService,
                                          VacationTypeService vacationTypeService,
                                          UserSettingsService userSettingsService, MessageSource messageSource,
                                          EntityManager entityManager, Clock clock) {
@@ -119,6 +125,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         this.workingTimeCalendarService = workingTimeCalendarService;
         this.accountService = accountService;
         this.vacationDaysService = vacationDaysService;
+        this.accountInteractionService = accountInteractionService;
         this.vacationTypeService = vacationTypeService;
         this.userSettingsService = userSettingsService;
         this.messageSource = messageSource;
@@ -202,6 +209,8 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         companyClosureService.lockCompanyClosures(entries.stream().map(CompanyClosureEntry::id).toList());
         final Plans plans = plans(entries, persons, createFrom, cancelFrom);
         final Map<Person, Locale> localeByPerson = plans.plans().isEmpty() ? Map.of() : userSettingsService.getEffectiveLocale(persons);
+        // the remaining vacation days of the following years are updated once for all persons at the end
+        final Map<Person, Integer> firstChangedYearByPerson = new LinkedHashMap<>();
 
         for (PersonPlan personPlan : plans.plans()) {
             if (clearsPersistenceContext) {
@@ -220,6 +229,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
                     final Person canceller = modifierOn.apply(application.getStartDate()).orElse(person);
                     final String comment = messageSource.getMessage("company-closure.application.comment.changed", null, locale);
                     applicationInteractionService.cancelForCompanyClosure(application, canceller, comment);
+                    firstChangedYearByPerson.merge(person, application.getStartDate().getYear(), Math::min);
                 }
             }
             for (PlannedRun run : plan.toCreate()) {
@@ -227,8 +237,13 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
                 final Person applier = modifierOn.apply(run.start()).orElse(person);
                 final String comment = messageSource.getMessage("company-closure.application.comment.created", new Object[]{entry.name(locale)}, locale);
                 applicationInteractionService.allowForCompanyClosure(application, applier, comment);
+                firstChangedYearByPerson.merge(person, run.start().getYear(), Math::min);
             }
         }
+
+        firstChangedYearByPerson.entrySet().stream()
+            .collect(groupingBy(Map.Entry::getValue, TreeMap::new, mapping(Map.Entry::getKey, toList())))
+            .forEach(accountInteractionService::updateRemainingVacationDays);
     }
 
     @Override

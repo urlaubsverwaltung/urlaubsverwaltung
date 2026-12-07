@@ -326,7 +326,6 @@ class ApplicationInteractionServiceImpl implements ApplicationInteractionService
         LOG.info("Allowed application for leave of a company closure: {}", savedApplication);
 
         commentService.create(savedApplication, ALLOWED_DIRECTLY, Optional.of(comment), applier);
-        accountInteractionService.updateRemainingVacationDays(savedApplication.getStartDate().getYear(), savedApplication.getPerson());
 
         applicationEventPublisher.publishEvent(ApplicationAllowedEvent.of(savedApplication));
         return savedApplication;
@@ -343,7 +342,6 @@ class ApplicationInteractionServiceImpl implements ApplicationInteractionService
         LOG.info("Cancelled application for leave of a company closure: {}", savedApplication);
 
         commentService.create(savedApplication, CANCELLED, Optional.of(comment), canceller);
-        accountInteractionService.updateRemainingVacationDays(savedApplication.getStartDate().getYear(), savedApplication.getPerson());
 
         applicationEventPublisher.publishEvent(ApplicationCancelledEvent.of(savedApplication));
         return savedApplication;

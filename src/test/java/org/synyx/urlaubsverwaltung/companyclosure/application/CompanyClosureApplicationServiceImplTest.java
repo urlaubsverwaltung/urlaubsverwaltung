@@ -11,6 +11,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.support.StaticMessageSource;
 import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.account.Account;
+import org.synyx.urlaubsverwaltung.account.AccountInteractionService;
 import org.synyx.urlaubsverwaltung.account.AccountService;
 import org.synyx.urlaubsverwaltung.account.HolidayAccountVacationDays;
 import org.synyx.urlaubsverwaltung.account.VacationDaysLeft;
@@ -72,6 +73,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.synyx.urlaubsverwaltung.TestDataCreator.createSickNote;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.ALLOWED;
@@ -124,6 +126,8 @@ class CompanyClosureApplicationServiceImplTest {
     private UserSettingsService userSettingsService;
     @Mock
     private EntityManager entityManager;
+    @Mock
+    private AccountInteractionService accountInteractionService;
 
     private VacationType<?> companyVacation;
 
@@ -137,7 +141,7 @@ class CompanyClosureApplicationServiceImplTest {
         final Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.of("UTC")).toInstant(), ZoneId.of("UTC"));
         sut = new CompanyClosureApplicationServiceImpl(companyClosureService, companyClosureExceptionRepository, personService,
             personActivePeriodService, applicationService, applicationInteractionService, sickNoteService, workingTimeCalendarService, accountService,
-            vacationDaysService, vacationTypeService, userSettingsService, messageSource, entityManager, clock);
+            vacationDaysService, accountInteractionService, vacationTypeService, userSettingsService, messageSource, entityManager, clock);
     }
 
     @Test
@@ -171,6 +175,20 @@ class CompanyClosureApplicationServiceImplTest {
                 tuple(bert, LocalDate.of(2026, DECEMBER, 28), LocalDate.of(2027, JANUARY, 1), FULL, 1L),
                 tuple(bert, LocalDate.of(2027, DECEMBER, 27), LocalDate.of(2027, DECEMBER, 31), FULL, 1L));
         assertThat(created).extracting(Application::getVacationType).containsOnly(companyVacation);
+    }
+
+    @Test
+    void syncEntryUpdatesTheRemainingVacationDaysOfAllPersonsAtOnceFromTheFirstChangedYear() {
+        final Person anne = person(1L);
+        final Person bert = person(2L);
+        givenClosureAndTypes();
+        givenWorkingMondayToFriday(List.of(anne, bert));
+
+        sut.syncEntry(1L, person(10L), JANUARY_FIRST);
+
+        createdApplications(4);
+        verify(accountInteractionService).updateRemainingVacationDays(2026, List.of(anne, bert));
+        verifyNoMoreInteractions(accountInteractionService);
     }
 
     @Test
@@ -450,7 +468,7 @@ class CompanyClosureApplicationServiceImplTest {
         final Clock clock = Clock.fixed(LocalDate.of(2027, JANUARY, 5).atStartOfDay(ZoneId.of("UTC")).toInstant(), ZoneId.of("UTC"));
         return new CompanyClosureApplicationServiceImpl(companyClosureService, companyClosureExceptionRepository, personService,
             personActivePeriodService, applicationService, applicationInteractionService, sickNoteService, workingTimeCalendarService, accountService,
-            vacationDaysService, vacationTypeService, userSettingsService, messageSource, entityManager, clock);
+            vacationDaysService, accountInteractionService, vacationTypeService, userSettingsService, messageSource, entityManager, clock);
     }
 
     @Test
