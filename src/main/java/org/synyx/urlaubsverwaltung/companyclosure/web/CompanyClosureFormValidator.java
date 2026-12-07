@@ -1,11 +1,9 @@
 package org.synyx.urlaubsverwaltung.companyclosure.web;
 
-import org.jspecify.annotations.NonNull;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.i18n.LocaleContextHolder;
 import org.springframework.stereotype.Component;
 import org.springframework.validation.Errors;
-import org.springframework.validation.Validator;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
 import org.synyx.urlaubsverwaltung.blackoutperiod.BlackoutPeriod;
@@ -38,7 +36,7 @@ import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
 import static org.synyx.urlaubsverwaltung.period.DateLimits.isTooFarInTheFuture;
 
 @Component
-class CompanyClosureFormValidator implements Validator {
+class CompanyClosureFormValidator {
 
     private static final String ERROR_MANDATORY_FIELD = "error.entry.mandatory";
     private static final String ERROR_NAMES_MANDATORY = "company-closure.error.names.mandatory";
@@ -83,23 +81,6 @@ class CompanyClosureFormValidator implements Validator {
         this.blackoutPeriodService = blackoutPeriodService;
         this.vacationTypeService = vacationTypeService;
         this.clock = clock;
-    }
-
-    @Override
-    public boolean supports(@NonNull Class<?> clazz) {
-        return CompanyClosureFormDto.class.equals(clazz);
-    }
-
-    /**
-     * Validates the fields of a new closure: names, period, day length and valid from.
-     */
-    @Override
-    public void validate(@NonNull Object target, @NonNull Errors errors) {
-
-        final CompanyClosureFormDto form = (CompanyClosureFormDto) target;
-
-        validateNames(form, errors);
-        validateVersion("", form.getPeriod(), form.getDayLength(), form.getVacationTypeId(), null, form.getValidFrom(), errors);
     }
 
     /**
@@ -189,7 +170,7 @@ class CompanyClosureFormValidator implements Validator {
     }
 
     /**
-     * Validates a new closure: the fields of {@link #validate(Object, Errors)}, that it overlaps no other closure and
+     * Validates a new closure: names, period, day length, type and valid from, that it overlaps no other closure and
      * that it closes no day of a company-wide blackout period.
      */
     void validateNew(CompanyClosureFormDto form, Errors errors) {
@@ -241,11 +222,16 @@ class CompanyClosureFormValidator implements Validator {
      * blackout periods only block an edit that closes more of a day within them than is closed already.
      */
     void validateEdit(CompanyClosureEntry entry, CompanyClosureFormDto form, Errors errors) {
+        // the names do not change the resulting closure, so its checks run without them, e.g. for the impact
+        validateEditApartFromNames(entry, form, errors);
+        validateNames(form, errors);
+    }
+
+    private void validateEditApartFromNames(CompanyClosureEntry entry, CompanyClosureFormDto form, Errors errors) {
         final LocalDate today = LocalDate.now(clock);
         final LocalDate startOfYear = Year.now(clock).atDay(1);
         final boolean hasNewVersion = form.hasNewVersion(entry, today);
 
-        validateNames(form, errors);
         if (hasNewVersion) {
             validateVersion("", form.getPeriod(), form.getDayLength(), form.getVacationTypeId(), null, form.getValidFrom(), errors);
         }

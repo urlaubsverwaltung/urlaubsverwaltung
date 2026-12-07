@@ -69,14 +69,8 @@ class CompanyClosureFormValidatorTest {
     }
 
     @Test
-    void supportsCompanyClosureFormDto() {
-        assertThat(sut.supports(CompanyClosureFormDto.class)).isTrue();
-        assertThat(sut.supports(Object.class)).isFalse();
-    }
-
-    @Test
     void acceptsValidForm() {
-        final Errors errors = validate(validForm());
+        final Errors errors = validateNew(validForm());
 
         assertThat(errors.hasErrors()).isFalse();
     }
@@ -86,7 +80,7 @@ class CompanyClosureFormValidatorTest {
         final CompanyClosureFormDto form = validForm();
         form.setValidFrom(LocalDate.of(2025, DECEMBER, 31));
 
-        final Errors errors = validate(form);
+        final Errors errors = validateNew(form);
 
         assertThat(errors.getFieldError("validFrom").getCode()).isEqualTo("company-closure.error.validFrom.previousYear");
     }
@@ -96,7 +90,7 @@ class CompanyClosureFormValidatorTest {
         final CompanyClosureFormDto form = validForm();
         form.setValidFrom(LocalDate.of(2028, NOVEMBER, 7));
 
-        final Errors errors = validate(form);
+        final Errors errors = validateNew(form);
 
         assertThat(errors.getFieldError("validFrom").getCode()).isEqualTo("error.entry.tooFarInTheFuture");
     }
@@ -106,7 +100,7 @@ class CompanyClosureFormValidatorTest {
         final CompanyClosureFormDto form = validForm();
         form.setValidFrom(LocalDate.of(2026, JANUARY, 1));
 
-        assertThat(validate(form).hasErrors()).isFalse();
+        assertThat(validateNew(form).hasErrors()).isFalse();
     }
 
     @Test
@@ -114,7 +108,7 @@ class CompanyClosureFormValidatorTest {
         final CompanyClosureFormDto form = validForm();
         form.setValidFrom(null);
 
-        assertThat(validate(form).getFieldError("validFrom").getCode()).isEqualTo("error.entry.mandatory");
+        assertThat(validateNew(form).getFieldError("validFrom").getCode()).isEqualTo("error.entry.mandatory");
     }
 
     @Test
@@ -122,7 +116,7 @@ class CompanyClosureFormValidatorTest {
         final CompanyClosureFormDto form = validForm();
         form.setDayLength(null);
 
-        assertThat(validate(form).getFieldError("dayLength").getCode()).isEqualTo("error.entry.mandatory");
+        assertThat(validateNew(form).getFieldError("dayLength").getCode()).isEqualTo("error.entry.mandatory");
     }
 
     @Test
@@ -130,7 +124,7 @@ class CompanyClosureFormValidatorTest {
         final CompanyClosureFormDto form = validForm();
         form.setNames(List.of(new CompanyClosureNameFormDto(GERMAN, "  "), new CompanyClosureNameFormDto(ENGLISH, "")));
 
-        assertThat(validate(form).getFieldError("names").getCode()).isEqualTo("company-closure.error.names.mandatory");
+        assertThat(validateNew(form).getFieldError("names").getCode()).isEqualTo("company-closure.error.names.mandatory");
     }
 
     @Test
@@ -138,7 +132,7 @@ class CompanyClosureFormValidatorTest {
         final CompanyClosureFormDto form = validForm();
         form.setNames(null);
 
-        assertThat(validate(form).getFieldError("names").getCode()).isEqualTo("company-closure.error.names.mandatory");
+        assertThat(validateNew(form).getFieldError("names").getCode()).isEqualTo("company-closure.error.names.mandatory");
     }
 
     @Test
@@ -146,7 +140,7 @@ class CompanyClosureFormValidatorTest {
         final CompanyClosureFormDto form = validForm();
         form.setNames(List.of(new CompanyClosureNameFormDto(GERMAN, ""), new CompanyClosureNameFormDto(ENGLISH, "Bridge day")));
 
-        assertThat(validate(form).hasErrors()).isFalse();
+        assertThat(validateNew(form).hasErrors()).isFalse();
     }
 
     @Test
@@ -154,7 +148,7 @@ class CompanyClosureFormValidatorTest {
         final CompanyClosureFormDto form = validForm();
         form.setNames(List.of(new CompanyClosureNameFormDto(GERMAN, "x".repeat(1000))));
 
-        assertThat(validate(form).hasErrors()).isFalse();
+        assertThat(validateNew(form).hasErrors()).isFalse();
     }
 
     @Test
@@ -372,6 +366,19 @@ class CompanyClosureFormValidatorTest {
 
         assertThat(errors.getFieldError("period").getCode()).isEqualTo("company-closure.error.period.overlap");
         assertThat(errors.getFieldError("period").getArguments()).containsExactly("Silvester");
+    }
+
+    @Test
+    void rejectsOverlapOfAnEditWithoutNamesAsTheImpactIsShownWithoutThem() {
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(newYearsEve()));
+        final CompanyClosureFormDto form = validForm();
+        form.setNames(List.of(new CompanyClosureNameFormDto(GERMAN, "")));
+        form.setPeriod(periodForm(MonthDay.of(DECEMBER, 24), MonthDay.of(DECEMBER, 31)));
+
+        final Errors errors = validateEditAsEntered(christmasEve(NOON), form);
+
+        assertThat(errors.getFieldError("names").getCode()).isEqualTo("company-closure.error.names.mandatory");
+        assertThat(errors.getFieldError("period").getCode()).isEqualTo("company-closure.error.period.overlap");
     }
 
     @Test
@@ -815,12 +822,6 @@ class CompanyClosureFormValidatorTest {
         form.setDayLength(FULL);
         form.setValidFrom(LocalDate.of(2026, NOVEMBER, 6));
         return form;
-    }
-
-    private Errors validate(CompanyClosureFormDto form) {
-        final Errors errors = new BeanPropertyBindingResult(form, "companyClosure");
-        sut.validate(form, errors);
-        return errors;
     }
 
     private Errors validateNew(CompanyClosureFormDto form) {
