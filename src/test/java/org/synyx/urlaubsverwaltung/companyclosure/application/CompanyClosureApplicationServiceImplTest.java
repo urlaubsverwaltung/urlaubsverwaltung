@@ -3,6 +3,7 @@ package org.synyx.urlaubsverwaltung.companyclosure.application;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import jakarta.persistence.EntityManager;
 import org.mockito.ArgumentCaptor;
 import org.mockito.InOrder;
 import org.mockito.Mock;
@@ -121,6 +122,8 @@ class CompanyClosureApplicationServiceImplTest {
     private VacationTypeService vacationTypeService;
     @Mock
     private UserSettingsService userSettingsService;
+    @Mock
+    private EntityManager entityManager;
 
     private VacationType<?> companyVacation;
 
@@ -134,7 +137,7 @@ class CompanyClosureApplicationServiceImplTest {
         final Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.of("UTC")).toInstant(), ZoneId.of("UTC"));
         sut = new CompanyClosureApplicationServiceImpl(companyClosureService, companyClosureExceptionRepository, personService,
             personActivePeriodService, applicationService, applicationInteractionService, sickNoteService, workingTimeCalendarService, accountService,
-            vacationDaysService, vacationTypeService, userSettingsService, messageSource, clock);
+            vacationDaysService, vacationTypeService, userSettingsService, messageSource, entityManager, clock);
     }
 
     @Test
@@ -181,6 +184,32 @@ class CompanyClosureApplicationServiceImplTest {
         final InOrder inOrder = inOrder(companyClosureService, applicationService);
         inOrder.verify(companyClosureService).lockCompanyClosures(List.of(1L));
         inOrder.verify(applicationService).getForStatesAndPerson(any(), eq(List.of(anne)), any(), any());
+    }
+
+    @Test
+    void syncEntryClearsThePersistenceContextBeforeCreatingTheApplications() {
+        final Person anne = person(1L);
+        givenClosureAndTypes();
+        givenWorkingMondayToFriday(List.of(anne));
+
+        sut.syncEntry(1L, person(10L), JANUARY_FIRST);
+
+        final InOrder inOrder = inOrder(entityManager, applicationInteractionService);
+        inOrder.verify(entityManager).flush();
+        inOrder.verify(entityManager).clear();
+        inOrder.verify(applicationInteractionService, times(2)).allowForCompanyClosure(any(), any(), anyString());
+    }
+
+    @Test
+    void syncPersonKeepsThePersistenceContextOfItsCaller() {
+        final Person anne = person(1L);
+        givenClosureAndTypes();
+        givenCalendars(List.of(anne), Instant.parse("2020-01-01T00:00:00Z"));
+
+        sut.syncPerson(anne, JANUARY_FIRST, TODAY);
+
+        verify(applicationInteractionService, times(2)).allowForCompanyClosure(any(), any(), anyString());
+        verifyNoInteractions(entityManager);
     }
 
     @Test
@@ -421,7 +450,7 @@ class CompanyClosureApplicationServiceImplTest {
         final Clock clock = Clock.fixed(LocalDate.of(2027, JANUARY, 5).atStartOfDay(ZoneId.of("UTC")).toInstant(), ZoneId.of("UTC"));
         return new CompanyClosureApplicationServiceImpl(companyClosureService, companyClosureExceptionRepository, personService,
             personActivePeriodService, applicationService, applicationInteractionService, sickNoteService, workingTimeCalendarService, accountService,
-            vacationDaysService, vacationTypeService, userSettingsService, messageSource, clock);
+            vacationDaysService, vacationTypeService, userSettingsService, messageSource, entityManager, clock);
     }
 
     @Test

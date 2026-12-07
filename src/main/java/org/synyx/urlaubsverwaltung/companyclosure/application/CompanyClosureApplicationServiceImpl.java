@@ -1,5 +1,6 @@
 package org.synyx.urlaubsverwaltung.companyclosure.application;
 
+import jakarta.persistence.EntityManager;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.MessageSource;
 import org.springframework.context.event.EventListener;
@@ -93,6 +94,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     private final VacationTypeService vacationTypeService;
     private final UserSettingsService userSettingsService;
     private final MessageSource messageSource;
+    private final EntityManager entityManager;
     private final Clock clock;
 
     @SuppressWarnings("java:S107") // the sync reads from all of them at once
@@ -106,7 +108,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
                                          AccountService accountService, VacationDaysService vacationDaysService,
                                          VacationTypeService vacationTypeService,
                                          UserSettingsService userSettingsService, MessageSource messageSource,
-                                         Clock clock) {
+                                         EntityManager entityManager, Clock clock) {
         this.companyClosureService = companyClosureService;
         this.companyClosureExceptionRepository = companyClosureExceptionRepository;
         this.personService = personService;
@@ -120,27 +122,28 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         this.vacationTypeService = vacationTypeService;
         this.userSettingsService = userSettingsService;
         this.messageSource = messageSource;
+        this.entityManager = entityManager;
         this.clock = clock;
     }
 
     @Override
     @Transactional
     public void syncEntry(Long closureId, Person modifier, LocalDate createFrom) {
-        sync(List.of(getEntry(closureId)), personService.getActivePersons(), createFrom, LocalDate.now(clock), modifier);
+        sync(List.of(getEntry(closureId)), personService.getActivePersons(), createFrom, LocalDate.now(clock), modifier, true);
     }
 
     @Override
     @Transactional
     public void syncAll() {
         final LocalDate today = LocalDate.now(clock);
-        sync(typedEntries(), personService.getActivePersons(), today, today, null);
+        sync(typedEntries(), personService.getActivePersons(), today, today, null, false);
     }
 
     @Override
     @Transactional
     public void syncPerson(Person person, LocalDate createFrom, LocalDate cancelFrom) {
         if (person.isActive()) {
-            sync(typedEntries(), List.of(person), createFrom, cancelFrom, null);
+            sync(typedEntries(), List.of(person), createFrom, cancelFrom, null, false);
         }
     }
 
@@ -188,15 +191,25 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
      * Syncs the occurrences of the current and the next year. Locks the entries first: a concurrent sync waits until
      * this one committed and then plans on its applications, instead of creating the same days again.
      *
-     * @param modifier applier and canceller of the changed applications, {@code null} for the last modifier of the
-     *                 version valid on the first day of the application or the person if there is none
+     * @param modifier                  applier and canceller of the changed applications, {@code null} for the last
+     *                                  modifier of the version valid on the first day of the application or the person
+     *                                  if there is none
+     * @param clearsPersistenceContext  whether the sync runs in a transaction of its own: then it clears the persistence
+     *                                  context before each plan, which detaches the entities of a caller sharing it
      */
-    private void sync(List<CompanyClosureEntry> entries, List<Person> persons, LocalDate createFrom, LocalDate cancelFrom, @Nullable Person modifier) {
+    private void sync(List<CompanyClosureEntry> entries, List<Person> persons, LocalDate createFrom, LocalDate cancelFrom,
+                      @Nullable Person modifier, boolean clearsPersistenceContext) {
         companyClosureService.lockCompanyClosures(entries.stream().map(CompanyClosureEntry::id).toList());
         final Plans plans = plans(entries, persons, createFrom, cancelFrom);
         final Map<Person, Locale> localeByPerson = plans.plans().isEmpty() ? Map.of() : userSettingsService.getEffectiveLocale(persons);
 
         for (PersonPlan personPlan : plans.plans()) {
+            if (clearsPersistenceContext) {
+                // every query checks all entities of the context for changes, and the context grows by every plan: a
+                // save for 1000 persons took two minutes, cleared before each plan twelve seconds, every 100 plans 29
+                entityManager.flush();
+                entityManager.clear();
+            }
             final CompanyClosureEntry entry = personPlan.entry();
             final Person person = personPlan.person();
             final Plan plan = personPlan.plan();
