@@ -49,9 +49,13 @@ document.addEventListener("turbo:render", offerHalfDaysOfAllPeriods);
 offerHalfDaysOfAllPeriods();
 
 // like the impact of a blackout period, the persons with too few vacation days for the closure of the form are shown
-// while it is filled in. the frame is looked up each time, the page may have been morphed.
+// while it is filled in. the frame is looked up each time, the page may have been morphed. after a save turbo renders
+// the list page, these listeners stay and find no frame.
 function loadImpact(changedDate) {
   const frame = document.querySelector("[data-company-closure-impact]");
+  if (!frame) {
+    return;
+  }
   const parameters = new URLSearchParams(new FormData(frame.closest("form")));
   // the csrf token must not end up in a url
   parameters.delete("_csrf");
