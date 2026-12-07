@@ -60,7 +60,7 @@
     "eslint-plugin-unicorn": "64.0.0",
     "fast-glob": "3.3.3",
     "fetch-mock": "12.6.0",
-    "globals": "17.14.0",
+    "globals": "17.15.0",
     "jsdom": "31.0.1",
     "lint-staged": "17.6.3",
     "onchange": "7.1.0",
