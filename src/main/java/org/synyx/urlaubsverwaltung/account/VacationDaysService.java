@@ -14,6 +14,7 @@ import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Year;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
@@ -214,18 +215,14 @@ public class VacationDaysService {
         }
 
         final List<Account> holidayAccountsForYear = holidayAccounts.stream().filter(account -> account.getYear() == from.getYear()).toList();
+        final Map<Person, BigDecimal> usedRemainingVacationDaysNextYear = getUsedRemainingVacationDays(holidayAccountsNextYear, Year.of(from.getYear() + 1));
         return getUsedVacationDays(holidayAccountsForYear, dateRange, workingTimeCalendarsByPerson, countsAsUsed).entrySet().stream()
             .map(entry -> {
                 final Account account = entry.getKey();
 
                 final UsedVacationDaysTuple usedVacationDaysTuple = entry.getValue();
                 final UsedVacationDaysYear usedVacationDaysYear = usedVacationDaysTuple.usedVacationDaysYear();
-                final BigDecimal vacationDaysUsedNextYear = holidayAccountsNextYear.stream()
-                    .filter(holidayAccountNextYear -> holidayAccountNextYear.getPerson().equals(account.getPerson()))
-                    .filter(holidayAccountNextYear -> holidayAccountNextYear.getYear() == from.getYear() + 1)
-                    .findFirst()
-                    .map(this::getUsedRemainingVacationDays)
-                    .orElse(ZERO);
+                final BigDecimal vacationDaysUsedNextYear = usedRemainingVacationDaysNextYear.getOrDefault(account.getPerson(), ZERO);
 
                 final BigDecimal vacationDays = account.getActualVacationDays();
                 final BigDecimal remainingVacationDays = account.getRemainingVacationDays();
@@ -266,27 +263,44 @@ public class VacationDaysService {
      * @return the used remaining vacation days
      */
     BigDecimal getUsedRemainingVacationDays(Account account) {
+        return getUsedRemainingVacationDays(List.of(account), Year.of(account.getYear())).getOrDefault(account.getPerson(), ZERO);
+    }
 
-        if (account.getRemainingVacationDays().signum() > 0) {
+    /**
+     * Calculates the used remaining vacation days of all accounts of the year at once, so the used vacation days are
+     * looked up once for all persons instead of once per person.
+     *
+     * @param accounts accounts of any year, only the first one of a person in the given year counts
+     * @param year     year of the accounts to calculate the used remaining vacation days of
+     * @return the used remaining vacation days per person, persons without remaining vacation days are missing
+     */
+    private Map<Person, BigDecimal> getUsedRemainingVacationDays(List<Account> accounts, Year year) {
 
-            final Year year = Year.of(account.getYear());
-            final VacationDaysLeft left = getVacationDaysLeft(List.of(account), year)
-                .get(account)
-                .vacationDaysYear();
-
-            final BigDecimal usedVacationDays = account.getActualVacationDays()
-                .add(account.getRemainingVacationDays())
-                .subtract(left.getVacationDays())
-                .subtract(left.getRemainingVacationDays());
-
-            final BigDecimal notUsedVacationDays = usedVacationDays.subtract(account.getActualVacationDays());
-
-            if (notUsedVacationDays.signum() > 0) {
-                return notUsedVacationDays;
-            }
+        final List<Account> withRemainingVacationDays = accounts.stream()
+            .filter(account -> account.getYear() == year.getValue())
+            .collect(toMap(Account::getPerson, identity(), (first, second) -> first, LinkedHashMap::new))
+            .values().stream()
+            .filter(account -> account.getRemainingVacationDays().signum() > 0)
+            .toList();
+        if (withRemainingVacationDays.isEmpty()) {
+            return Map.of();
         }
 
-        return ZERO;
+        final Map<Account, HolidayAccountVacationDays> leftByAccount = getVacationDaysLeft(withRemainingVacationDays, year);
+        return withRemainingVacationDays.stream()
+            .collect(toMap(Account::getPerson, account -> usedRemainingVacationDays(account, leftByAccount.get(account).vacationDaysYear())));
+    }
+
+    private static BigDecimal usedRemainingVacationDays(Account account, VacationDaysLeft left) {
+
+        final BigDecimal usedVacationDays = account.getActualVacationDays()
+            .add(account.getRemainingVacationDays())
+            .subtract(left.getVacationDays())
+            .subtract(left.getRemainingVacationDays());
+
+        final BigDecimal notUsedVacationDays = usedVacationDays.subtract(account.getActualVacationDays());
+
+        return notUsedVacationDays.signum() > 0 ? notUsedVacationDays : ZERO;
     }
 
     private Map<Account, UsedVacationDaysTuple> getUsedVacationDays(
