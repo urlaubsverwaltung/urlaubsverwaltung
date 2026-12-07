@@ -34,6 +34,43 @@ describe("company-closure-form", () => {
     expect(source.searchParams.has("_csrf")).toBe(false);
   });
 
+  it("keeps the impact when a name changes, the names do not change it", async () => {
+    document.body.innerHTML = `
+      <form>
+        <input name="names[0].name" value="Sommerpause" />
+        <turbo-frame data-company-closure-impact data-src="/web/company-closure/new/impact"></turbo-frame>
+      </form>
+    `;
+    await import("../company-closure-form.js");
+    const frame = document.querySelector("turbo-frame");
+    const loaded = frame.getAttribute("src");
+
+    const name = document.querySelector("input");
+    name.value = "Winterpause";
+    name.dispatchEvent(new Event("change", { bubbles: true }));
+
+    expect(frame.getAttribute("src")).toBe(loaded);
+  });
+
+  it("loads the entries with enough vacation days once they are shown", async () => {
+    document.body.innerHTML = `
+      <details>
+        <summary>2 Einträge mit genug Urlaubstagen</summary>
+        <turbo-frame data-company-closure-impact-sufficient data-src="/web/company-closure/new/impact?sufficient=true"></turbo-frame>
+      </details>
+    `;
+    await import("../company-closure-form.js");
+    const details = document.querySelector("details");
+    const frame = document.querySelector("turbo-frame");
+
+    details.dispatchEvent(new Event("toggle"));
+    expect(frame.hasAttribute("src")).toBe(false);
+
+    details.open = true;
+    details.dispatchEvent(new Event("toggle"));
+    expect(frame.getAttribute("src")).toBe("/web/company-closure/new/impact?sufficient=true");
+  });
+
   it("loads no impact on a page without the form, e.g. the list turbo renders after a save", async () => {
     document.body.innerHTML = `<form><input name="validFrom" /></form>`;
     // an error in a listener does not reach dispatchEvent, it is reported to the window

@@ -51,6 +51,9 @@ import static java.util.Locale.ENGLISH;
 import static java.util.Locale.GERMAN;
 import static java.util.Locale.forLanguageTag;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.endsWith;
+import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -479,7 +482,7 @@ class CompanyClosureViewControllerTest {
             .andExpect(model().attribute("shortPersons", 1L))
             .andExpect(model().attribute("shortImpact", List.of(CompanyClosureImpactDto.of(short2026))))
             .andExpect(model().attribute("sufficientImpact", List.of(CompanyClosureImpactDto.of(enough2027))))
-            .andExpect(model().attribute("impactProjected", true));
+            .andExpect(model().attribute("sufficientSrc", allOf(startsWith("/web/company-closure/1/edit/impact?"), endsWith("&sufficient=true"))));
     }
 
     @Test
@@ -530,8 +533,26 @@ class CompanyClosureViewControllerTest {
             .andExpect(status().isOk())
             .andExpect(model().attribute("impactMessage", "company-closure.impact.enough"))
             .andExpect(model().attribute("shortImpact", List.of()))
+            .andExpect(model().attribute("sufficientImpact", List.of(CompanyClosureImpactDto.of(enough))));
+    }
+
+    @Test
+    void newImpactRendersTheEntriesWithEnoughDaysOnTheirOwnOnceTheyAreShown() throws Exception {
+        final VacationType<?> holiday = ProvidedVacationType.builder(messageSource()).id(42L).category(HOLIDAY).build();
+        when(vacationTypeService.getById(42L)).thenReturn(Optional.of(holiday));
+        givenChristmasEve();
+        final Impact enough = new Impact(SIGNED_IN_USER, 2026, BigDecimal.TEN, BigDecimal.ONE, false);
+        when(companyClosureApplicationService.impact(any(CompanyClosureEntry.class), eq(LocalDate.of(2026, JANUARY, 1)))).thenReturn(List.of(enough));
+
+        perform(withPeriod(withNames(get("/web/company-closure/new/impact"), "", "", "", ""), "", BETWEEN_THE_YEARS)
+            .param("dayLength", "FULL")
+            .param("vacationTypeId", "42")
+            .param("validFrom", "06.11.2026")
+            .param("sufficient", "true"))
+            .andExpect(status().isOk())
+            .andExpect(view().name("companyclosure/company_closure_form::sufficient"))
             .andExpect(model().attribute("sufficientImpact", List.of(CompanyClosureImpactDto.of(enough))))
-            .andExpect(model().attribute("impactProjected", false));
+            .andExpect(model().attributeDoesNotExist("sufficientSrc"));
     }
 
     @Test

@@ -304,7 +304,8 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     /**
      * The days of the account the next application of the year creates from the previous year's, as
      * {@link org.synyx.urlaubsverwaltung.account.AccountInteractionService#autoCreateOrUpdateNextYearsHolidaysAccount}
-     * does: the annual days of the previous year and the days left at its end, after the save.
+     * does: the annual days of the previous year and the days left at its end, after the save. Days the previous year
+     * overdraws are carried over as well.
      */
     private static BigDecimal projectedDaysLeft(HolidayAccountVacationDays leftPreviousYear, Demand demand, int year, LocalDate firstDay) {
         final Account previous = leftPreviousYear.account();
@@ -312,8 +313,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         final BigDecimal carriedOver = leftPreviousYear.vacationDaysYear()
             .getLeftVacationDays(lastDayOfPreviousYear, previous.doRemainingVacationDaysExpire(), previous.getExpiryDate())
             .add(demand.credit.getOrDefault(year - 1, BigDecimal.ZERO))
-            .subtract(demand.needed.getOrDefault(year - 1, BigDecimal.ZERO))
-            .max(BigDecimal.ZERO);
+            .subtract(demand.needed.getOrDefault(year - 1, BigDecimal.ZERO));
         // the carried over days expire like those of the previous year, a year later
         final boolean expired = previous.doRemainingVacationDaysExpire() && !firstDay.isBefore(previous.getExpiryDate().withYear(year));
         return expired ? previous.getAnnualVacationDays() : previous.getAnnualVacationDays().add(carriedOver);

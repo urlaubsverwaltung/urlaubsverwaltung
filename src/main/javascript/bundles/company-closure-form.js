@@ -67,8 +67,9 @@ function loadImpact(changedDate) {
 }
 
 document.addEventListener("change", (event) => {
-  // a date is taken from the duetChange event, its hidden input still holds the old value on change
-  if (!event.target.closest("duet-date-picker")) {
+  // a date is taken from the duetChange event, its hidden input still holds the old value on change. the names do not
+  // change the impact, reloading it would close the entries opened right after entering a name.
+  if (!event.target.closest("duet-date-picker") && !event.target.name?.startsWith("names[")) {
     loadImpact();
   }
 });
@@ -76,4 +77,17 @@ document.addEventListener("duetChange", (event) =>
   loadImpact({ name: event.target.getAttribute("name"), value: event.detail.value }),
 );
 document.addEventListener("turbo:render", () => loadImpact());
+
+// the entries with enough vacation days are most of the persons, they are collapsed and loaded once they are shown.
+// toggle does not bubble, it is caught on its way down.
+document.addEventListener(
+  "toggle",
+  (event) => {
+    const frame = event.target.querySelector?.("[data-company-closure-impact-sufficient]");
+    if (event.target.open && frame && !frame.hasAttribute("src")) {
+      frame.setAttribute("src", frame.dataset.src);
+    }
+  },
+  true,
+);
 loadImpact();

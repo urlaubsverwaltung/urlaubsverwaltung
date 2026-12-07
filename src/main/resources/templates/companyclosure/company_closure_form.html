@@ -352,7 +352,9 @@
                 class="p-4 border-t border-amber-300 bg-white dark:border-amber-700 dark:bg-zinc-900"
               >
                 <th:block th:if="${not #lists.isEmpty(shortImpact)}">
-                  <table th:replace="~{companyclosure/company_closure_impact_table::table(${shortImpact})}"></table>
+                  <th:block
+                    th:replace="~{companyclosure/company_closure_impact_table::table(${shortImpact})}"
+                  ></th:block>
                 </th:block>
                 <details
                   th:if="${not #lists.isEmpty(sufficientImpact)}"
@@ -366,19 +368,24 @@
                       >27 weitere Einträge mit genug Urlaubstagen</th:block
                     >
                   </summary>
-                  <div class="mt-2">
-                    <table
-                      th:replace="~{companyclosure/company_closure_impact_table::table(${sufficientImpact})}"
-                    ></table>
-                  </div>
+                  <!--/* most of the persons, loaded once opened (see company-closure-form.js): rendered on its own without the src */-->
+                  <turbo-frame
+                    id="company-closure-impact-sufficient"
+                    th:fragment="sufficient"
+                    data-company-closure-impact-sufficient
+                    th:data-src="${sufficientSrc}"
+                    class="block mt-2"
+                  >
+                    <th:block th:if="${sufficientSrc == null}">
+                      <th:block
+                        th:replace="~{companyclosure/company_closure_impact_table::table(${sufficientImpact})}"
+                      ></th:block>
+                    </th:block>
+                    <p th:if="${sufficientSrc != null}" class="text-sm" th:text="#{company-closure.impact.loading}">
+                      Wird geladen …
+                    </p>
+                  </turbo-frame>
                 </details>
-                <p
-                  th:if="${impactProjected}"
-                  class="mt-4 mb-0 text-sm text-zinc-600 dark:text-zinc-400"
-                  th:text="#{company-closure.impact.projected.hint}"
-                >
-                  * Das Urlaubskonto gibt es noch nicht.
-                </p>
               </div>
             </turbo-frame>
           </div>

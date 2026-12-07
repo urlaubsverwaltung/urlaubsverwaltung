@@ -81,6 +81,8 @@ class CompanyVacationUIIT {
         formPage.end("14", "4");
         formPage.germanName("Betriebsurlaub Frühjahr");
         formPage.vacationType("Betriebsurlaub");
+        assertThat(formPage.impact()).containsText("mit genug Urlaubstagen");
+        formPage.showEntriesWithEnoughDays();
         assertThat(formPage.impact()).containsText("Paula Person");
         formPage.save();
 

@@ -1,6 +1,7 @@
 package org.synyx.urlaubsverwaltung.companyclosure.web;
 
 import de.focus_shift.launchpad.api.HasLaunchpad;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.MessageSource;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
@@ -11,6 +12,7 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
@@ -229,40 +231,46 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     }
 
     /**
-     * Renders the impact of the new closure of the form while it is filled in: the persons whose vacation days do not
-     * suffice for it. Saving still creates their applications.
+     * Renders the impact of the new closure of the form while it is filled in: the vacation days of every person before
+     * and after it. Saving still creates the applications of the persons whose days do not suffice.
+     *
+     * @param sufficient whether to render only the entries with enough days, which are loaded once they are shown
      */
     @PreAuthorize(IS_BOSS_OR_OFFICE)
     @GetMapping("/new/impact")
-    public String newCompanyClosureImpact(@ModelAttribute(COMPANY_CLOSURE) CompanyClosureFormDto form, BindingResult errors, Model model) {
+    public String newCompanyClosureImpact(@ModelAttribute(COMPANY_CLOSURE) CompanyClosureFormDto form, BindingResult errors,
+                                          @RequestParam(name = "sufficient", defaultValue = "false") boolean sufficient,
+                                          HttpServletRequest request, Model model) {
 
         validator.validateNew(form, errors);
-        if (!isValidApartFromNames(errors)) {
-            return impactFragment("company-closure.impact.incomplete", List.of(), model);
+        if (isValidApartFromNames(errors)) {
+            addImpact(validator.resultingEntry(form), Year.now(clock).atDay(1), model);
+        } else {
+            addImpact("company-closure.impact.incomplete", List.of(), model);
         }
-
-        return impactFragment(validator.resultingEntry(form), Year.now(clock).atDay(1), model);
+        return impactView(sufficient, request, model);
     }
 
     /**
-     * Renders the impact of the changes of the form while it is filled in: the persons whose vacation days do not
-     * suffice for the closure. Saving still creates their applications.
+     * Renders the impact of the changes of the form while it is filled in, see {@link #newCompanyClosureImpact}.
      */
     @PreAuthorize(IS_BOSS_OR_OFFICE)
     @GetMapping("/{id}/edit/impact")
     public String editCompanyClosureImpact(@PathVariable("id") Long id,
                                            @ModelAttribute(COMPANY_CLOSURE) CompanyClosureFormDto form, BindingResult errors,
-                                           Model model) {
+                                           @RequestParam(name = "sufficient", defaultValue = "false") boolean sufficient,
+                                           HttpServletRequest request, Model model) {
 
         final CompanyClosureEntry entry = getEntry(id);
         validator.validateEdit(entry, form, errors);
-        if (!isValidApartFromNames(errors)) {
-            return impactFragment("company-closure.impact.incomplete", List.of(), model);
+        if (isValidApartFromNames(errors)) {
+            final CompanyClosureEntry resulting = validator.resultingEntry(entry, form);
+            final LocalDate createFrom = givesAVersionAType(entry, resulting) ? Year.now(clock).atDay(1) : LocalDate.now(clock);
+            addImpact(resulting, createFrom, model);
+        } else {
+            addImpact("company-closure.impact.incomplete", List.of(), model);
         }
-
-        final CompanyClosureEntry resulting = validator.resultingEntry(entry, form);
-        final LocalDate createFrom = givesAVersionAType(entry, resulting) ? Year.now(clock).atDay(1) : LocalDate.now(clock);
-        return impactFragment(resulting, createFrom, model);
+        return impactView(sufficient, request, model);
     }
 
     /**
@@ -272,21 +280,31 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         return errors.getErrorCount() == errors.getFieldErrorCount("names");
     }
 
-    private String impactFragment(CompanyClosureEntry resulting, LocalDate createFrom, Model model) {
+    private void addImpact(CompanyClosureEntry resulting, LocalDate createFrom, Model model) {
         if (!hasType(resulting)) {
-            return impactFragment("company-closure.impact.noType", List.of(), model);
+            addImpact("company-closure.impact.noType", List.of(), model);
+            return;
         }
         final List<Impact> impact = companyClosureApplicationService.impact(resulting, createFrom);
         final boolean anyShort = impact.stream().anyMatch(Impact::isShort);
-        return impactFragment(anyShort ? "company-closure.impact.short" : "company-closure.impact.enough", impact, model);
+        addImpact(anyShort ? "company-closure.impact.short" : "company-closure.impact.enough", impact, model);
     }
 
-    private static String impactFragment(String messageKey, List<Impact> impact, Model model) {
+    private static void addImpact(String messageKey, List<Impact> impact, Model model) {
         model.addAttribute("impactMessage", messageKey);
         model.addAttribute("shortPersons", impact.stream().filter(Impact::isShort).map(Impact::person).distinct().count());
         model.addAttribute("shortImpact", impact.stream().filter(Impact::isShort).map(CompanyClosureImpactDto::of).toList());
         model.addAttribute("sufficientImpact", impact.stream().filter(entry -> !entry.isShort()).map(CompanyClosureImpactDto::of).toList());
-        model.addAttribute("impactProjected", impact.stream().anyMatch(Impact::projected));
+    }
+
+    /**
+     * The entries with enough days are most of the persons and collapsed, they are loaded once they are shown.
+     */
+    private static String impactView(boolean sufficient, HttpServletRequest request, Model model) {
+        if (sufficient) {
+            return FORM_VIEW + "::sufficient";
+        }
+        model.addAttribute("sufficientSrc", request.getRequestURI() + "?" + request.getQueryString() + "&sufficient=true");
         return FORM_VIEW + "::impact";
     }
 

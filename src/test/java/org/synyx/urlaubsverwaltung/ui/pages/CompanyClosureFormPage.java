@@ -59,6 +59,10 @@ public class CompanyClosureFormPage {
         return page.locator("#company-closure-impact");
     }
 
+    public void showEntriesWithEnoughDays() {
+        impact().locator("summary").click();
+    }
+
     public void save() {
         page.getByRole(BUTTON, new Page.GetByRoleOptions().setName("Speichern")).click();
     }

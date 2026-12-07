@@ -562,6 +562,45 @@ class CompanyClosureApplicationServiceImplTest {
     }
 
     @Test
+    void impactOfAYearWithoutAccountCarriesOverWhatThePreviousYearOverdraws() {
+        final Person anne = person(1L);
+        when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
+        givenWorkingMondayToFriday(List.of(anne));
+        final Account account2026 = account(anne, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, DECEMBER, 31));
+        account2026.setExpiryDateLocally(LocalDate.of(2026, APRIL, 1));
+        when(accountService.getHolidaysAccount(2026, List.of(anne))).thenReturn(List.of(account2026));
+        when(vacationDaysService.getVacationDaysLeft(List.of(account2026), Year.of(2026), List.of()))
+            .thenReturn(Map.of(account2026, left(account2026, 3)));
+
+        final List<Impact> impact = sut.impact(ENTRY, JANUARY_FIRST);
+
+        // annual 10 of 2026 and the 3 - 4 days 2026 overdraws
+        assertThat(impact).extracting(Impact::year, Impact::availableDays, Impact::projected)
+            .containsExactly(tuple(2026, BigDecimal.valueOf(3), false), tuple(2027, BigDecimal.valueOf(9), true));
+    }
+
+    @Test
+    void impactOfAYearWithoutAccountDropsTheCarriedOverDaysThatExpireBeforeTheClosure() {
+        final Person anne = person(1L);
+        when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
+        givenWorkingMondayToFriday(List.of(anne));
+        final Account account2026 = account(anne, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, DECEMBER, 31));
+        account2026.setExpiryDateLocally(LocalDate.of(2026, APRIL, 1));
+        when(accountService.getHolidaysAccount(2026, List.of(anne))).thenReturn(List.of(account2026));
+        when(vacationDaysService.getVacationDaysLeft(List.of(account2026), Year.of(2026), List.of()))
+            .thenReturn(Map.of(account2026, left(account2026, 13)));
+        final CompanyClosurePeriod summer = new CompanyClosurePeriod(MonthDay.of(AUGUST, 3), MonthDay.of(AUGUST, 7));
+        final CompanyClosureEntry summerEntry = new CompanyClosureEntry(1L, locale -> "Sommer", Map.of(),
+            List.of(new CompanyClosureVersion(summer, FULL, LocalDate.of(2026, JANUARY, 1), 42L)));
+
+        final List<Impact> impact = sut.impact(summerEntry, JANUARY_FIRST);
+
+        // the 13 days left at the end of 2026 expire on April 1st 2027, before the closure in August
+        assertThat(impact).extracting(Impact::year, Impact::availableDays, Impact::projected)
+            .contains(tuple(2027, BigDecimal.TEN, true));
+    }
+
+    @Test
     void impactWithoutAccountCountsZeroAvailable() {
         final Person anne = person(1L);
         when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
