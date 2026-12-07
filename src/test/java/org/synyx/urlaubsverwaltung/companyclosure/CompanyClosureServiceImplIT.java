@@ -176,7 +176,7 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
     }
 
     @Test
-    void lockedClosureCannotBeLockedByAnotherTransaction() throws Exception {
+    void lockedClosureCannotBeLockedByAnotherTransaction() {
         final Long id = christmasEveId();
 
         sut.lockCompanyClosures(List.of(id));

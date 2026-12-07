@@ -51,13 +51,10 @@ final class CompanyVacationPlanner {
 
         for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
             final DayLength workDay = workDayLength.apply(date);
-            if (workDay == ZERO) {
-                continue;
-            }
-
-            final DayLength wanted = wantedDayLength(entry, date, workDay, coveredDayLength.apply(date), exceptedOccurrenceYears);
+            final DayLength wanted = workDay == ZERO ? ZERO : wantedDayLength(entry, date, workDay, coveredDayLength.apply(date), exceptedOccurrenceYears);
             if (wanted == ZERO) {
-                runOpen = false;
+                // a non-work day keeps the run open, an unwanted work day ends it
+                runOpen = runOpen && workDay == ZERO;
                 continue;
             }
 

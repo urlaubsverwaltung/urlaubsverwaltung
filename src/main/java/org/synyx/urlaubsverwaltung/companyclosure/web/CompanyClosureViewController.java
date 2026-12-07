@@ -31,6 +31,7 @@ import org.synyx.urlaubsverwaltung.settings.SupportedLanguages;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Year;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
@@ -41,7 +42,7 @@ import static java.util.Comparator.comparing;
 import static java.util.Comparator.nullsLast;
 import static java.util.Comparator.reverseOrder;
 import static java.util.function.Function.identity;
-import static java.util.stream.Collectors.toList;
+import static java.util.stream.Collectors.toCollection;
 import static java.util.stream.Collectors.toMap;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
 import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.HOLIDAY;
@@ -353,7 +354,8 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         return vacationTypeService.getActiveVacationTypes().stream()
             .filter(type -> type.isOfCategory(HOLIDAY))
             .sorted(comparing(type -> !type.isCompanyVacation()))
-            .collect(toList());
+            // vacationTypesOf adds the types the versions keep
+            .collect(toCollection(ArrayList::new));
     }
 
     /**

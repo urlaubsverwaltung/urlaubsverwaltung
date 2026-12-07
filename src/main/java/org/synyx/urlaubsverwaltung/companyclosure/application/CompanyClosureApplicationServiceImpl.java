@@ -149,6 +149,10 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     @Override
     @Transactional
     public void syncPerson(Person person, LocalDate createFrom, LocalDate cancelFrom) {
+        syncIfActive(person, createFrom, cancelFrom);
+    }
+
+    private void syncIfActive(Person person, LocalDate createFrom, LocalDate cancelFrom) {
         if (person.isActive()) {
             sync(typedEntries(), List.of(person), createFrom, cancelFrom, null, false);
         }
@@ -173,7 +177,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
             companyClosureExceptionRepository.save(exception);
 
             final LocalDate today = LocalDate.now(clock);
-            syncPerson(application.getPerson(), today, today);
+            syncIfActive(application.getPerson(), today, today);
         }
     }
 
@@ -254,21 +258,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         }
         final LocalDate today = LocalDate.now(clock);
         final Plans plans = plans(List.of(resultingEntry), personService.getActivePersons(), createFrom, today);
-
-        final Map<Person, Demand> demandByPerson = new HashMap<>();
-        for (PersonPlan personPlan : plans.plans()) {
-            final Demand demand = new Demand();
-            for (PlannedRun run : personPlan.plan().toCreate()) {
-                addWorkDays(demand.needed, demand.firstDay, run.start(), run.end(), run.dayLength(), personPlan.workDayLength());
-            }
-            // the applications the save cancels are deducted from the days left already
-            for (Application application : personPlan.linked()) {
-                if (personPlan.plan().toCancel().contains(application.getId())) {
-                    addWorkDays(demand.credit, new HashMap<>(), application.getStartDate(), application.getEndDate(), application.getDayLength(), personPlan.workDayLength());
-                }
-            }
-            demandByPerson.merge(personPlan.person(), demand, (a, b) -> a);
-        }
+        final Map<Person, Demand> demandByPerson = demandByPerson(plans);
 
         final List<Shortfall> shortfalls = new ArrayList<>();
         final Set<Integer> years = demandByPerson.values().stream().flatMap(demand -> demand.needed.keySet().stream()).collect(toSet());
@@ -319,6 +309,24 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
                 .toList()))
             .filter(summary -> summary.personsWithApplications() > 0 || !summary.exceptions().isEmpty())
             .toList();
+    }
+
+    private static Map<Person, Demand> demandByPerson(Plans plans) {
+        final Map<Person, Demand> demandByPerson = new HashMap<>();
+        for (PersonPlan personPlan : plans.plans()) {
+            final Demand demand = new Demand();
+            for (PlannedRun run : personPlan.plan().toCreate()) {
+                addWorkDays(demand.needed, demand.firstDay, run.start(), run.end(), run.dayLength(), personPlan.workDayLength());
+            }
+            // the applications the save cancels are deducted from the days left already
+            for (Application application : personPlan.linked()) {
+                if (personPlan.plan().toCancel().contains(application.getId())) {
+                    addWorkDays(demand.credit, new HashMap<>(), application.getStartDate(), application.getEndDate(), application.getDayLength(), personPlan.workDayLength());
+                }
+            }
+            demandByPerson.merge(personPlan.person(), demand, (a, b) -> a);
+        }
+        return demandByPerson;
     }
 
     private static final class Demand {
