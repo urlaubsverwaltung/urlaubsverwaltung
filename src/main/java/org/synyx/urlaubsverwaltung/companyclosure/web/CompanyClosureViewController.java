@@ -19,7 +19,7 @@ import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService;
-import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.Shortfall;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.Impact;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
@@ -276,13 +276,17 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         if (!hasType(resulting)) {
             return impactFragment("company-closure.impact.noType", List.of(), model);
         }
-        final List<Shortfall> shortfalls = companyClosureApplicationService.shortfalls(resulting, createFrom);
-        return impactFragment(shortfalls.isEmpty() ? "company-closure.impact.enough" : "company-closure.shortfalls.hint", shortfalls, model);
+        final List<Impact> impact = companyClosureApplicationService.impact(resulting, createFrom);
+        final boolean anyShort = impact.stream().anyMatch(Impact::isShort);
+        return impactFragment(anyShort ? "company-closure.impact.short" : "company-closure.impact.enough", impact, model);
     }
 
-    private static String impactFragment(String messageKey, List<Shortfall> shortfalls, Model model) {
+    private static String impactFragment(String messageKey, List<Impact> impact, Model model) {
         model.addAttribute("impactMessage", messageKey);
-        model.addAttribute("shortfalls", shortfalls.stream().map(CompanyClosureShortfallDto::of).toList());
+        model.addAttribute("shortPersons", impact.stream().filter(Impact::isShort).map(Impact::person).distinct().count());
+        model.addAttribute("shortImpact", impact.stream().filter(Impact::isShort).map(CompanyClosureImpactDto::of).toList());
+        model.addAttribute("sufficientImpact", impact.stream().filter(entry -> !entry.isShort()).map(CompanyClosureImpactDto::of).toList());
+        model.addAttribute("impactProjected", impact.stream().anyMatch(Impact::projected));
         return FORM_VIEW + "::impact";
     }
 

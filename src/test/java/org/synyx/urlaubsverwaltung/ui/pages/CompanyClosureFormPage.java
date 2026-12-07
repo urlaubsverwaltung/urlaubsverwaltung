@@ -55,6 +55,10 @@ public class CompanyClosureFormPage {
         page.getByLabel("Abwesenheitsart").selectOption(new SelectOption().setLabel(label));
     }
 
+    public Locator impact() {
+        return page.locator("#company-closure-impact");
+    }
+
     public void save() {
         page.getByRole(BUTTON, new Page.GetByRoleOptions().setName("Speichern")).click();
     }

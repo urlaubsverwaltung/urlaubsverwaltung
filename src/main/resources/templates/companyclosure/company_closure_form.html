@@ -340,36 +340,45 @@
                 class="flex items-start gap-3 p-4 text-amber-950 bg-[repeating-linear-gradient(135deg,var(--color-amber-100)_0_6px,var(--color-amber-50)_6px_12px)] dark:text-amber-50 dark:bg-[repeating-linear-gradient(135deg,var(--color-amber-950)_0_6px,var(--color-zinc-900)_6px_12px)]"
               >
                 <svg th:replace="~{icon/info::svg(className='w-5 h-5 shrink-0 mt-0.5')}"></svg>
-                <p class="leading-relaxed" th:text="#{${impactMessage ?: 'company-closure.impact.incomplete'}}">
-                  Bei diesen Personen reichen die Urlaubstage nicht für die Betriebsruhe.
+                <p
+                  class="leading-relaxed"
+                  th:text="#{${impactMessage ?: 'company-closure.impact.incomplete'}(${shortPersons})}"
+                >
+                  Bei 1 Person reichen die Urlaubstage nicht.
                 </p>
               </div>
               <div
-                th:if="${not #lists.isEmpty(shortfalls)}"
+                th:if="${not #lists.isEmpty(shortImpact) or not #lists.isEmpty(sufficientImpact)}"
                 class="p-4 border-t border-amber-300 bg-white dark:border-amber-700 dark:bg-zinc-900"
               >
-                <table class="list-table text-sm mb-0">
-                  <thead>
-                    <tr>
-                      <th th:text="#{company-closure.shortfalls.person}">Person</th>
-                      <th th:text="#{company-closure.shortfalls.year}">Year</th>
-                      <th class="text-right" th:text="#{company-closure.shortfalls.needed}">Needed</th>
-                      <th class="text-right" th:text="#{company-closure.shortfalls.remaining}">Remaining</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr th:each="shortfall : ${shortfalls}">
-                      <td th:text="${shortfall.personName()}">Marlene Muster</td>
-                      <td th:text="${shortfall.year()}">2026</td>
-                      <td class="text-right tabular-nums">
-                        <th:block th:replace="~{fragments/number::number(${shortfall.neededDays()})}">5</th:block>
-                      </td>
-                      <td class="text-right tabular-nums">
-                        <th:block th:replace="~{fragments/number::number(${shortfall.remainingDays()})}">3</th:block>
-                      </td>
-                    </tr>
-                  </tbody>
-                </table>
+                <th:block th:if="${not #lists.isEmpty(shortImpact)}">
+                  <table th:replace="~{companyclosure/company_closure_impact_table::table(${shortImpact})}"></table>
+                </th:block>
+                <details
+                  th:if="${not #lists.isEmpty(sufficientImpact)}"
+                  class="[&>summary>svg]:open:rotate-90"
+                  th:classappend="${not #lists.isEmpty(shortImpact)} ? 'mt-4'"
+                >
+                  <summary class="cursor-pointer flex items-center gap-1 text-sm">
+                    <svg th:replace="~{icon/chevron-right::svg(className='w-4 h-4 transition-transform')}"></svg>
+                    <th:block
+                      th:text="${#lists.isEmpty(shortImpact)} ? #{company-closure.impact.sufficient(${#lists.size(sufficientImpact)})} : #{company-closure.impact.sufficient.more(${#lists.size(sufficientImpact)})}"
+                      >27 weitere Einträge mit genug Urlaubstagen</th:block
+                    >
+                  </summary>
+                  <div class="mt-2">
+                    <table
+                      th:replace="~{companyclosure/company_closure_impact_table::table(${sufficientImpact})}"
+                    ></table>
+                  </div>
+                </details>
+                <p
+                  th:if="${impactProjected}"
+                  class="mt-4 mb-0 text-sm text-zinc-600 dark:text-zinc-400"
+                  th:text="#{company-closure.impact.projected.hint}"
+                >
+                  * Das Urlaubskonto gibt es noch nicht.
+                </p>
               </div>
             </turbo-frame>
           </div>

@@ -17,7 +17,7 @@ import org.synyx.urlaubsverwaltung.account.HolidayAccountVacationDays;
 import org.synyx.urlaubsverwaltung.account.VacationDaysLeft;
 import org.synyx.urlaubsverwaltung.account.VacationDaysService;
 import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.ExceptionLink;
-import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.Shortfall;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.Impact;
 import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.YearSummary;
 import java.time.Year;
 import org.synyx.urlaubsverwaltung.application.application.Application;
@@ -518,7 +518,7 @@ class CompanyClosureApplicationServiceImplTest {
     }
 
     @Test
-    void shortfallListsPersonWithTooFewDays() {
+    void impactListsAvailableAndNeededDaysPerYear() {
         final Person anne = person(1L);
         when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
         givenWorkingMondayToFriday(List.of(anne));
@@ -533,28 +533,51 @@ class CompanyClosureApplicationServiceImplTest {
         when(vacationDaysService.getVacationDaysLeft(List.of(account2027), Year.of(2027), List.of()))
             .thenReturn(Map.of(account2027, left(account2027, 10)));
 
-        final List<Shortfall> shortfalls = sut.shortfalls(ENTRY, JANUARY_FIRST);
+        final List<Impact> impact = sut.impact(ENTRY, JANUARY_FIRST);
 
-        assertThat(shortfalls).containsExactly(new Shortfall(anne, 2026, BigDecimal.valueOf(4), BigDecimal.valueOf(3)));
+        assertThat(impact).containsExactly(
+            new Impact(anne, 2026, BigDecimal.valueOf(3), BigDecimal.valueOf(4), false),
+            new Impact(anne, 2027, BigDecimal.valueOf(10), BigDecimal.valueOf(6), false));
+        assertThat(impact).extracting(Impact::daysLeftAfter, Impact::isShort)
+            .containsExactly(tuple(BigDecimal.valueOf(-1), true), tuple(BigDecimal.valueOf(4), false));
     }
 
     @Test
-    void shortfallWithoutAccountCountsZeroRemaining() {
+    void impactOfAYearWithoutAccountProjectsTheAccountOfThePreviousYear() {
+        final Person anne = person(1L);
+        when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
+        givenWorkingMondayToFriday(List.of(anne));
+        final Account account2026 = account(anne, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, DECEMBER, 31));
+        account2026.setExpiryDateLocally(LocalDate.of(2026, APRIL, 1));
+        when(accountService.getHolidaysAccount(2026, List.of(anne))).thenReturn(List.of(account2026));
+        when(vacationDaysService.getVacationDaysLeft(List.of(account2026), Year.of(2026), List.of()))
+            .thenReturn(Map.of(account2026, left(account2026, 13)));
+
+        final List<Impact> impact = sut.impact(ENTRY, JANUARY_FIRST);
+
+        // annual 10 of 2026 plus the 13 - 4 days left at the end of 2026
+        assertThat(impact).containsExactly(
+            new Impact(anne, 2026, BigDecimal.valueOf(13), BigDecimal.valueOf(4), false),
+            new Impact(anne, 2027, BigDecimal.valueOf(19), BigDecimal.valueOf(6), true));
+    }
+
+    @Test
+    void impactWithoutAccountCountsZeroAvailable() {
         final Person anne = person(1L);
         when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
         givenWorkingMondayToFriday(List.of(anne));
 
-        final List<Shortfall> shortfalls = sut.shortfalls(ENTRY, JANUARY_FIRST);
+        final List<Impact> impact = sut.impact(ENTRY, JANUARY_FIRST);
 
-        assertThat(shortfalls).extracting(Shortfall::year, Shortfall::remainingDays)
-            .containsExactly(tuple(2026, BigDecimal.ZERO), tuple(2027, BigDecimal.ZERO));
+        assertThat(impact).extracting(Impact::year, Impact::availableDays, Impact::projected)
+            .containsExactly(tuple(2026, BigDecimal.ZERO, false), tuple(2027, BigDecimal.ZERO, false));
     }
 
     @Test
-    void shortfallOfAClosureWithoutTypeIsEmpty() {
+    void impactOfAClosureWithoutTypeIsEmpty() {
         final CompanyClosureEntry untyped = new CompanyClosureEntry(null, locale -> "", Map.of(), List.of(new CompanyClosureVersion(BETWEEN_THE_YEARS, FULL, null)));
 
-        assertThat(sut.shortfalls(untyped, JANUARY_FIRST)).isEmpty();
+        assertThat(sut.impact(untyped, JANUARY_FIRST)).isEmpty();
         verifyNoInteractions(applicationService);
     }
 
@@ -584,7 +607,8 @@ class CompanyClosureApplicationServiceImplTest {
         existing.setCompanyClosureId(1L);
         when(applicationService.getForStatesAndPerson(any(), eq(List.of(anne)), any(), any())).thenReturn(List.of(existing));
 
-        assertThat(sut.shortfalls(ENTRY, JANUARY_FIRST)).isEmpty();
+        assertThat(sut.impact(ENTRY, JANUARY_FIRST)).extracting(Impact::year, Impact::availableDays)
+            .containsExactly(tuple(2026, BigDecimal.valueOf(1 + 3)), tuple(2027, BigDecimal.valueOf(10)));
     }
 
     @Test
@@ -593,7 +617,7 @@ class CompanyClosureApplicationServiceImplTest {
         when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
         givenWorkingMondayToFriday(List.of(anne));
 
-        assertThat(sut.shortfalls(ENTRY, JANUARY_FIRST)).extracting(Shortfall::year, Shortfall::neededDays)
+        assertThat(sut.impact(ENTRY, JANUARY_FIRST)).extracting(Impact::year, Impact::neededDays)
             .containsExactly(tuple(2026, BigDecimal.valueOf(4)), tuple(2027, BigDecimal.valueOf(1 + 5)));
     }
 

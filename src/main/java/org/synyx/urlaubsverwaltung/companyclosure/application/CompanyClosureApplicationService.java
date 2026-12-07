@@ -41,19 +41,31 @@ public interface CompanyClosureApplicationService {
     void syncPerson(Person person, LocalDate createFrom, LocalDate cancelFrom);
 
     /**
-     * Names the persons whose vacation days do not suffice for the applications a save of the closure creates, without
-     * creating them. Nothing for a closure without a type.
+     * Tells for every person and year how many vacation days the applications a save of the closure creates need and
+     * how many the person has, without creating them. Nothing for a closure without a type.
      *
      * @param resultingEntry the closure as it is after the save, without an id if it is new
      * @param createFrom     first day to create missing applications for, as of {@link #syncEntry}
+     * @return the persons and years the save creates applications for, by name and year
      */
-    List<Shortfall> shortfalls(CompanyClosureEntry resultingEntry, LocalDate createFrom);
+    List<Impact> impact(CompanyClosureEntry resultingEntry, LocalDate createFrom);
 
     /**
+     * @param availableDays vacation days left in the year, as shown on the account page, plus those of the applications
+     *                      the save cancels. For a year without an account, those of the account the next application
+     *                      creates from the previous year.
      * @param neededDays    work days of the applications to create in the year
-     * @param remainingDays vacation days left in the year, as shown on the account page
+     * @param projected     whether the year has no account yet, so the available days are those of the account to create
      */
-    record Shortfall(Person person, int year, BigDecimal neededDays, BigDecimal remainingDays) {
+    record Impact(Person person, int year, BigDecimal availableDays, BigDecimal neededDays, boolean projected) {
+
+        public BigDecimal daysLeftAfter() {
+            return availableDays.subtract(neededDays);
+        }
+
+        public boolean isShort() {
+            return daysLeftAfter().signum() < 0;
+        }
     }
 
     /**

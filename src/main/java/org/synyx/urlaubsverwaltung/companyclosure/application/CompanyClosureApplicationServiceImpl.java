@@ -252,7 +252,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
 
     @Override
     @Transactional(readOnly = true)
-    public List<Shortfall> shortfalls(CompanyClosureEntry resultingEntry, LocalDate createFrom) {
+    public List<Impact> impact(CompanyClosureEntry resultingEntry, LocalDate createFrom) {
         if (!hasType(resultingEntry)) {
             return List.of();
         }
@@ -260,30 +260,63 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         final Plans plans = plans(List.of(resultingEntry), personService.getActivePersons(), createFrom, today);
         final Map<Person, Demand> demandByPerson = demandByPerson(plans);
 
-        final List<Shortfall> shortfalls = new ArrayList<>();
-        final Set<Integer> years = demandByPerson.values().stream().flatMap(demand -> demand.needed.keySet().stream()).collect(toSet());
-        for (int year : years) {
-            final List<Account> accounts = plans.accounts().stream().filter(account -> account.getYear() == year).toList();
-            final List<Account> accountsNextYear = plans.accounts().stream().filter(account -> account.getYear() == year + 1).toList();
-            final Map<Person, HolidayAccountVacationDays> leftByPerson = vacationDaysService.getVacationDaysLeft(accounts, Year.of(year), accountsNextYear).values().stream()
-                .collect(toMap(left -> left.account().getPerson(), Function.identity()));
-            demandByPerson.forEach((person, demand) -> {
-                final BigDecimal needed = demand.needed.get(year);
-                if (needed == null) {
-                    return;
-                }
-                final HolidayAccountVacationDays left = leftByPerson.get(person);
-                // remaining days that expire before the first day are not counted
-                final BigDecimal remaining = left == null ? BigDecimal.ZERO
-                    : left.vacationDaysYear().getLeftVacationDays(demand.firstDay.get(year), left.account().doRemainingVacationDaysExpire(), left.account().getExpiryDate());
-                final BigDecimal available = remaining.add(demand.credit.getOrDefault(year, BigDecimal.ZERO));
-                if (needed.compareTo(available) > 0) {
-                    shortfalls.add(new Shortfall(person, year, needed, available));
-                }
-            });
+        final Map<Integer, Map<Person, HolidayAccountVacationDays>> leftByYear = new HashMap<>();
+        final List<Impact> impacts = new ArrayList<>();
+        for (Map.Entry<Person, Demand> personDemand : demandByPerson.entrySet()) {
+            final Person person = personDemand.getKey();
+            for (int year : personDemand.getValue().needed.keySet()) {
+                final HolidayAccountVacationDays left = leftByYear.computeIfAbsent(year, y -> daysLeftByPerson(plans.accounts(), y)).get(person);
+                final HolidayAccountVacationDays leftPreviousYear = leftByYear.computeIfAbsent(year - 1, y -> daysLeftByPerson(plans.accounts(), y)).get(person);
+                impacts.add(impactOf(person, year, personDemand.getValue(), left, leftPreviousYear));
+            }
         }
-        shortfalls.sort(comparing((Shortfall shortfall) -> shortfall.person().getNiceName()).thenComparing(Shortfall::year));
-        return shortfalls;
+        impacts.sort(comparing((Impact impact) -> impact.person().getNiceName()).thenComparing(Impact::year));
+        return impacts;
+    }
+
+    private Map<Person, HolidayAccountVacationDays> daysLeftByPerson(List<Account> accounts, int year) {
+        final List<Account> accountsOfYear = accounts.stream().filter(account -> account.getYear() == year).toList();
+        if (accountsOfYear.isEmpty()) {
+            return Map.of();
+        }
+        final List<Account> accountsNextYear = accounts.stream().filter(account -> account.getYear() == year + 1).toList();
+        return vacationDaysService.getVacationDaysLeft(accountsOfYear, Year.of(year), accountsNextYear).values().stream()
+            .collect(toMap(left -> left.account().getPerson(), Function.identity()));
+    }
+
+    private static Impact impactOf(Person person, int year, Demand demand, @Nullable HolidayAccountVacationDays left,
+                                   @Nullable HolidayAccountVacationDays leftPreviousYear) {
+        final BigDecimal needed = demand.needed.get(year);
+        final BigDecimal credit = demand.credit.getOrDefault(year, BigDecimal.ZERO);
+        final LocalDate firstDay = demand.firstDay.get(year);
+        if (left != null) {
+            // remaining days that expire before the first day are not counted
+            final Account account = left.account();
+            final BigDecimal available = left.vacationDaysYear().getLeftVacationDays(firstDay, account.doRemainingVacationDaysExpire(), account.getExpiryDate());
+            return new Impact(person, year, available.add(credit), needed, false);
+        }
+        if (leftPreviousYear != null) {
+            return new Impact(person, year, projectedDaysLeft(leftPreviousYear, demand, year, firstDay).add(credit), needed, true);
+        }
+        return new Impact(person, year, credit, needed, false);
+    }
+
+    /**
+     * The days of the account the next application of the year creates from the previous year's, as
+     * {@link org.synyx.urlaubsverwaltung.account.AccountInteractionService#autoCreateOrUpdateNextYearsHolidaysAccount}
+     * does: the annual days of the previous year and the days left at its end, after the save.
+     */
+    private static BigDecimal projectedDaysLeft(HolidayAccountVacationDays leftPreviousYear, Demand demand, int year, LocalDate firstDay) {
+        final Account previous = leftPreviousYear.account();
+        final LocalDate lastDayOfPreviousYear = Year.of(year - 1).atMonth(DECEMBER).atEndOfMonth();
+        final BigDecimal carriedOver = leftPreviousYear.vacationDaysYear()
+            .getLeftVacationDays(lastDayOfPreviousYear, previous.doRemainingVacationDaysExpire(), previous.getExpiryDate())
+            .add(demand.credit.getOrDefault(year - 1, BigDecimal.ZERO))
+            .subtract(demand.needed.getOrDefault(year - 1, BigDecimal.ZERO))
+            .max(BigDecimal.ZERO);
+        // the carried over days expire like those of the previous year, a year later
+        final boolean expired = previous.doRemainingVacationDaysExpire() && !firstDay.isBefore(previous.getExpiryDate().withYear(year));
+        return expired ? previous.getAnnualVacationDays() : previous.getAnnualVacationDays().add(carriedOver);
     }
 
     @Override
