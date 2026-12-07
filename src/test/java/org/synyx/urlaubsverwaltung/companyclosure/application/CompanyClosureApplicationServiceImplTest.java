@@ -601,6 +601,27 @@ class CompanyClosureApplicationServiceImplTest {
     }
 
     @Test
+    void impactOfAYearWithoutAccountKeepsTheOverdrawnDaysAfterTheExpiryDate() {
+        final Person anne = person(1L);
+        when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
+        givenWorkingMondayToFriday(List.of(anne));
+        final Account account2026 = account(anne, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, DECEMBER, 31));
+        account2026.setExpiryDateLocally(LocalDate.of(2026, APRIL, 1));
+        when(accountService.getHolidaysAccount(2026, List.of(anne))).thenReturn(List.of(account2026));
+        when(vacationDaysService.getVacationDaysLeft(List.of(account2026), Year.of(2026), List.of()))
+            .thenReturn(Map.of(account2026, left(account2026, 3)));
+        final CompanyClosurePeriod summer = new CompanyClosurePeriod(MonthDay.of(AUGUST, 3), MonthDay.of(AUGUST, 7));
+        final CompanyClosureEntry summerEntry = new CompanyClosureEntry(1L, locale -> "Sommer", Map.of(),
+            List.of(new CompanyClosureVersion(summer, FULL, LocalDate.of(2026, JANUARY, 1), 42L)));
+
+        final List<Impact> impact = sut.impact(summerEntry, JANUARY_FIRST);
+
+        // the 3 - 5 days 2026 overdraws do not expire, they reduce the annual 10 days of 2027 like a negative remaining
+        assertThat(impact).extracting(Impact::year, Impact::availableDays, Impact::projected)
+            .contains(tuple(2027, BigDecimal.valueOf(8), true));
+    }
+
+    @Test
     void impactWithoutAccountCountsZeroAvailable() {
         final Person anne = person(1L);
         when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));

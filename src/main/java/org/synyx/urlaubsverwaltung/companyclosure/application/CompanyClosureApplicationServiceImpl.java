@@ -314,9 +314,10 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
             .getLeftVacationDays(lastDayOfPreviousYear, previous.doRemainingVacationDaysExpire(), previous.getExpiryDate())
             .add(demand.credit.getOrDefault(year - 1, BigDecimal.ZERO))
             .subtract(demand.needed.getOrDefault(year - 1, BigDecimal.ZERO));
-        // the carried over days expire like those of the previous year, a year later
+        // the carried over days expire like those of the previous year, a year later. overdrawn days never expire, the
+        // account takes them from the annual days.
         final boolean expired = previous.doRemainingVacationDaysExpire() && !firstDay.isBefore(previous.getExpiryDate().withYear(year));
-        return expired ? previous.getAnnualVacationDays() : previous.getAnnualVacationDays().add(carriedOver);
+        return previous.getAnnualVacationDays().add(expired ? carriedOver.min(BigDecimal.ZERO) : carriedOver);
     }
 
     @Override
