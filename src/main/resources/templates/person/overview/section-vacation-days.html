@@ -10,10 +10,12 @@
       >
         <th:block th:ref="overview-heading-body">
           <div class="whitespace-nowrap">
-            <h1 class="inline">
-              <span th:text="#{overview.title}" class="whitespace-normal"></span>
-              <span class="sr-only" th:text="${selectedYear}" />
-            </h1>
+            <!--/* whitespace inside the h1 lets Chromium and WebKit put the year on a line of its own */-->
+            <!-- display: inline -->
+            <h1 class="inline"
+              ><span th:text="#{overview.title}" class="whitespace-normal"></span
+              ><span class="sr-only" th:text="| ${selectedYear}|"></span
+            ></h1>
             <div
               th:replace="~{fragments/year-selector::year-selector(id='year-selection', currentYear=${currentYear}, hrefPrefix=|/web/person/${person.id}/overview?year=|, selectedYear=${selectedYear})}"
             ></div>
