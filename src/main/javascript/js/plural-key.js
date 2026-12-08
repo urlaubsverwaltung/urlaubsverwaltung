@@ -21,6 +21,7 @@ export default function pluralKey(key, count, exists) {
  */
 export function pluralCategory(count) {
   // the language of the page (th:lang), a german page on an english browser uses german plural rules
-  const locale = document.documentElement.lang || "de";
+  const language = (document.documentElement.lang || "de").split("-")[0];
+  const locale = ["de", "en", "el", "sl"].includes(language) ? language : "de";
   return new Intl.PluralRules(locale).select(count);
 }
