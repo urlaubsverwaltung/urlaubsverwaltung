@@ -35,6 +35,15 @@ describe("plural-key", function () {
     expect([1, 2, 5].map((count) => pluralCategory(count))).toEqual(["one", "other", "other"]);
   });
 
+  it("uses german plural rules for unsupported browser languages", function () {
+    document.documentElement.lang = "ru";
+    expect(pluralKey("persons", 21, oneAndOther)).toBe("persons.other");
+    expect(pluralKey("persons", 1, oneAndOther)).toBe("persons.one");
+
+    document.documentElement.lang = "sl-SI";
+    expect(pluralKey("persons", 102, all)).toBe("persons.two");
+  });
+
   it("falls back to other when the category has no message", function () {
     document.documentElement.lang = "sl";
     expect(pluralKey("persons", 2, oneAndOther)).toBe("persons.other");
