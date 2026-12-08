@@ -7,7 +7,8 @@ enum SupportedLocale {
     GERMAN(Locale.GERMAN),
     GERMAN_AUSTRIA(Locale.forLanguageTag("de-AT")),
     ENGLISH(Locale.ENGLISH),
-    GREEK(Locale.forLanguageTag("el"));
+    GREEK(Locale.forLanguageTag("el")),
+    SLOVENIAN(Locale.forLanguageTag("sl"));
 
     private final Locale locale;
 

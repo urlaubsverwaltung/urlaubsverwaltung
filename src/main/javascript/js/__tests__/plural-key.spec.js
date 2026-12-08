@@ -1,0 +1,43 @@
+import pluralKey, { pluralCategory } from "../plural-key";
+
+describe("plural-key", function () {
+  afterEach(function () {
+    document.documentElement.removeAttribute("lang");
+  });
+
+  const all = () => true;
+  const oneAndOther = (key) => key.endsWith(".one") || key.endsWith(".other");
+
+  it("uses the four slovenian forms", function () {
+    document.documentElement.lang = "sl";
+    expect(pluralKey("persons", 1, all)).toBe("persons.one");
+    expect(pluralKey("persons", 2, all)).toBe("persons.two");
+    expect(pluralKey("persons", 3, all)).toBe("persons.few");
+    expect(pluralKey("persons", 4, all)).toBe("persons.few");
+    expect(pluralKey("persons", 5, all)).toBe("persons.other");
+    expect(pluralKey("persons", 101, all)).toBe("persons.one");
+    expect(pluralKey("persons", 102, all)).toBe("persons.two");
+  });
+
+  it("uses one and other for german and english", function () {
+    for (const lang of ["de", "en", "el"]) {
+      document.documentElement.lang = lang;
+      expect(pluralKey("persons", 1, oneAndOther)).toBe("persons.one");
+      expect(pluralKey("persons", 2, oneAndOther)).toBe("persons.other");
+      expect(pluralKey("persons", 0, oneAndOther)).toBe("persons.other");
+    }
+  });
+
+  it("returns the plural category of the page language", function () {
+    document.documentElement.lang = "sl";
+    expect([1, 2, 3, 5, 1.5].map((count) => pluralCategory(count))).toEqual(["one", "two", "few", "other", "few"]);
+    document.documentElement.lang = "en";
+    expect([1, 2, 5].map((count) => pluralCategory(count))).toEqual(["one", "other", "other"]);
+  });
+
+  it("falls back to other when the category has no message", function () {
+    document.documentElement.lang = "sl";
+    expect(pluralKey("persons", 2, oneAndOther)).toBe("persons.other");
+    expect(pluralKey("persons", 3, oneAndOther)).toBe("persons.other");
+  });
+});

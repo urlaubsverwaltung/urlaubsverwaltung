@@ -55,6 +55,7 @@ class SettingsAbsenceTypesViewControllerTest {
 
     private static final Locale LOCALE_DE_AT = Locale.forLanguageTag("de-AT");
     private static final Locale LOCALE_EL = Locale.forLanguageTag("el");
+    private static final Locale LOCALE_SL = Locale.forLanguageTag("sl");
 
     private SettingsAbsenceTypesViewController sut;
 
@@ -206,7 +207,8 @@ class SettingsAbsenceTypesViewControllerTest {
             new AbsenceTypeSettingsItemLabelDto(GERMAN, ""),
             new AbsenceTypeSettingsItemLabelDto(LOCALE_DE_AT, ""),
             new AbsenceTypeSettingsItemLabelDto(ENGLISH, ""),
-            new AbsenceTypeSettingsItemLabelDto(LOCALE_EL, "")
+            new AbsenceTypeSettingsItemLabelDto(LOCALE_EL, ""),
+            new AbsenceTypeSettingsItemLabelDto(LOCALE_SL, "")
         ));
         newAbsenceType.setRequiresApprovalToApply(true);
         newAbsenceType.setRequiresApprovalToCancel(true);
@@ -265,7 +267,8 @@ class SettingsAbsenceTypesViewControllerTest {
             new AbsenceTypeSettingsItemLabelDto(GERMAN, ""),
             new AbsenceTypeSettingsItemLabelDto(LOCALE_DE_AT, ""),
             new AbsenceTypeSettingsItemLabelDto(ENGLISH, ""),
-            new AbsenceTypeSettingsItemLabelDto(LOCALE_EL, "")
+            new AbsenceTypeSettingsItemLabelDto(LOCALE_EL, ""),
+            new AbsenceTypeSettingsItemLabelDto(LOCALE_SL, "")
         ));
         newAbsenceType.setRequiresApprovalToApply(true);
         newAbsenceType.setRequiresApprovalToCancel(true);
