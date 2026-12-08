@@ -66,6 +66,8 @@ class SickNoteInteractionServiceImpl implements SickNoteInteractionService {
         sickNoteMailService.sendSickNoteSubmittedNotificationToSickPerson(submittedSickNote);
         sickNoteMailService.sendSickNoteSubmittedNotificationToOfficeAndResponsibleManagement(submittedSickNote);
 
+        applicationEventPublisher.publishEvent(SickNoteSubmittedEvent.of(submittedSickNote));
+
         return submittedSickNote;
     }
 

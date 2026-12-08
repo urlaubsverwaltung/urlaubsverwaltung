@@ -17,6 +17,7 @@ import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNote;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteAcceptedEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteCancelledEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteCreatedEvent;
+import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteSubmittedEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteToApplicationConvertedEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteUpdatedEvent;
 import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeConfiguredEvent;
@@ -93,6 +94,14 @@ class CompanyClosureApplicationEventListener {
 
     @EventListener
     void on(SickNoteCreatedEvent event) {
+        syncSickNote(event.sickNote());
+    }
+
+    /**
+     * A submitted sick note already takes its days, like an accepted one.
+     */
+    @EventListener
+    void on(SickNoteSubmittedEvent event) {
         syncSickNote(event.sickNote());
     }
 
