@@ -42,7 +42,7 @@ public interface CompanyClosureService {
      *                                  two versions would start at the same date, a period starts or ends on 29.02.,
      *                                  a half day is given for a period of several days, all names are blank or the
      *                                  resulting closure would overlap another one, or a version that has started
-     *                                  would lose its absence type
+     *                                  would lose its absence type or get one that is not of the category holiday
      */
     void updateCompanyClosure(Long id, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom,
                               @Nullable CompanyClosureVersion newVersion, @Nullable Map<Locale, String> names,
