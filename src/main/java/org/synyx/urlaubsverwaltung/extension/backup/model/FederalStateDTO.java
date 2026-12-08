@@ -82,6 +82,8 @@ public enum FederalStateDTO {
 
     CROATIA,
 
+    SLOVENIA,
+
     SPAIN_ANDALUCIA,
     SPAIN_ARAGON,
     SPAIN_CEUTA,
