@@ -136,14 +136,14 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     @Override
     @Transactional
     public void syncEntry(Long closureId, Person modifier, LocalDate createFrom) {
-        sync(List.of(getEntry(closureId)), personService.getActivePersons(), createFrom, LocalDate.now(clock), modifier, true);
+        sync(List.of(closureId), personService.getActivePersons(), createFrom, LocalDate.now(clock), modifier, true);
     }
 
     @Override
     @Transactional
     public void syncAll() {
         final LocalDate today = LocalDate.now(clock);
-        sync(typedEntries(), personService.getActivePersons(), today, today, null, false);
+        sync(typedClosureIds(), personService.getActivePersons(), today, today, null, false);
     }
 
     @Override
@@ -154,7 +154,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
 
     private void syncIfActive(Person person, LocalDate createFrom, LocalDate cancelFrom) {
         if (person.isActive()) {
-            sync(typedEntries(), List.of(person), createFrom, cancelFrom, null, false);
+            sync(typedClosureIds(), List.of(person), createFrom, cancelFrom, null, false);
         }
     }
 
@@ -188,9 +188,10 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
             .orElseThrow(() -> new IllegalArgumentException("No company closure with id " + closureId));
     }
 
-    private List<CompanyClosureEntry> typedEntries() {
+    private List<Long> typedClosureIds() {
         return companyClosureService.getCompanyClosureEntries().stream()
             .filter(CompanyClosureApplicationServiceImpl::hasType)
+            .map(CompanyClosureEntry::id)
             .toList();
     }
 
@@ -200,7 +201,8 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
 
     /**
      * Syncs the occurrences of the current and the next year. Locks the entries first: a concurrent sync waits until
-     * this one committed and then plans on its applications, instead of creating the same days again.
+     * this one committed and then plans on its applications, instead of creating the same days again. The entries are
+     * read after the lock, so a sync waiting for a save of the entry plans on the saved one.
      *
      * @param modifier                  applier and canceller of the changed applications, {@code null} for the last
      *                                  modifier of the version valid on the first day of the application or the person
@@ -208,9 +210,9 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
      * @param clearsPersistenceContext  whether the sync runs in a transaction of its own: then it clears the persistence
      *                                  context before each plan, which detaches the entities of a caller sharing it
      */
-    private void sync(List<CompanyClosureEntry> entries, List<Person> persons, LocalDate createFrom, LocalDate cancelFrom,
+    private void sync(List<Long> closureIds, List<Person> persons, LocalDate createFrom, LocalDate cancelFrom,
                       @Nullable Person modifier, boolean clearsPersistenceContext) {
-        companyClosureService.lockCompanyClosures(entries.stream().map(CompanyClosureEntry::id).toList());
+        final List<CompanyClosureEntry> entries = companyClosureService.lockCompanyClosures(closureIds);
         final Plans plans = plans(entries, persons, createFrom, cancelFrom);
         final Map<Person, Locale> localeByPerson = plans.plans().isEmpty() ? Map.of() : userSettingsService.getEffectiveLocale(persons);
         // the remaining vacation days of the following years are updated once for all persons at the end
