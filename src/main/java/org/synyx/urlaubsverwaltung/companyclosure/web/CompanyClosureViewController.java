@@ -2,9 +2,11 @@ package org.synyx.urlaubsverwaltung.companyclosure.web;
 
 import de.focus_shift.launchpad.api.HasLaunchpad;
 import jakarta.servlet.http.HttpServletRequest;
+import org.jspecify.annotations.Nullable;
 import org.springframework.context.MessageSource;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -80,6 +82,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     private final PersonSuggestionUrlStrategy defaultPersonSuggestionUrlStrategy;
     private final PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier;
     private final MessageSource messageSource;
+    private final TransactionOperations transaction;
     private final Clock clock;
 
     CompanyClosureViewController(CompanyClosureService companyClosureService, CompanyClosureFormValidator validator,
@@ -87,7 +90,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
                                  PersonService personService, VacationTypeService vacationTypeService,
                                  PersonSuggestionUrlStrategy defaultPersonSuggestionUrlStrategy,
                                  PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier,
-                                 MessageSource messageSource, Clock clock) {
+                                 MessageSource messageSource, TransactionOperations transaction, Clock clock) {
         this.companyClosureService = companyClosureService;
         this.validator = validator;
         this.companyClosureApplicationService = companyClosureApplicationService;
@@ -96,6 +99,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         this.defaultPersonSuggestionUrlStrategy = defaultPersonSuggestionUrlStrategy;
         this.personSearchUiFragmentSupplier = personSearchUiFragmentSupplier;
         this.messageSource = messageSource;
+        this.transaction = transaction;
         this.clock = clock;
     }
 
@@ -156,11 +160,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         }
 
         final Person signedInUser = personService.getSignedInUser();
-        final Long id = companyClosureService.createCompanyClosure(form.getPeriod().toPeriod(), form.getNameByLocale(),
-            form.getDayLength(), form.getValidFrom(), form.getVacationTypeId(), signedInUser);
-        if (form.getVacationTypeId() != null) {
-            companyClosureApplicationService.syncEntry(id, signedInUser, Year.now(clock).atDay(1));
-        }
+        transaction.executeWithoutResult(status -> createAndSync(form, signedInUser));
         redirectAttributes.addFlashAttribute("createdCompanyClosureName", form.nameFor(locale));
 
         return REDIRECT_TO_LIST;
@@ -214,8 +214,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
             ? null
             : form.getNameByLocale();
         final Person signedInUser = personService.getSignedInUser();
-        companyClosureService.updateCompanyClosure(entry.id(), changesByOldValidFrom, newVersion, names, signedInUser);
-        syncApplications(entry, getEntry(entry.id()), signedInUser);
+        transaction.executeWithoutResult(status -> updateAndSync(entry, changesByOldValidFrom, newVersion, names, signedInUser));
         redirectAttributes.addFlashAttribute("updatedCompanyClosureName", form.nameFor(locale));
 
         return REDIRECT_TO_LIST;
@@ -265,8 +264,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         validator.validateEdit(entry, form, errors);
         if (isValidApartFromNames(errors)) {
             final CompanyClosureEntry resulting = validator.resultingEntry(entry, form);
-            final LocalDate createFrom = givesAVersionAType(entry, resulting) ? Year.now(clock).atDay(1) : LocalDate.now(clock);
-            addImpact(resulting, createFrom, model);
+            addImpact(resulting, createFrom(entry, resulting), model);
         } else {
             addImpact("company-closure.impact.incomplete", List.of(), model);
         }
@@ -446,14 +444,42 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     }
 
     /**
-     * A save that gives a version a type creates its days from 1 January of the current year, every other change acts
-     * from today on. A closure without a type before and after the save has no applications.
+     * Runs in the transaction of the sync: a failed sync rolls the save back, so saving again creates the days from
+     * 1 January.
+     */
+    private void createAndSync(CompanyClosureFormDto form, Person signedInUser) {
+        final Long id = companyClosureService.createCompanyClosure(form.getPeriod().toPeriod(), form.getNameByLocale(),
+            form.getDayLength(), form.getValidFrom(), form.getVacationTypeId(), signedInUser);
+        if (form.getVacationTypeId() != null) {
+            companyClosureApplicationService.syncEntry(id, signedInUser, Year.now(clock).atDay(1));
+        }
+    }
+
+    /**
+     * Runs in the transaction of the sync: a failed sync rolls the save back, so saving again still gives a version
+     * its type and creates its days from 1 January.
+     */
+    private void updateAndSync(CompanyClosureEntry entry, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom,
+                               @Nullable CompanyClosureVersion newVersion, @Nullable Map<Locale, String> names, Person signedInUser) {
+        companyClosureService.updateCompanyClosure(entry.id(), changesByOldValidFrom, newVersion, names, signedInUser);
+        syncApplications(entry, getEntry(entry.id()), signedInUser);
+    }
+
+    /**
+     * A closure without a type before and after the save has no applications.
      */
     private void syncApplications(CompanyClosureEntry before, CompanyClosureEntry after, Person signedInUser) {
         if (hasType(before) || hasType(after)) {
-            final LocalDate createFrom = givesAVersionAType(before, after) ? Year.now(clock).atDay(1) : LocalDate.now(clock);
-            companyClosureApplicationService.syncEntry(after.id(), signedInUser, createFrom);
+            companyClosureApplicationService.syncEntry(after.id(), signedInUser, createFrom(before, after));
         }
+    }
+
+    /**
+     * A save that gives a version a type creates its days from 1 January of the current year, every other change acts
+     * from today on.
+     */
+    private LocalDate createFrom(CompanyClosureEntry before, CompanyClosureEntry after) {
+        return givesAVersionAType(before, after) ? Year.now(clock).atDay(1) : LocalDate.now(clock);
     }
 
     private static boolean hasType(CompanyClosureEntry entry) {
