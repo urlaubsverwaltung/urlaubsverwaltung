@@ -139,25 +139,31 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     @Transactional
     public void syncEntry(Long closureId, Person modifier, LocalDate createFrom) {
         final LocalDate today = LocalDate.now(clock);
-        sync(List.of(getEntry(closureId)), personService.getActivePersons(), createFrom, today, today, modifier, true);
+        final List<CompanyClosureEntry> entries = companyClosureService.lockAndReadCompanyClosures(List.of(closureId));
+        // read after the lock: includes persons created while waiting for it
+        final List<Person> persons = personService.getActivePersons();
+        sync(entries, persons, SyncDates.from(today).withCreateFrom(createFrom), modifier, true);
     }
 
     @Override
     @Transactional
     public void syncAll() {
         final LocalDate today = LocalDate.now(clock);
-        sync(typedEntries(), personService.getActivePersons(), today, today, today, null, false);
+        final List<CompanyClosureEntry> entries = lockTypedEntries();
+        // read after the lock: includes persons created while waiting for it
+        final List<Person> persons = personService.getActivePersons();
+        syncAsLastModifier(entries, persons, SyncDates.from(today));
     }
 
     @Override
     @Transactional
     public void syncPerson(Person person, LocalDate createFrom, LocalDate cancelFrom, LocalDate changedUntil) {
-        syncIfActive(person, createFrom, cancelFrom, changedUntil);
+        syncIfActive(person, new SyncDates(createFrom, cancelFrom, changedUntil));
     }
 
-    private void syncIfActive(Person person, LocalDate createFrom, LocalDate cancelFrom, LocalDate changedUntil) {
+    private void syncIfActive(Person person, SyncDates dates) {
         if (person.isActive()) {
-            sync(typedEntries(), List.of(person), createFrom, cancelFrom, changedUntil, null, false);
+            syncAsLastModifier(lockTypedEntries(), List.of(person), dates);
         }
     }
 
@@ -180,7 +186,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
             companyClosureExceptionRepository.save(exception);
 
             final LocalDate today = LocalDate.now(clock);
-            syncIfActive(application.getPerson(), today, today, today);
+            syncIfActive(application.getPerson(), SyncDates.from(today));
         }
     }
 
@@ -191,10 +197,12 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
             .orElseThrow(() -> new IllegalArgumentException("No company closure with id " + closureId));
     }
 
-    private List<CompanyClosureEntry> typedEntries() {
-        return companyClosureService.getCompanyClosureEntries().stream()
+    private List<CompanyClosureEntry> lockTypedEntries() {
+        final List<Long> typedIds = companyClosureService.getCompanyClosureEntries().stream()
             .filter(CompanyClosureApplicationServiceImpl::hasType)
+            .map(CompanyClosureEntry::id)
             .toList();
+        return companyClosureService.lockAndReadCompanyClosures(typedIds);
     }
 
     private static boolean hasType(CompanyClosureEntry entry) {
@@ -202,22 +210,43 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     }
 
     /**
-     * Syncs the occurrences of the current and the next year. Locks the entries first: a concurrent sync waits until
-     * this one committed and then plans on its applications, instead of creating the same days again.
+     * @param createFrom   first day to create missing applications for
+     * @param cancelFrom   first day to cancel applications that no longer match
+     * @param changedUntil with {@code cancelFrom} the days whose occurrences before the current year are planned, see
+     *                     {@link #syncPerson}
+     */
+    private record SyncDates(LocalDate createFrom, LocalDate cancelFrom, LocalDate changedUntil) {
+
+        static SyncDates from(LocalDate today) {
+            return new SyncDates(today, today, today);
+        }
+
+        SyncDates withCreateFrom(LocalDate createFrom) {
+            return new SyncDates(createFrom, cancelFrom, changedUntil);
+        }
+    }
+
+    /**
+     * Syncs in the transaction of the caller, whose entities stay attached. The last modifier of a closure version
+     * changes its applications.
+     */
+    private void syncAsLastModifier(List<CompanyClosureEntry> entries, List<Person> persons, SyncDates dates) {
+        sync(entries, persons, dates, null, false);
+    }
+
+    /**
+     * Syncs the occurrences of the current and the next year.
      *
-     * @param changedUntil              with {@code cancelFrom} the days whose occurrences before the current year are
-     *                                  planned, see {@link #syncPerson}
+     * @param entries                   locked, see {@link CompanyClosureService#lockAndReadCompanyClosures}
      * @param modifier                  applier and canceller of the changed applications, {@code null} for the last
      *                                  modifier of the version valid on the first day of the application or the person
      *                                  if there is none
      * @param clearsPersistenceContext  whether the sync runs in a transaction of its own: then it clears the persistence
      *                                  context before each plan, which detaches the entities of a caller sharing it
      */
-    @SuppressWarnings("java:S107") // the dates of the sync differ by trigger
-    private void sync(List<CompanyClosureEntry> entries, List<Person> persons, LocalDate createFrom, LocalDate cancelFrom,
-                      LocalDate changedUntil, @Nullable Person modifier, boolean clearsPersistenceContext) {
-        companyClosureService.lockCompanyClosures(entries.stream().map(CompanyClosureEntry::id).toList());
-        final Plans plans = plans(entries, persons, createFrom, cancelFrom, changedUntil);
+    private void sync(List<CompanyClosureEntry> entries, List<Person> persons, SyncDates dates,
+                      @Nullable Person modifier, boolean clearsPersistenceContext) {
+        final Plans plans = plans(entries, persons, dates);
         final Map<Person, Locale> localeByPerson = plans.plans().isEmpty() ? Map.of() : userSettingsService.getEffectiveLocale(persons);
         // the remaining vacation days of the following years are updated once for all persons at the end
         final Map<Person, Integer> firstChangedYearByPerson = new LinkedHashMap<>();
@@ -265,7 +294,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
             return List.of();
         }
         final LocalDate today = LocalDate.now(clock);
-        final Plans plans = plans(List.of(resultingEntry), personService.getActivePersons(), createFrom, today, today);
+        final Plans plans = plans(List.of(resultingEntry), personService.getActivePersons(), SyncDates.from(today).withCreateFrom(createFrom));
         final Map<Person, Demand> demandByPerson = demandByPerson(plans);
 
         final Map<Integer, Map<Person, HolidayAccountVacationDays>> leftByYear = new HashMap<>();
@@ -403,8 +432,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
      * occurrences before the current year that close a day from {@code cancelFrom} to {@code changedUntil}. All data
      * is loaded once for all persons.
      */
-    private Plans plans(List<CompanyClosureEntry> entries, List<Person> persons, LocalDate createFrom, LocalDate cancelFrom,
-                        LocalDate changedUntil) {
+    private Plans plans(List<CompanyClosureEntry> entries, List<Person> persons, SyncDates dates) {
         if (entries.isEmpty() || persons.isEmpty()) {
             return new Plans(List.of(), Map.of(), List.of());
         }
@@ -414,7 +442,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         // a sick note also changes the applications of the past occurrences it falls into, e.g. the new year part of
         // the last one. They are only shrunk: no day before createFrom is created outside a linked application.
         final Map<Long, Set<Integer>> pastOccurrenceYearsByClosureId = entries.stream()
-            .collect(toMap(CompanyClosureEntry::id, entry -> closedOccurrenceYears(entry, cancelFrom, changedUntil, currentYear)));
+            .collect(toMap(CompanyClosureEntry::id, entry -> closedOccurrenceYears(entry, dates.cancelFrom(), dates.changedUntil(), currentYear)));
         // planned from their first day, so an unchanged application of a past occurrence matches its wanted run
         final LocalDate from = entries.stream()
             .flatMap(entry -> pastOccurrenceYearsByClosureId.get(entry.id()).stream().map(year -> firstDayOfOccurrence(entry, year)))
@@ -457,7 +485,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
                     .toList();
                 final Map<LocalDate, DayLength> ownDays = ownDays(entry, applications, sickNotesByPerson.getOrDefault(person, List.of()));
                 final List<PersonActivePeriod> activePeriods = activePeriodsByPersonId.getOrDefault(person.getIdAsPersonId(), List.of());
-                final Coverage coverage = new Coverage(accountsByPerson.getOrDefault(person, List.of()), activePeriods, zone, createFrom, linked, ownDays);
+                final Coverage coverage = new Coverage(accountsByPerson.getOrDefault(person, List.of()), activePeriods, zone, dates.createFrom(), linked, ownDays);
                 final Set<Integer> exceptedYears = exceptionsByPersonId.getOrDefault(person.getId(), List.of()).stream()
                     .filter(exception -> exception.getCompanyClosureId().equals(entry.id()))
                     .map(CompanyClosureExceptionEntity::getOccurrenceYear)
@@ -468,7 +496,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
                     .filter(run -> vacationTypeById.get(run.vacationTypeId()).isOfCategory(HOLIDAY))
                     .toList();
                 final List<LinkedApplication> existing = linked.stream().map(CompanyClosureApplicationServiceImpl::toLinked).toList();
-                personPlans.add(new PersonPlan(entry, person, linked, CompanyVacationPlanner.plan(wanted, existing, cancelFrom, workDayLength), workDayLength));
+                personPlans.add(new PersonPlan(entry, person, linked, CompanyVacationPlanner.plan(wanted, existing, dates.cancelFrom(), workDayLength), workDayLength));
             }
         }
         return new Plans(personPlans, vacationTypeById, accounts);

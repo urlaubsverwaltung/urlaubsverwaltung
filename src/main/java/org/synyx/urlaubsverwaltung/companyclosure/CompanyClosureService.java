@@ -65,12 +65,15 @@ public interface CompanyClosureService {
     Optional<PersonId> lastModifierOfVersionAt(Long id, LocalDate date);
 
     /**
-     * Locks the closures until the end of the current transaction, a concurrent transaction locking one of them waits
-     * until then. Lets syncs of the applications of the closures run one after another.
+     * Locks the closures until the end of the current transaction and reads them afterwards. Lets syncs of the
+     * applications of the closures run one after another: a concurrent sync waits for the lock and then plans with the
+     * closures and applications the first one committed, instead of creating the same days again.
      *
      * @param ids identifies the closures, unknown ids are ignored
+     * @return the locked closures as committed when the lock was granted, also if the transaction read them before.
+     * Sorted like {@link #getCompanyClosureEntries()}.
      */
-    void lockCompanyClosures(Collection<Long> ids);
+    List<CompanyClosureEntry> lockAndReadCompanyClosures(Collection<Long> ids);
 
     /**
      * Creates a new yearly recurring company closure.

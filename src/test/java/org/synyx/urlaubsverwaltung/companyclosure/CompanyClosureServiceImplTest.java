@@ -1,5 +1,6 @@
 package org.synyx.urlaubsverwaltung.companyclosure;
 
+import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -73,11 +74,13 @@ class CompanyClosureServiceImplTest {
     private MessageSource messageSource;
     @Mock
     private VacationTypeService vacationTypeService;
+    @Mock
+    private EntityManager entityManager;
 
     @BeforeEach
     void setUp() {
         final Clock clock = Clock.fixed(LocalDate.of(2026, NOVEMBER, 6).atStartOfDay(ZoneId.of("UTC")).toInstant(), ZoneId.of("UTC"));
-        sut = new CompanyClosureServiceImpl(companyClosureRepository, companyClosureVersionRepository, clock, applicationEventPublisher, messageSource, vacationTypeService);
+        sut = new CompanyClosureServiceImpl(companyClosureRepository, companyClosureVersionRepository, clock, applicationEventPublisher, messageSource, vacationTypeService, entityManager);
     }
 
     @Test

@@ -65,8 +65,8 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
 
     private static final Logger LOG = getLogger(lookup().lookupClass());
 
-    // measured: 22 statements for a sync that changes nothing, for 10 as for 50 persons, one of them locks the closures
-    private static final long MAX_STATEMENTS_OF_UNCHANGED_SYNC = 22;
+    // measured: 24 statements for a sync that changes nothing, for 10 as for 50 persons, one of them locks the closures
+    private static final long MAX_STATEMENTS_OF_UNCHANGED_SYNC = 24;
 
     private static final CompanyClosurePeriod SUMMER = new CompanyClosurePeriod(MonthDay.of(AUGUST, 10), MonthDay.of(AUGUST, 14));
     private static final Year CURRENT_YEAR = Year.now();
