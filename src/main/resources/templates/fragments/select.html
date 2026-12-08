@@ -5,6 +5,8 @@
     <title>select</title>
   </head>
   <body>
+    <!--/* optional: className, autosubmit, testId, is, required, ariaInvalid (true for a value with errors) and
+           ariaDescribedBy (the id of its error message) */-->
     <span
       th:fragment="one(id, name, options)"
       class="inline-block relative w-full"
@@ -16,6 +18,8 @@
         th:name="${name}"
         class="appearance-none pr-8"
         th:required="${required}"
+        th:aria-invalid="${ariaInvalid == true} ? 'true'"
+        th:aria-describedby="${ariaDescribedBy}"
         th:attrappend="data-auto-submit=${autosubmit}, data-test-id=${testId}, is=${is}"
       >
         <option th:replace="${options}"></option>

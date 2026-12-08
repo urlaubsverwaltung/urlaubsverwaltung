@@ -53,7 +53,7 @@
         "
       >
         <span
-          th:replace="~{fragments/select::one(id=${id}, name=${field}, options=~{::vacation-type-options}, className=${hasErrors} ? 'error')}"
+          th:replace="~{fragments/select::one(id=${id}, name=${field}, options=~{::vacation-type-options}, className=${hasErrors} ? 'error', ariaInvalid=${hasErrors}, ariaDescribedBy=${hasErrors} ? |${id}-error|)}"
         >
           <th:block th:fragment="vacation-type-options">
             <option
