@@ -7,8 +7,6 @@ import org.synyx.urlaubsverwaltung.application.application.ApplicationCancelledE
 import org.synyx.urlaubsverwaltung.application.application.ApplicationRejectedEvent;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationRevokedEvent;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationUpdatedEvent;
-import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeUpdatedEvent;
-import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonCreatedEvent;
 import org.synyx.urlaubsverwaltung.person.PersonPermissionsChangedEvent;
@@ -34,6 +32,9 @@ import static org.synyx.urlaubsverwaltung.person.Role.USER;
  * Keeps the applications of company closures with an absence type in step with changes of persons, their own
  * applications, their sick notes and their working time. Without a closure with an absence type the sync does nothing.
  *
+ * <p>There is no trigger for a change of the absence types: their settings cannot change the category of a type, and
+ * the sync does not depend on anything else they change.
+ *
  * <p>There is no trigger for a deleted sick note: it is only deleted together with its person, who must not get
  * applications anymore. The listeners of {@code PersonActivePeriodEventListener} run first, so the active period of the
  * person is in place when the sync reads it.
@@ -42,15 +43,12 @@ import static org.synyx.urlaubsverwaltung.person.Role.USER;
 class CompanyClosureApplicationEventListener {
 
     private final CompanyClosureApplicationService companyClosureApplicationService;
-    private final CompanyClosureService companyClosureService;
     private final PersonService personService;
     private final Clock clock;
 
     CompanyClosureApplicationEventListener(CompanyClosureApplicationService companyClosureApplicationService,
-                                           CompanyClosureService companyClosureService, PersonService personService,
-                                           Clock clock) {
+                                           PersonService personService, Clock clock) {
         this.companyClosureApplicationService = companyClosureApplicationService;
-        this.companyClosureService = companyClosureService;
         this.personService = personService;
         this.clock = clock;
     }
@@ -123,20 +121,6 @@ class CompanyClosureApplicationEventListener {
     @EventListener
     void on(SickNoteToApplicationConvertedEvent event) {
         syncSickNote(event.sickNote());
-    }
-
-    /**
-     * A category change in the absence type settings: a type that is no longer holiday cancels future applications.
-     */
-    @EventListener
-    void on(VacationTypeUpdatedEvent event) {
-        final Long updatedTypeId = event.updatedVacationType().getId();
-        final boolean used = companyClosureService.getCompanyClosureEntries().stream()
-            .flatMap(entry -> entry.versions().stream())
-            .anyMatch(version -> updatedTypeId.equals(version.vacationTypeId()));
-        if (used) {
-            companyClosureApplicationService.syncAll();
-        }
     }
 
     private void syncFromToday(Person person) {
