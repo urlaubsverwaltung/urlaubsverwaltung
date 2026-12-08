@@ -58,6 +58,7 @@ import static java.time.DayOfWeek.SUNDAY;
 import static java.time.Month.APRIL;
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
+import static java.time.Month.JUNE;
 import static java.time.Month.AUGUST;
 import static java.time.Month.NOVEMBER;
 import static java.time.Month.SEPTEMBER;
@@ -150,7 +151,7 @@ class CompanyClosureApplicationServiceImplTest {
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(
             new CompanyClosureEntry(2L, locale -> "Ohne Typ", Map.of(), List.of(new CompanyClosureVersion(BETWEEN_THE_YEARS, FULL, null)))));
 
-        sut.syncPerson(anne, JANUARY_FIRST, TODAY);
+        sut.syncPerson(anne, JANUARY_FIRST, TODAY, TODAY);
         sut.syncAll();
 
         verifyNoInteractions(applicationService, applicationInteractionService, sickNoteService);
@@ -224,7 +225,7 @@ class CompanyClosureApplicationServiceImplTest {
         givenClosureAndTypes();
         givenCalendars(List.of(anne), Instant.parse("2020-01-01T00:00:00Z"));
 
-        sut.syncPerson(anne, JANUARY_FIRST, TODAY);
+        sut.syncPerson(anne, JANUARY_FIRST, TODAY, TODAY);
 
         verify(applicationInteractionService, times(2)).allowForCompanyClosure(any(), any(), anyString());
         verifyNoInteractions(entityManager);
@@ -239,7 +240,7 @@ class CompanyClosureApplicationServiceImplTest {
         when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
         givenCalendars(List.of(anne), Instant.parse("2020-01-01T00:00:00Z"));
 
-        sut.syncPerson(anne, JANUARY_FIRST, TODAY);
+        sut.syncPerson(anne, JANUARY_FIRST, TODAY, TODAY);
 
         final InOrder inOrder = inOrder(companyClosureService, applicationService);
         inOrder.verify(companyClosureService).lockCompanyClosures(List.of(1L));
@@ -362,7 +363,7 @@ class CompanyClosureApplicationServiceImplTest {
         final Person inactive = person(1L);
         inactive.setPermissions(List.of());
 
-        sut.syncPerson(inactive, JANUARY_FIRST, TODAY);
+        sut.syncPerson(inactive, JANUARY_FIRST, TODAY, TODAY);
 
         verifyNoInteractions(companyClosureService, applicationService, applicationInteractionService);
     }
@@ -418,7 +419,7 @@ class CompanyClosureApplicationServiceImplTest {
         final Application application = linkedApplicationOfLastOccurrence(anne);
         givenSickAfterNewYear(anne, application, LocalDate.of(2026, DECEMBER, 28));
 
-        syncAfterNewYear().syncPerson(anne, LocalDate.of(2027, JANUARY, 1), LocalDate.of(2026, DECEMBER, 28));
+        syncAfterNewYear().syncPerson(anne, LocalDate.of(2027, JANUARY, 1), LocalDate.of(2026, DECEMBER, 28), LocalDate.of(2027, JANUARY, 2));
 
         verify(applicationInteractionService).cancelForCompanyClosure(application, anne, "Betriebsruhe geändert");
         // the occurrences of 2027 and 2028 are created as usual
@@ -435,13 +436,95 @@ class CompanyClosureApplicationServiceImplTest {
         final Application application = linkedApplicationOfLastOccurrence(anne);
         givenSickAfterNewYear(anne, application, LocalDate.of(2026, DECEMBER, 29));
 
-        syncAfterNewYear().syncPerson(anne, LocalDate.of(2027, JANUARY, 1), LocalDate.of(2026, DECEMBER, 29));
+        syncAfterNewYear().syncPerson(anne, LocalDate.of(2027, JANUARY, 1), LocalDate.of(2026, DECEMBER, 29), LocalDate.of(2027, JANUARY, 2));
 
         verify(applicationInteractionService).cancelForCompanyClosure(application, anne, "Betriebsruhe geändert");
         assertThat(createdApplications(3))
             .filteredOn(created -> created.getStartDate().isBefore(LocalDate.of(2027, DECEMBER, 1)))
             .extracting(Application::getStartDate, Application::getEndDate)
             .containsExactly(tuple(LocalDate.of(2026, DECEMBER, 28), LocalDate.of(2026, DECEMBER, 28)));
+    }
+
+    @Test
+    void sickNoteOfAnEarlierYearLeavesTheOccurrencesItDoesNotOverlap() {
+        final Person anne = person(1L);
+        // the calendar starts in 2026: planned again, the application of 2025 would lose its days and be cancelled
+        final Application ofOccurrence2025 = linkedApplication(anne, LocalDate.of(2025, DECEMBER, 29));
+        ofOccurrence2025.setId(6L);
+        ofOccurrence2025.setEndDate(LocalDate.of(2026, JANUARY, 2));
+        ofOccurrence2025.setDayLength(FULL);
+        ofOccurrence2025.setStatus(ALLOWED);
+        ofOccurrence2025.setVacationType(companyVacation);
+        final Application ofOccurrence2026 = linkedApplicationOfLastOccurrence(anne);
+        ofOccurrence2026.setVacationType(companyVacation);
+        givenClosureAndTypes();
+        givenCalendars(List.of(anne), Instant.parse("2020-01-01T00:00:00Z"));
+        when(applicationService.getForStatesAndPerson(any(), eq(List.of(anne)), any(), any())).thenReturn(List.of(ofOccurrence2025, ofOccurrence2026));
+        when(sickNoteService.getForStatesAndPerson(any(), eq(List.of(anne)), any(), any()))
+            .thenReturn(List.of(createSickNote(anne, LocalDate.of(2025, JUNE, 2), LocalDate.of(2025, JUNE, 4), FULL)));
+
+        syncAfterNewYear().syncPerson(anne, LocalDate.of(2027, JANUARY, 1), LocalDate.of(2025, JUNE, 2), LocalDate.of(2025, JUNE, 4));
+
+        verify(applicationInteractionService, never()).cancelForCompanyClosure(any(), any(), any());
+        assertThat(createdApplications(2))
+            .extracting(Application::getStartDate)
+            .noneMatch(start -> start.isBefore(LocalDate.of(2027, DECEMBER, 1)));
+    }
+
+    @Test
+    void sickNoteInTheNewYearPartShrinksTheApplicationOfTheLastOccurrence() {
+        final Person anne = person(1L);
+        final Application application = linkedApplicationOfLastOccurrence(anne);
+        givenSickAfterNewYear(anne, application, LocalDate.of(2027, JANUARY, 1));
+
+        syncAfterNewYear().syncPerson(anne, LocalDate.of(2027, JANUARY, 1), LocalDate.of(2027, JANUARY, 1), LocalDate.of(2027, JANUARY, 2));
+
+        verify(applicationInteractionService).cancelForCompanyClosure(application, anne, "Betriebsruhe geändert");
+        assertThat(createdApplications(3))
+            .filteredOn(created -> created.getStartDate().isBefore(LocalDate.of(2027, DECEMBER, 1)))
+            .extracting(Application::getStartDate, Application::getEndDate)
+            .containsExactly(tuple(LocalDate.of(2026, DECEMBER, 28), LocalDate.of(2026, DECEMBER, 31)));
+    }
+
+    @Test
+    void syncOnADayOfTheNewYearPartKeepsTheUnchangedApplicationOfTheLastOccurrence() {
+        final Person anne = person(1L);
+        final Application application = linkedApplicationOfLastOccurrence(anne);
+        application.setVacationType(companyVacation);
+        givenClosureAndTypes();
+        givenCalendars(List.of(anne), Instant.parse("2020-01-01T00:00:00Z"));
+        when(applicationService.getForStatesAndPerson(any(), eq(List.of(anne)), any(), any())).thenReturn(List.of(application));
+
+        syncAfterNewYear().syncPerson(anne, LocalDate.of(2027, JANUARY, 1), LocalDate.of(2027, JANUARY, 1), LocalDate.of(2027, JANUARY, 1));
+
+        verify(applicationInteractionService, never()).cancelForCompanyClosure(any(), any(), any());
+        assertThat(createdApplications(2))
+            .extracting(Application::getStartDate)
+            .noneMatch(start -> start.isBefore(LocalDate.of(2027, DECEMBER, 1)));
+    }
+
+    @Test
+    void sickNoteBeforeNewYearShrinksTheNewYearPartOfAVersionFromNewYear() {
+        final Person anne = person(1L);
+        // until 2026 the closure is in August, from 2027 between the years: 30. and 31.12.2026 are not closed
+        final CompanyClosureEntry movedToNewYear = new CompanyClosureEntry(1L, locale -> "Zwischen den Jahren", Map.of(), List.of(
+            new CompanyClosureVersion(new CompanyClosurePeriod(MonthDay.of(AUGUST, 3), MonthDay.of(AUGUST, 14)), FULL, LocalDate.of(2026, JANUARY, 1), 42L),
+            new CompanyClosureVersion(BETWEEN_THE_YEARS, FULL, LocalDate.of(2027, JANUARY, 1), 42L)));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(movedToNewYear));
+        when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
+        givenCalendars(List.of(anne), Instant.parse("2020-01-01T00:00:00Z"));
+        final Application newYearPart = linkedApplication(anne, LocalDate.of(2027, JANUARY, 1));
+        newYearPart.setId(5L);
+        newYearPart.setDayLength(FULL);
+        newYearPart.setStatus(ALLOWED);
+        newYearPart.setVacationType(companyVacation);
+        when(applicationService.getForStatesAndPerson(any(), eq(List.of(anne)), any(), any())).thenReturn(List.of(newYearPart));
+        when(sickNoteService.getForStatesAndPerson(any(), eq(List.of(anne)), any(), any()))
+            .thenReturn(List.of(createSickNote(anne, LocalDate.of(2026, DECEMBER, 30), LocalDate.of(2027, JANUARY, 2), FULL)));
+
+        syncAfterNewYear().syncPerson(anne, LocalDate.of(2027, JANUARY, 1), LocalDate.of(2026, DECEMBER, 30), LocalDate.of(2027, JANUARY, 2));
+
+        verify(applicationInteractionService).cancelForCompanyClosure(newYearPart, anne, "Betriebsruhe geändert");
     }
 
     private static Application linkedApplicationOfLastOccurrence(Person person) {
