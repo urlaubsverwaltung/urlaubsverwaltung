@@ -102,26 +102,38 @@
               <div class="text-xs wrap-anywhere">
                 <span th:text="${department.description}"></span>
               </div>
+              <div
+                th:if="${department.activeMembersCount > 0 or department.inactiveMembersCount > 0 or department.twoStageApproval}"
+                class="@3xl/main:hidden mt-1"
+              >
+                <div th:insert="~{::department-members}"></div>
+                <div th:if="${department.twoStageApproval == true}" class="text-xs flex items-center gap-1">
+                  <svg th:replace="~{icon/check::svg(className='w-4 h-4')}"></svg>
+                  <th:block th:text="#{department.data.twoStageApproval}" />
+                </div>
+              </div>
             </td>
             <td class="hidden @3xl/main:table-cell">
-              <a
-                th:if="${department.activeMembersCount > 0}"
-                th:href="@{/web/person?active=true&department=__${department.id}__}"
-                th:text="|${department.activeMembersCount} #{department.members.active}|"
-                class=""
-              >
-              </a>
-              <th:block th:if="${department.activeMembersCount > 0 && department.inactiveMembersCount > 0}">
-                /
+              <th:block th:fragment="department-members">
+                <a
+                  th:if="${department.activeMembersCount > 0}"
+                  th:href="@{/web/person?active=true&department=__${department.id}__}"
+                  th:text="|${department.activeMembersCount} #{department.members.active}|"
+                  class=""
+                >
+                </a>
+                <th:block th:if="${department.activeMembersCount > 0 && department.inactiveMembersCount > 0}">
+                  /
+                </th:block>
+                <a
+                  th:if="${department.inactiveMembersCount > 0}"
+                  th:href="@{/web/person?active=false&department=__${department.id}__}"
+                  class=""
+                >
+                  <th:block th:text="${department.inactiveMembersCount}" />
+                  <th:block th:text="#{department.members.inactive}" />
+                </a>
               </th:block>
-              <a
-                th:if="${department.inactiveMembersCount > 0}"
-                th:href="@{/web/person?active=false&department=__${department.id}__}"
-                class=""
-              >
-                <th:block th:text="${department.inactiveMembersCount}" />
-                <th:block th:text="#{department.members.inactive}" />
-              </a>
             </td>
             <td
               class="text-center hidden @3xl/main:table-cell"
@@ -173,7 +185,7 @@
                 </form>
               </dialog>
 
-              <div class="flex flex-wrap gap-2 justify-end">
+              <div class="flex flex-wrap @3xl/main:flex-nowrap gap-2 justify-end">
                 <a class="button" th:href="@{/web/department/__${department.id}__/edit}">
                   <svg th:replace="~{icon/pencil::svg(className='w-4 h-4 mr-1')}"></svg>
                   <th:block th:text="#{action.edit}" />
