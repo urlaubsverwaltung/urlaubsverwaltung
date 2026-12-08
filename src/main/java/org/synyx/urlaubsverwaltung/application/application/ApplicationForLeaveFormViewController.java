@@ -459,12 +459,14 @@ class ApplicationForLeaveFormViewController implements HasLaunchpad, HasPersonSe
             ? vacationTypeService.getActiveVacationTypes()
             : vacationTypeService.getActiveVacationTypesWithoutCategory(OVERTIME);
 
+        final List<VacationType<?>> offeredVacationTypes = activeVacationTypes.stream().filter(vacationType -> !vacationType.isCompanyVacation()).toList();
+
         final VacationType<?> currentVacationType = appForm.getVacationType() == null
             ? null
             : findVacationType(activeVacationTypes, appForm.getVacationType().getId());
 
         // an edited application keeps its type selectable after the type was deactivated, the select would switch it silently
-        final List<ApplicationForLeaveFormVacationTypeDto> vacationTypesDtos = Stream.concat(activeVacationTypes.stream(), Stream.ofNullable(currentVacationType))
+        final List<ApplicationForLeaveFormVacationTypeDto> vacationTypesDtos = Stream.concat(offeredVacationTypes.stream(), Stream.ofNullable(currentVacationType))
             .distinct()
             .map(vacationType -> toApplicationForLeaveFormVacationTypeDto(vacationType, locale))
             .toList();

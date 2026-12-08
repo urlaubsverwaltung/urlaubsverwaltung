@@ -1,6 +1,7 @@
 package org.synyx.urlaubsverwaltung.companyclosure.web;
 
 import de.focus_shift.launchpad.api.HasLaunchpad;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.context.MessageSource;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Controller;
@@ -11,11 +12,16 @@ import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
+import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.Impact;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
@@ -27,17 +33,21 @@ import org.synyx.urlaubsverwaltung.settings.SupportedLanguages;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Year;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 import static java.util.Comparator.comparing;
 import static java.util.Comparator.nullsLast;
 import static java.util.Comparator.reverseOrder;
 import static java.util.function.Function.identity;
+import static java.util.stream.Collectors.toCollection;
 import static java.util.stream.Collectors.toMap;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.HOLIDAY;
 import static org.springframework.validation.BindingResult.MODEL_KEY_PREFIX;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.period.DayLength.MORNING;
@@ -64,20 +74,25 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
 
     private final CompanyClosureService companyClosureService;
     private final CompanyClosureFormValidator validator;
+    private final CompanyClosureApplicationService companyClosureApplicationService;
     private final PersonService personService;
+    private final VacationTypeService vacationTypeService;
     private final PersonSuggestionUrlStrategy defaultPersonSuggestionUrlStrategy;
     private final PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier;
     private final MessageSource messageSource;
     private final Clock clock;
 
     CompanyClosureViewController(CompanyClosureService companyClosureService, CompanyClosureFormValidator validator,
-                                 PersonService personService,
+                                 CompanyClosureApplicationService companyClosureApplicationService,
+                                 PersonService personService, VacationTypeService vacationTypeService,
                                  PersonSuggestionUrlStrategy defaultPersonSuggestionUrlStrategy,
                                  PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier,
                                  MessageSource messageSource, Clock clock) {
         this.companyClosureService = companyClosureService;
         this.validator = validator;
+        this.companyClosureApplicationService = companyClosureApplicationService;
         this.personService = personService;
+        this.vacationTypeService = vacationTypeService;
         this.defaultPersonSuggestionUrlStrategy = defaultPersonSuggestionUrlStrategy;
         this.personSearchUiFragmentSupplier = personSearchUiFragmentSupplier;
         this.messageSource = messageSource;
@@ -99,8 +114,10 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     public String showCompanyClosures(Model model, Locale locale) {
 
         final LocalDate today = LocalDate.now(clock);
+        final Map<Long, String> vacationTypeLabels = vacationTypeService.getAllVacationTypes().stream()
+            .collect(toMap(VacationType::getId, type -> type.getLabel(locale)));
         final List<CompanyClosureListDto> companyClosures = companyClosureService.getCompanyClosureEntries().stream()
-            .map(entry -> toListDto(entry, locale, today))
+            .map(entry -> toListDto(entry, locale, today, vacationTypeLabels))
             .toList();
         model.addAttribute("companyClosures", companyClosures);
 
@@ -122,7 +139,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
             form.setValidFrom(LocalDate.now(clock));
             model.addAttribute(COMPANY_CLOSURE, form);
         }
-        addFormModel(model, locale);
+        addFormModel(model, locale, holidayTypes());
 
         return FORM_VIEW;
     }
@@ -139,8 +156,11 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         }
 
         final Person signedInUser = personService.getSignedInUser();
-        companyClosureService.createCompanyClosure(form.getPeriod().toPeriod(), form.getNameByLocale(),
-            form.getDayLength(), form.getValidFrom(), signedInUser);
+        final Long id = companyClosureService.createCompanyClosure(form.getPeriod().toPeriod(), form.getNameByLocale(),
+            form.getDayLength(), form.getValidFrom(), form.getVacationTypeId(), signedInUser);
+        if (form.getVacationTypeId() != null) {
+            companyClosureApplicationService.syncEntry(id, signedInUser, Year.now(clock).atDay(1));
+        }
         redirectAttributes.addFlashAttribute("createdCompanyClosureName", form.nameFor(locale));
 
         return REDIRECT_TO_LIST;
@@ -161,6 +181,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
             form.setNames(namesOf(entry));
             form.setPeriod(new CompanyClosurePeriodFormDto(entry.periodAt(today)));
             form.setDayLength(entry.dayLengthAt(today));
+            form.setVacationTypeId(entry.vacationTypeIdAt(today).orElse(null));
             form.setVersions(editableVersionsOf(entry));
             model.addAttribute(COMPANY_CLOSURE, form);
         }
@@ -184,7 +205,8 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         }
 
         final Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom = form.changesByOldValidFrom(entry);
-        final CompanyClosureVersion newVersion = form.hasNewVersion(entry, LocalDate.now(clock))
+        final LocalDate today = LocalDate.now(clock);
+        final CompanyClosureVersion newVersion = form.hasNewVersion(entry, today)
             ? form.toNewVersion()
             : null;
         // unchanged names keep the translations of a closure provided by the application
@@ -193,6 +215,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
             : form.getNameByLocale();
         final Person signedInUser = personService.getSignedInUser();
         companyClosureService.updateCompanyClosure(entry.id(), changesByOldValidFrom, newVersion, names, signedInUser);
+        syncApplications(entry, getEntry(entry.id()), signedInUser);
         redirectAttributes.addFlashAttribute("updatedCompanyClosureName", form.nameFor(locale));
 
         return REDIRECT_TO_LIST;
@@ -207,13 +230,107 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         redirectAttributes.addFlashAttribute(MODEL_KEY_PREFIX + COMPANY_CLOSURE, errors);
     }
 
+    /**
+     * Renders the impact of the new closure of the form while it is filled in: the vacation days of every person before
+     * and after it. Saving still creates the applications of the persons whose days do not suffice.
+     *
+     * @param sufficient whether to render only the entries with enough days, which are loaded once they are shown
+     */
+    @PreAuthorize(IS_BOSS_OR_OFFICE)
+    @GetMapping("/new/impact")
+    public String newCompanyClosureImpact(@ModelAttribute(COMPANY_CLOSURE) CompanyClosureFormDto form, BindingResult errors,
+                                          @RequestParam(name = "sufficient", defaultValue = "false") boolean sufficient,
+                                          HttpServletRequest request, Model model) {
+
+        validator.validateNew(form, errors);
+        if (isValidApartFromNames(errors)) {
+            addImpact(validator.resultingEntry(form), Year.now(clock).atDay(1), model);
+        } else {
+            addImpact("company-closure.impact.incomplete", List.of(), model);
+        }
+        return impactView(sufficient, request, model);
+    }
+
+    /**
+     * Renders the impact of the changes of the form while it is filled in, see {@link #newCompanyClosureImpact}.
+     */
+    @PreAuthorize(IS_BOSS_OR_OFFICE)
+    @GetMapping("/{id}/edit/impact")
+    public String editCompanyClosureImpact(@PathVariable("id") Long id,
+                                           @ModelAttribute(COMPANY_CLOSURE) CompanyClosureFormDto form, BindingResult errors,
+                                           @RequestParam(name = "sufficient", defaultValue = "false") boolean sufficient,
+                                           HttpServletRequest request, Model model) {
+
+        final CompanyClosureEntry entry = getEntry(id);
+        validator.validateEdit(entry, form, errors);
+        if (isValidApartFromNames(errors)) {
+            final CompanyClosureEntry resulting = validator.resultingEntry(entry, form);
+            final LocalDate createFrom = givesAVersionAType(entry, resulting) ? Year.now(clock).atDay(1) : LocalDate.now(clock);
+            addImpact(resulting, createFrom, model);
+        } else {
+            addImpact("company-closure.impact.incomplete", List.of(), model);
+        }
+        return impactView(sufficient, request, model);
+    }
+
+    /**
+     * The names do not change the days a closure needs, the impact is shown before they are entered.
+     */
+    private static boolean isValidApartFromNames(BindingResult errors) {
+        return errors.getErrorCount() == errors.getFieldErrorCount("names");
+    }
+
+    private void addImpact(CompanyClosureEntry resulting, LocalDate createFrom, Model model) {
+        if (!hasType(resulting)) {
+            addImpact("company-closure.impact.noType", List.of(), model);
+            return;
+        }
+        final List<Impact> impact = companyClosureApplicationService.impact(resulting, createFrom);
+        final boolean anyShort = impact.stream().anyMatch(Impact::isShort);
+        addImpact(anyShort ? "company-closure.impact.short" : "company-closure.impact.enough", impact, model);
+    }
+
+    private static void addImpact(String messageKey, List<Impact> impact, Model model) {
+        model.addAttribute("impactMessage", messageKey);
+        model.addAttribute("shortPersons", impact.stream().filter(Impact::isShort).map(Impact::person).distinct().count());
+        model.addAttribute("shortImpact", impact.stream().filter(Impact::isShort).map(CompanyClosureImpactDto::of).toList());
+        model.addAttribute("sufficientImpact", impact.stream().filter(entry -> !entry.isShort()).map(CompanyClosureImpactDto::of).toList());
+    }
+
+    /**
+     * The entries with enough days are most of the persons and collapsed, they are loaded once they are shown.
+     */
+    private static String impactView(boolean sufficient, HttpServletRequest request, Model model) {
+        if (sufficient) {
+            return FORM_VIEW + "::sufficient";
+        }
+        model.addAttribute("sufficientSrc", request.getRequestURI() + "?" + request.getQueryString() + "&sufficient=true");
+        return FORM_VIEW + "::impact";
+    }
+
     private void addEditModel(Model model, CompanyClosureEntry entry, Locale locale) {
         model.addAttribute("companyClosureId", entry.id());
         model.addAttribute("companyClosureName", entry.name(locale));
         model.addAttribute("olderVersions", olderVersionsOf(entry));
+        model.addAttribute("summaries", companyClosureApplicationService.summaries(entry.id()));
         // the label tells planned versions from the ones that have started
         model.addAttribute("today", LocalDate.now(clock));
-        addFormModel(model, locale);
+        addFormModel(model, locale, vacationTypesOf(entry));
+    }
+
+    /**
+     * @return the holiday types and the types the versions store, even if inactive or no longer of category holiday,
+     * so a version keeping its type can be saved
+     */
+    private List<VacationType<?>> vacationTypesOf(CompanyClosureEntry entry) {
+        final List<VacationType<?>> types = holidayTypes();
+        entry.versions().stream()
+            .map(CompanyClosureVersion::vacationTypeId)
+            .filter(Objects::nonNull)
+            .distinct()
+            .filter(id -> types.stream().noneMatch(type -> type.getId().equals(id)))
+            .forEach(id -> vacationTypeService.getById(id).ifPresent(types::add));
+        return types;
     }
 
     /**
@@ -245,10 +362,22 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         return validFrom != null && !validFrom.isBefore(startOfYear);
     }
 
-    private void addFormModel(Model model, Locale locale) {
+    private void addFormModel(Model model, Locale locale, List<VacationType<?>> vacationTypes) {
         model.addAttribute(MIN_VALID_FROM, minValidFrom());
         model.addAttribute("namePlaceholders", namePlaceholders(locale));
         model.addAttribute("dayLengths", DAY_LENGTHS);
+        model.addAttribute("vacationTypes", vacationTypes);
+    }
+
+    /**
+     * @return the active types of category holiday, the company vacation type first
+     */
+    private List<VacationType<?>> holidayTypes() {
+        return vacationTypeService.getActiveVacationTypes().stream()
+            .filter(type -> type.isOfCategory(HOLIDAY))
+            .sorted(comparing(type -> !type.isCompanyVacation()))
+            // vacationTypesOf adds the types the versions keep
+            .collect(toCollection(ArrayList::new));
     }
 
     /**
@@ -298,8 +427,9 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         return new CompanyClosureNameFormDto(language.getLocale(), "");
     }
 
-    private static CompanyClosureListDto toListDto(CompanyClosureEntry entry, Locale locale, LocalDate today) {
-        return new CompanyClosureListDto(entry.id(), entry.periodAt(today), entry.name(locale), entry.dayLengthAt(today), latestFirst(entry.versions()));
+    private static CompanyClosureListDto toListDto(CompanyClosureEntry entry, Locale locale, LocalDate today, Map<Long, String> vacationTypeLabels) {
+        final String vacationTypeName = entry.vacationTypeIdAt(today).map(vacationTypeLabels::get).orElse(null);
+        return new CompanyClosureListDto(entry.id(), entry.periodAt(today), entry.name(locale), entry.dayLengthAt(today), vacationTypeName, latestFirst(entry.versions()));
     }
 
     private static Map<Locale, String> nameByLocaleOf(CompanyClosureEntry entry) {
@@ -313,6 +443,38 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
 
     private LocalDate minValidFrom() {
         return Year.now(clock).atDay(1);
+    }
+
+    /**
+     * A save that gives a version a type creates its days from 1 January of the current year, every other change acts
+     * from today on. A closure without a type before and after the save has no applications.
+     */
+    private void syncApplications(CompanyClosureEntry before, CompanyClosureEntry after, Person signedInUser) {
+        if (hasType(before) || hasType(after)) {
+            final LocalDate createFrom = givesAVersionAType(before, after) ? Year.now(clock).atDay(1) : LocalDate.now(clock);
+            companyClosureApplicationService.syncEntry(after.id(), signedInUser, createFrom);
+        }
+    }
+
+    private static boolean hasType(CompanyClosureEntry entry) {
+        return entry.versions().stream().map(CompanyClosureVersion::vacationTypeId).anyMatch(Objects::nonNull);
+    }
+
+    /**
+     * @return whether a version of the closure after the save has a type while the version valid at its start before
+     * the save had none: a new version, a type added to a version or a version moved to days without a type
+     */
+    private static boolean givesAVersionAType(CompanyClosureEntry before, CompanyClosureEntry after) {
+        return after.versions().stream()
+            .filter(CompanyClosureViewController::isTypedFromADate)
+            .anyMatch(version -> before.vacationTypeIdAt(version.validFrom()).isEmpty());
+    }
+
+    /**
+     * The initial version without a date cannot be changed, only versions from a date on can get a type.
+     */
+    private static boolean isTypedFromADate(CompanyClosureVersion version) {
+        return version.vacationTypeId() != null && version.validFrom() != null;
     }
 
     private CompanyClosureEntry getEntry(Long id) {

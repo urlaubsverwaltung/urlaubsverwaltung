@@ -267,6 +267,7 @@ class ApplicationInteractionServiceImpl implements ApplicationInteractionService
 
         accountInteractionService.updateRemainingVacationDays(application.getStartDate().getYear(), person);
 
+        publishCancelledOfCompanyClosure(application);
         return application;
     }
 
@@ -309,7 +310,47 @@ class ApplicationInteractionServiceImpl implements ApplicationInteractionService
         accountInteractionService.updateRemainingVacationDays(savedApplication.getStartDate().getYear(), person);
 
         applicationEventPublisher.publishEvent(ApplicationCancelledEvent.of(savedApplication));
+        publishCancelledOfCompanyClosure(savedApplication);
         return savedApplication;
+    }
+
+    @Override
+    public Application allowForCompanyClosure(Application application, Person applier, String comment) {
+
+        application.setStatus(ALLOWED);
+        application.setApplier(applier);
+        application.setBoss(applier);
+        application.setApplicationDate(LocalDate.now(clock));
+
+        final Application savedApplication = applicationService.save(application);
+        LOG.info("Allowed application for leave of a company closure: {}", savedApplication);
+
+        commentService.create(savedApplication, ALLOWED_DIRECTLY, Optional.of(comment), applier);
+
+        applicationEventPublisher.publishEvent(ApplicationAllowedEvent.of(savedApplication));
+        return savedApplication;
+    }
+
+    @Override
+    public Application cancelForCompanyClosure(Application application, Person canceller, String comment) {
+
+        application.setStatus(ApplicationStatus.CANCELLED);
+        application.setCanceller(canceller);
+        application.setCancelDate(LocalDate.now(clock));
+
+        final Application savedApplication = applicationService.save(application);
+        LOG.info("Cancelled application for leave of a company closure: {}", savedApplication);
+
+        commentService.create(savedApplication, CANCELLED, Optional.of(comment), canceller);
+
+        applicationEventPublisher.publishEvent(ApplicationCancelledEvent.of(savedApplication));
+        return savedApplication;
+    }
+
+    private void publishCancelledOfCompanyClosure(Application application) {
+        if (application.getCompanyClosureId() != null) {
+            applicationEventPublisher.publishEvent(new ApplicationOfCompanyClosureCancelledEvent(application));
+        }
     }
 
     private void revokeApplication(Application application, Person canceller, Optional<String> comment) {
@@ -371,10 +412,11 @@ class ApplicationInteractionServiceImpl implements ApplicationInteractionService
 
     /**
      * Colleagues are told about an application only once it is allowed, so they must not learn about the
-     * cancellation of one that never was.
+     * cancellation of one that never was. The application of a company closure is allowed without telling them.
      */
     private static boolean isKnownToColleagues(Application application) {
-        return application.hasStatus(ALLOWED) || application.hasStatus(ALLOWED_CANCELLATION_REQUESTED);
+        return application.getCompanyClosureId() == null
+            && (application.hasStatus(ALLOWED) || application.hasStatus(ALLOWED_CANCELLATION_REQUESTED));
     }
 
     @Override

@@ -33,11 +33,12 @@ public class CompanyClosureImportService {
     }
 
     @Transactional
-    public void importCompanyClosure(CompanyClosureEntity closure, List<CompanyClosureVersionEntity> versions) {
+    public CompanyClosureEntity importCompanyClosure(CompanyClosureEntity closure, List<CompanyClosureVersionEntity> versions) {
         final CompanyClosureEntity saved = companyClosureRepository.save(closure);
         versions.forEach(version -> version.setCompanyClosureId(saved.getId()));
         companyClosureVersionRepository.saveAll(versions);
         LOG.debug("imported company closure: {}", saved);
+        return saved;
     }
 
     @Transactional

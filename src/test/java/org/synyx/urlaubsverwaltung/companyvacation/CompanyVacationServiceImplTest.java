@@ -33,6 +33,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
 import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
@@ -350,6 +351,20 @@ class CompanyVacationServiceImplTest {
             event -> assertThat(event.sourceId()).isEqualTo("settings-christmas-eve"));
         assertThat(captor.getAllValues().get(3)).isInstanceOfSatisfying(CompanyVacationDeletedEvent.class,
             event -> assertThat(event.sourceId()).isEqualTo("settings-new-years-eve"));
+    }
+
+    @Test
+    void typedEntryPublishesDeletedEvent() {
+        final CompanyClosureEntry typed = entry(1L, new CompanyClosureVersion(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 24)), FULL, null, 42L));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(typed));
+
+        sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(1L));
+
+        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(applicationEventPublisher, atLeastOnce()).publishEvent(captor.capture());
+        assertThat(captor.getAllValues()).noneMatch(CompanyVacationPublishedEvent.class::isInstance);
+        assertThat(captor.getAllValues()).anySatisfy(event -> assertThat(event).isInstanceOfSatisfying(CompanyVacationDeletedEvent.class,
+            deleted -> assertThat(deleted.sourceId()).isEqualTo("settings-christmas-eve")));
     }
 
     private static CompanyClosureEntry christmasEve(DayLength dayLength) {

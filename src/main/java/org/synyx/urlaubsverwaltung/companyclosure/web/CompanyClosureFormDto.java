@@ -1,5 +1,6 @@
 package org.synyx.urlaubsverwaltung.companyclosure.web;
 
+import jakarta.annotation.Nullable;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.util.StringUtils;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
@@ -15,6 +16,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 
 import static java.util.Locale.forLanguageTag;
 import static java.util.Optional.ofNullable;
@@ -41,13 +43,14 @@ public class CompanyClosureFormDto implements Serializable {
      */
     private CompanyClosurePeriodFormDto period = new CompanyClosurePeriodFormDto();
     private DayLength dayLength;
+    @Nullable
+    private Long vacationTypeId;
     @DateTimeFormat(pattern = DD_MM_YYYY, fallbackPatterns = {D_M_YY, D_M_YYYY, ISO_DATE})
     private LocalDate validFrom;
     /**
      * the versions of an existing closure day that have not started yet, the latest first
      */
     private List<CompanyClosureVersionFormDto> versions = new ArrayList<>();
-
     public CompanyClosurePeriodFormDto getPeriod() {
         return period;
     }
@@ -96,6 +99,15 @@ public class CompanyClosureFormDto implements Serializable {
         this.dayLength = dayLength;
     }
 
+    @Nullable
+    public Long getVacationTypeId() {
+        return vacationTypeId;
+    }
+
+    public void setVacationTypeId(@Nullable Long vacationTypeId) {
+        this.vacationTypeId = vacationTypeId;
+    }
+
     public LocalDate getValidFrom() {
         return validFrom;
     }
@@ -120,16 +132,18 @@ public class CompanyClosureFormDto implements Serializable {
      * @return the new closure or the new version as entered, its period {@code null} while it is incomplete
      */
     public CompanyClosureVersion toNewVersion() {
-        return new CompanyClosureVersion(period.toPeriod(), dayLength, validFrom);
+        return new CompanyClosureVersion(period.toPeriod(), dayLength, validFrom, vacationTypeId);
     }
 
     /**
-     * @param entry the stored closure, the form starts with its period and day length valid today
-     * @return whether a new version is entered, i.e. "valid from" is given or another period or day length is chosen
+     * @param entry the stored closure, the form starts with its period, day length and absence type valid today
+     * @return whether a new version is entered, i.e. "valid from" is given or another period, day length or absence
+     * type is chosen
      */
     public boolean hasNewVersion(CompanyClosureEntry entry, LocalDate today) {
         return validFrom != null
             || (dayLength != null && dayLength != entry.dayLengthAt(today))
+            || !Objects.equals(vacationTypeId, entry.vacationTypeIdAt(today).orElse(null))
             || !entry.periodAt(today).equals(period.toPeriod());
     }
 

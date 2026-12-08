@@ -19,10 +19,12 @@ import java.time.LocalDate;
 import java.time.MonthDay;
 import java.time.Year;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Function;
 
@@ -74,7 +76,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         final List<ClosedDay> closedDays = new ArrayList<>();
         for (LocalDate date : dateRange) {
             for (CompanyClosureEntry entry : entries) {
-                final DayLength dayLength = entry.dayLengthOn(date);
+                final DayLength dayLength = entry.closedDayLengthOn(date);
                 if (!dayLength.isZero()) {
                     closedDays.add(new ClosedDay(entry.id(), date, dayLength));
                 }
@@ -110,31 +112,43 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     /**
      * @return whether the version was saved, {@code false} if the version valid at validFrom has the same values
      */
-    private boolean addVersion(Long id, CompanyClosurePeriod period, DayLength dayLength, LocalDate validFrom, Person modifier) {
+    private boolean addVersion(Long id, CompanyClosurePeriod period, DayLength dayLength, LocalDate validFrom, @Nullable Long vacationTypeId, Person modifier) {
         requireNotBeforeCurrentYear(validFrom);
         requireValid(period, dayLength);
         getEntity(id);
 
         // the version starting at validFrom, otherwise the one the new version would follow
         final Optional<CompanyClosureVersionEntity> validAt = versionValidAt(companyClosureVersionRepository.findAll(), id, validFrom);
-        if (validAt.isPresent() && isSame(validAt.get(), period, dayLength)) {
+        if (validAt.isPresent() && isSame(validAt.get(), period, dayLength, vacationTypeId)) {
             return false;
         }
         final CompanyClosureVersionEntity version = validAt
             .filter(sameValidFrom -> validFrom.equals(sameValidFrom.getValidFrom()))
             .orElseGet(CompanyClosureVersionEntity::new);
+        requireTypeKept(version, vacationTypeId);
         version.setCompanyClosureId(id);
         version.setValidFrom(validFrom);
         version.setPeriod(period);
         version.setDayLength(dayLength);
+        version.setVacationTypeId(vacationTypeId);
         version.setLastModifiedAt(Instant.now(clock));
         version.setLastModifiedBy(modifier);
         companyClosureVersionRepository.save(version);
         return true;
     }
 
-    private static boolean isSame(CompanyClosureVersionEntity version, CompanyClosurePeriod period, DayLength dayLength) {
-        return dayLength.equals(version.getDayLength()) && period.equals(version.getPeriod());
+    /**
+     * Applications are given for the days of a started version, they would stay without its type.
+     */
+    private void requireTypeKept(CompanyClosureVersionEntity version, @Nullable Long newVacationTypeId) {
+        if (version.getVacationTypeId() != null && newVacationTypeId == null
+            && version.getValidFrom() != null && !version.getValidFrom().isAfter(LocalDate.now(clock))) {
+            throw new IllegalArgumentException("The absence type of the company closure version starting at " + version.getValidFrom() + " must not be removed, it has started.");
+        }
+    }
+
+    private static boolean isSame(CompanyClosureVersionEntity version, CompanyClosurePeriod period, DayLength dayLength, @Nullable Long vacationTypeId) {
+        return dayLength.equals(version.getDayLength()) && period.equals(version.getPeriod()) && Objects.equals(vacationTypeId, version.getVacationTypeId());
     }
 
     /**
@@ -159,8 +173,10 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
             requireNotBeforeCurrentYear(version.getValidFrom());
             requireNotBeforeCurrentYear(changed.validFrom());
             requireValid(changed.period(), changed.dayLength());
+            requireTypeKept(version, changed.vacationTypeId());
             version.setPeriod(changed.period());
             version.setDayLength(changed.dayLength());
+            version.setVacationTypeId(changed.vacationTypeId());
             version.setValidFrom(changed.validFrom());
             version.setLastModifiedAt(now);
             version.setLastModifiedBy(modifier);
@@ -183,7 +199,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         // the calls run in the transaction of this method, a failing one rolls back the changes of the others
         final boolean versionsChanged = changeVersions(id, changesByOldValidFrom, modifier);
         final boolean versionAdded = newVersion != null
-            && addVersion(id, newVersion.period(), newVersion.dayLength(), newVersion.validFrom(), modifier);
+            && addVersion(id, newVersion.period(), newVersion.dayLength(), newVersion.validFrom(), newVersion.vacationTypeId(), modifier);
         if (names != null) {
             rename(id, names, modifier);
         }
@@ -205,6 +221,21 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
             .toList();
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<Person> lastModifierOfVersionAt(Long id, LocalDate date) {
+        return versionValidAt(companyClosureVersionRepository.findAll(), id, date)
+            .map(CompanyClosureVersionEntity::getLastModifiedBy);
+    }
+
+    @Override
+    @Transactional
+    public void lockCompanyClosures(Collection<Long> ids) {
+        if (!ids.isEmpty()) {
+            companyClosureRepository.lockByIds(ids);
+        }
+    }
+
     private CompanyClosureEntry entryOf(CompanyClosureEntity entity, Map<Long, List<CompanyClosureVersion>> versionsByClosureId) {
         final List<CompanyClosureVersion> versions = versionsByClosureId.getOrDefault(entity.getId(), List.of());
         return new CompanyClosureEntry(entity.getId(), nameByLocale(entity), namesOf(entity), versions, entity.getLegacyDay());
@@ -220,12 +251,12 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     }
 
     private static CompanyClosureVersion toVersion(CompanyClosureVersionEntity version) {
-        return new CompanyClosureVersion(version.getPeriod(), version.getDayLength(), version.getValidFrom());
+        return new CompanyClosureVersion(version.getPeriod(), version.getDayLength(), version.getValidFrom(), version.getVacationTypeId());
     }
 
     @Override
     @Transactional
-    public void createCompanyClosure(CompanyClosurePeriod period, Map<Locale, String> names, DayLength dayLength, LocalDate validFrom, Person creator) {
+    public Long createCompanyClosure(CompanyClosurePeriod period, Map<Locale, String> names, DayLength dayLength, LocalDate validFrom, @Nullable Long vacationTypeId, Person creator) {
         requireNotBeforeCurrentYear(validFrom);
         requireValid(period, dayLength);
         final Map<Locale, String> nameByLocale = requireName(names);
@@ -244,12 +275,14 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         version.setPeriod(period);
         version.setDayLength(dayLength);
         version.setValidFrom(validFrom);
+        version.setVacationTypeId(vacationTypeId);
         version.setLastModifiedAt(now);
         version.setLastModifiedBy(creator);
         companyClosureVersionRepository.save(version);
 
         requireNoOverlap(saved.getId());
         applicationEventPublisher.publishEvent(new CompanyClosureChangedEvent(saved.getId()));
+        return saved.getId();
     }
 
     private void rename(Long id, Map<Locale, String> names, Person modifier) {

@@ -14,9 +14,13 @@ import java.util.Map;
  *                                 covered a period, read for the versions of a backup without their period
  * @param dayOfMonth               day of month of the day of the closure, see {@code month}
  * @param externalIdOfLastModifier the external id of the person who changed the closure last
+ * @param id                       id of the closure in the backup, {@code null} in a backup written before applications
+ *                                 referred to closures
+ * @param exceptions               {@code null} in a backup written before closures had exceptions
  */
 public record CompanyClosureDTO(@Nullable Integer month, @Nullable Integer dayOfMonth, String messageKey, Map<Locale, String> names, @Nullable Instant lastModifiedAt,
-                                @Nullable String externalIdOfLastModifier, List<CompanyClosureVersionDTO> versions) {
+                                @Nullable String externalIdOfLastModifier, List<CompanyClosureVersionDTO> versions,
+                                @Nullable Long id, @Nullable List<CompanyClosureExceptionDTO> exceptions) {
 
     public CompanyClosureEntity toEntity(@Nullable Person lastModifier) {
         final CompanyClosureEntity entity = new CompanyClosureEntity();

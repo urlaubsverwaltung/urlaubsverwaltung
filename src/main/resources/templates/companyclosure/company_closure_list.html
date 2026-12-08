@@ -80,7 +80,10 @@
                     ></th:block
                   ></span>
                 </h2>
-                <span class="company-closure-list__name" th:text="${companyClosure.name}"></span>
+                <span
+                  class="company-closure-list__name"
+                  th:text="${companyClosure.currentVacationTypeName != null} ? |${companyClosure.name} (${companyClosure.currentVacationTypeName})| : ${companyClosure.name}"
+                ></span>
                 <span class="company-closure-list__current">
                   <span class="company-closure-list__label md:sr-only" th:text="|#{company-closure.data.current}:|"
                     >Aktuell:</span

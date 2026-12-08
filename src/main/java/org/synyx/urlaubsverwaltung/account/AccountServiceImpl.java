@@ -74,6 +74,11 @@ class AccountServiceImpl implements AccountService {
         return mapToAccount(savedAccountEntity, remainingVacationDaysExpireGlobally(), expiryDateGlobally);
     }
 
+    @Override
+    public void saveAll(List<Account> accounts) {
+        accountRepository.saveAll(accounts.stream().map(this::mapToAccountEntity).toList());
+    }
+
     private Account mapToAccount(AccountEntity accountEntity, boolean doRemainingVacationDaysExpireGlobally, LocalDate expiryDateGlobally) {
         final Account account = new Account(
             accountEntity.getPerson(),

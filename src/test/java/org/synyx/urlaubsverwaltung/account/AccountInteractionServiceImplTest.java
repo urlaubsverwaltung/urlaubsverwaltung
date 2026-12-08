@@ -17,7 +17,10 @@ import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.Year;
 import java.time.ZoneId;
+import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Stream;
 
@@ -254,6 +257,48 @@ class AccountInteractionServiceImplTest {
         assertThat(account2012.getComment()).isNull();
         assertThat(account2013.getComment()).isSameAs("comment1");
         assertThat(account2014.getComment()).isSameAs("comment2");
+    }
+
+    @Test
+    void updateRemainingVacationDaysOfSeveralPersonsLooksUpTheirAccountsAndDaysLeftOncePerYear() {
+        final Person anne = new Person("anne", "Muster", "Anne", "anne@example.org");
+        anne.setId(1L);
+        final Person bert = new Person("bert", "Muster", "Bert", "bert@example.org");
+        bert.setId(2L);
+
+        final Account anne2012 = account(anne, 2012, ZERO, ZERO);
+        final Account anne2013 = account(anne, 2013, ZERO, TEN);
+        final Account anne2014 = account(anne, 2014, ZERO, ZERO);
+        final Account bert2012 = account(bert, 2012, ZERO, ZERO);
+        final Account bert2013 = account(bert, 2013, ZERO, ZERO);
+        when(accountService.getHolidaysAccount(2013, List.of(anne, bert))).thenReturn(List.of(anne2013, bert2013));
+        when(accountService.getHolidaysAccount(2012, List.of(anne, bert))).thenReturn(List.of(anne2012, bert2012));
+        when(vacationDaysService.getTotalLeftVacationDaysAtEndOfYear(List.of(anne2012, bert2012), Year.of(2012)))
+            .thenReturn(Map.of(anne2012, BigDecimal.valueOf(6), bert2012, BigDecimal.valueOf(2)));
+        // only anne has an account in 2014, so only hers follows the days left in 2013
+        when(accountService.getHolidaysAccount(2014, List.of(anne, bert))).thenReturn(List.of(anne2014));
+        when(accountService.getHolidaysAccount(2013, List.of(anne))).thenReturn(List.of(anne2013));
+        when(vacationDaysService.getTotalLeftVacationDaysAtEndOfYear(List.of(anne2013), Year.of(2013)))
+            .thenReturn(Map.of(anne2013, BigDecimal.valueOf(4)));
+        when(accountService.getHolidaysAccount(2015, List.of(anne))).thenReturn(List.of());
+
+        sut.updateRemainingVacationDays(2012, List.of(anne, bert));
+
+        assertThat(anne2013.getRemainingVacationDays()).isEqualTo(BigDecimal.valueOf(6));
+        // not expiring days are capped at the remaining days
+        assertThat(anne2013.getRemainingVacationDaysNotExpiring()).isEqualTo(BigDecimal.valueOf(6));
+        assertThat(bert2013.getRemainingVacationDays()).isEqualTo(BigDecimal.valueOf(2));
+        assertThat(anne2014.getRemainingVacationDays()).isEqualTo(BigDecimal.valueOf(4));
+        verify(accountService).saveAll(List.of(anne2013, bert2013));
+        verify(accountService).saveAll(List.of(anne2014));
+    }
+
+    private static Account account(Person person, int year, BigDecimal remainingVacationDays, BigDecimal remainingVacationDaysNotExpiring) {
+        final LocalDate startDate = LocalDate.of(year, JANUARY, 1);
+        final Account account = new Account(person, startDate, startDate.with(lastDayOfYear()), true, LocalDate.of(year, APRIL, 1),
+            BigDecimal.valueOf(30), remainingVacationDays, remainingVacationDaysNotExpiring, null);
+        account.setId(person.getId() * 10_000 + year);
+        return account;
     }
 
     @Test

@@ -39,11 +39,23 @@ class ApplicationRestoreService {
         this.personService = personService;
     }
 
-    RestoredApplications restore(ApplicationBackupDTO applications) {
-        final List<VacationTypeTuple> createdVacationTypes = importVacationTypes(applications);
-        final Map<Long, Long> newVacationTypeIdByOldId = createdVacationTypes.stream()
+    /**
+     * Restores the vacation types first, closures and applications refer to them.
+     */
+    List<VacationTypeTuple> restoreVacationTypes(ApplicationBackupDTO applications) {
+        return importVacationTypes(applications);
+    }
+
+    static Map<Long, Long> newVacationTypeIdByOldId(List<VacationTypeTuple> createdVacationTypes) {
+        return createdVacationTypes.stream()
             .collect(toMap(VacationTypeTuple::idOfImport, tuple -> tuple.createdVacationType().getId()));
-        return new RestoredApplications(importApplications(applications, createdVacationTypes), newVacationTypeIdByOldId);
+    }
+
+    /**
+     * @param newCompanyClosureIdByOldId the restored closures by their id in the backup
+     */
+    RestoredApplications restoreApplications(ApplicationBackupDTO applications, List<VacationTypeTuple> createdVacationTypes, Map<Long, Long> newCompanyClosureIdByOldId) {
+        return new RestoredApplications(importApplications(applications, createdVacationTypes, newCompanyClosureIdByOldId), newVacationTypeIdByOldId(createdVacationTypes));
     }
 
     /**
@@ -55,9 +67,9 @@ class ApplicationRestoreService {
         return createdVacationTypes.stream().filter(tuple -> tuple.idOfImport.equals(originVacationTypeId)).findFirst();
     }
 
-    private List<ImportedIdTuple> importApplications(ApplicationBackupDTO applications, List<VacationTypeTuple> createdVacationTypes) {
+    private List<ImportedIdTuple> importApplications(ApplicationBackupDTO applications, List<VacationTypeTuple> createdVacationTypes, Map<Long, Long> newCompanyClosureIdByOldId) {
         return applications.applications().stream().map(applicationDTO -> resolveCreatedVacationTypeByOriginId(createdVacationTypes, applicationDTO.vacationTypeId()).map(vacationTypeTuple -> {
-                final ApplicationEntity createdApplicationEntity = importApplication(applicationDTO, vacationTypeTuple.createdVacationType);
+                final ApplicationEntity createdApplicationEntity = importApplication(applicationDTO, vacationTypeTuple.createdVacationType, newCompanyClosureIdByOldId);
                 importApplicationComments(applicationDTO.applicationComments(), createdApplicationEntity);
                 return new ImportedIdTuple(applicationDTO.id(), createdApplicationEntity.getId());
             }).orElseThrow(() ->
@@ -84,7 +96,7 @@ class ApplicationRestoreService {
         });
     }
 
-    private ApplicationEntity importApplication(ApplicationDTO applicationDTO, VacationTypeEntity createdVacationType) {
+    private ApplicationEntity importApplication(ApplicationDTO applicationDTO, VacationTypeEntity createdVacationType, Map<Long, Long> newCompanyClosureIdByOldId) {
         final List<HolidayReplacementEntity> holidayReplacements = applicationDTO.holidayReplacements().stream()
             .map(replacementDTO -> {
                 final Person person = getPerson(replacementDTO.externalId());
@@ -99,7 +111,8 @@ class ApplicationRestoreService {
         final Person boss = findOptionalPerson(applicationDTO.bossExternalId());
         final Person canceller = findOptionalPerson(applicationDTO.cancellerExternalId());
 
-        final ApplicationEntity applicationEntity = applicationDTO.toApplicationEntity(createdVacationType, person, applier, boss, canceller, holidayReplacements);
+        final Long companyClosureId = Optional.ofNullable(applicationDTO.companyClosureId()).map(newCompanyClosureIdByOldId::get).orElse(null);
+        final ApplicationEntity applicationEntity = applicationDTO.toApplicationEntity(createdVacationType, person, applier, boss, canceller, holidayReplacements, companyClosureId);
 
         return applicationImportService.importApplication(applicationEntity);
     }
@@ -120,7 +133,7 @@ class ApplicationRestoreService {
             .orElse(null);
     }
 
-    private record VacationTypeTuple(Long idOfImport, VacationTypeEntity createdVacationType) {
+    record VacationTypeTuple(Long idOfImport, VacationTypeEntity createdVacationType) {
     }
 
     record RestoredApplications(List<ImportedIdTuple> createdApplications, Map<Long, Long> newVacationTypeIdByOldId) {

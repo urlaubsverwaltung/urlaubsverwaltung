@@ -120,7 +120,6 @@ class ResetUrlaubsverwaltungService {
     void resetData() {
         LOG.info("Resetting all data...");
         blackoutPeriodImportService.deleteAll();
-        companyClosureImportService.deleteAll();
         departmentImportService.deleteAll();
         sickNoteExtensionImportService.deleteAll();
         sickNoteCommentImportService.deleteAll();
@@ -131,6 +130,8 @@ class ResetUrlaubsverwaltungService {
         companyCalendarImportService.deleteAll();
         applicationCommentImportService.deleteAll();
         applicationImportService.deleteAll();
+        // applications refer to closures, the closures refer to vacation types
+        companyClosureImportService.deleteAll();
         vacationTypeImportService.deleteAll();
         overtimeImportService.deleteAll();
         accountImportService.deleteAll();

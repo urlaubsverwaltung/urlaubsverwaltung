@@ -9,11 +9,16 @@ import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntity;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureImportService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersionEntity;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureExceptionEntity;
+import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureExceptionImportService;
 import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureDTO;
+import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureExceptionDTO;
 import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureVersionDTO;
 import org.synyx.urlaubsverwaltung.extension.backup.model.DayLengthDTO;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
+import org.synyx.urlaubsverwaltung.person.PersonId;
+import org.synyx.urlaubsverwaltung.person.PersonService;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -38,6 +43,10 @@ class CompanyClosureDataCollectionServiceTest {
 
     @Mock
     private CompanyClosureImportService companyClosureImportService;
+    @Mock
+    private CompanyClosureExceptionImportService companyClosureExceptionImportService;
+    @Mock
+    private PersonService personService;
 
     @Test
     void collectsAllVersions() {
@@ -53,16 +62,42 @@ class CompanyClosureDataCollectionServiceTest {
         versions.get(1).setPeriod(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 31)));
         when(companyClosureImportService.findAllVersions()).thenReturn(versions);
 
+        when(personService.getAllPersonsByIds(List.of())).thenReturn(List.of());
+
         final List<CompanyClosureDTO> actual = sut.collectCompanyClosures();
 
         final List<CompanyClosureVersionDTO> christmasEveVersions = List.of(
-            new CompanyClosureVersionDTO(DayLengthDTO.NOON, CHRISTMAS_EVE, CHRISTMAS_EVE, null, null, null),
-            new CompanyClosureVersionDTO(DayLengthDTO.FULL, CHRISTMAS_EVE, MonthDay.of(DECEMBER, 26), LocalDate.of(2027, JANUARY, 1), LAST_MODIFIED_AT, "office"));
+            new CompanyClosureVersionDTO(DayLengthDTO.NOON, CHRISTMAS_EVE, CHRISTMAS_EVE, null, null, null, null),
+            new CompanyClosureVersionDTO(DayLengthDTO.FULL, CHRISTMAS_EVE, MonthDay.of(DECEMBER, 26), LocalDate.of(2027, JANUARY, 1), LAST_MODIFIED_AT, "office", null));
         final List<CompanyClosureVersionDTO> newYearsEveVersions = List.of(
-            new CompanyClosureVersionDTO(DayLengthDTO.MORNING, MonthDay.of(DECEMBER, 31), MonthDay.of(DECEMBER, 31), null, null, null));
+            new CompanyClosureVersionDTO(DayLengthDTO.MORNING, MonthDay.of(DECEMBER, 31), MonthDay.of(DECEMBER, 31), null, null, null, null));
         assertThat(actual).containsExactly(
-            new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, null, null, christmasEveVersions),
-            new CompanyClosureDTO(12, 31, "companyclosure.name.newYearsEve", Map.of(GERMAN, "Jahresabschluss"), null, null, newYearsEveVersions));
+            new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, null, null, christmasEveVersions, 1L, List.of()),
+            new CompanyClosureDTO(12, 31, "companyclosure.name.newYearsEve", Map.of(GERMAN, "Jahresabschluss"), null, null, newYearsEveVersions, 2L, List.of()));
+    }
+
+    @Test
+    void collectsVacationTypeAndExceptions() {
+        final CompanyClosureEntity christmasEve = closure(1L, 24, "companyclosure.name.christmasEve");
+        when(companyClosureImportService.findAllClosures()).thenReturn(List.of(christmasEve));
+        final CompanyClosureVersionEntity version = version(1L, DayLength.FULL, null);
+        version.setVacationTypeId(5L);
+        when(companyClosureImportService.findAllVersions()).thenReturn(List.of(version));
+        final CompanyClosureExceptionEntity exception = new CompanyClosureExceptionEntity();
+        exception.setCompanyClosureId(1L);
+        exception.setPersonId(7L);
+        exception.setOccurrenceYear(2026);
+        exception.setApplicationId(10L);
+        when(companyClosureExceptionImportService.findAll()).thenReturn(List.of(exception));
+        final Person marlene = new Person("marlene", "Muster", "Marlene", "muster@example.org");
+        marlene.setId(7L);
+        when(personService.getAllPersonsByIds(List.of(new PersonId(7L)))).thenReturn(List.of(marlene));
+
+        final List<CompanyClosureDTO> actual = sut.collectCompanyClosures();
+
+        assertThat(actual).containsExactly(new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, null, null,
+            List.of(new CompanyClosureVersionDTO(DayLengthDTO.FULL, CHRISTMAS_EVE, CHRISTMAS_EVE, null, null, null, 5L)),
+            1L, List.of(new CompanyClosureExceptionDTO("marlene", 2026, 10L))));
     }
 
     private static CompanyClosureEntity closure(Long id, int dayOfMonth, String messageKey) {

@@ -105,7 +105,8 @@ class ApplicationForLeaveDataProvider {
         VacationType<?> vacationType = null;
         final List<VacationType<?>> vacationTypes = vacationTypeService.getAllVacationTypes();
         for (VacationType<?> savedVacationType : vacationTypes) {
-            if (savedVacationType.isOfCategory(vacationCategory)) {
+            // the company vacation is not offered to apply for
+            if (savedVacationType.isOfCategory(vacationCategory) && !savedVacationType.isCompanyVacation()) {
                 vacationType = savedVacationType;
             }
         }
