@@ -5,12 +5,15 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteCreatedEvent;
+import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteService;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import static java.lang.invoke.MethodHandles.lookup;
 import static org.slf4j.LoggerFactory.getLogger;
+import static org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteStatus.ACTIVE;
 
 @Component
 @ConditionalOnProperty(value = "uv.extensions.sicknote.republish.enabled", havingValue = "true")
@@ -37,5 +40,18 @@ public class SickNoteEventRepublisher {
                 sickNoteEventHandlerExtension.on(event);
             });
         LOG.info("Republished all events with type=SickNoteCreatedEvent");
+    }
+
+    /**
+     * Republishes the active sick notes of the person, regardless of their dates, e.g. for an extension that got to
+     * know the person only now.
+     */
+    public void republishEvents(Person person) {
+        LOG.info("Republishing events with type=SickNoteCreatedEvent for personId={}", person.getId());
+        sickNoteService.getForStatesAndPerson(List.of(ACTIVE), List.of(person))
+            .stream()
+            .map(SickNoteCreatedEvent::of)
+            .forEach(sickNoteEventHandlerExtension::on);
+        LOG.info("Republished events with type=SickNoteCreatedEvent for personId={}", person.getId());
     }
 }

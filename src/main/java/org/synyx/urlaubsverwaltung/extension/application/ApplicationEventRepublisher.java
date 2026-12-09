@@ -6,8 +6,10 @@ import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.stereotype.Component;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationAllowedEvent;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationService;
+import org.synyx.urlaubsverwaltung.person.Person;
 
 import java.time.LocalDate;
+import java.util.List;
 
 import static java.lang.invoke.MethodHandles.lookup;
 import static org.slf4j.LoggerFactory.getLogger;
@@ -38,5 +40,18 @@ public class ApplicationEventRepublisher {
                 applicationEventHandlerExtension.on(event);
             });
         LOG.info("Republished all events with type=ApplicationAllowedEvent");
+    }
+
+    /**
+     * Republishes the allowed applications of the person, regardless of their dates, e.g. for an extension that got
+     * to know the person only now.
+     */
+    public void republishEvents(Person person) {
+        LOG.info("Republishing events with type=ApplicationAllowedEvent for personId={}", person.getId());
+        applicationService.getForStatesAndPerson(List.of(ALLOWED), List.of(person))
+            .stream()
+            .map(ApplicationAllowedEvent::of)
+            .forEach(applicationEventHandlerExtension::on);
+        LOG.info("Republished events with type=ApplicationAllowedEvent for personId={}", person.getId());
     }
 }
