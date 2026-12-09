@@ -23,14 +23,16 @@ import java.util.Map;
 
 import static java.time.Month.AUGUST;
 import static java.time.Month.DECEMBER;
+import static java.time.Month.FEBRUARY;
 import static java.time.Month.JANUARY;
 import static java.time.Month.JULY;
 import static java.time.Month.JUNE;
 import static java.time.Month.MARCH;
 import static java.time.Month.MAY;
 import static java.time.ZoneOffset.UTC;
+import static java.util.function.Function.identity;
+import static java.util.stream.Collectors.toMap;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.atLeastOnce;
@@ -61,17 +63,29 @@ class CompanyVacationServiceImplTest {
 
         sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(1L));
 
-        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(applicationEventPublisher, times(2)).publishEvent(captor.capture());
-
-        assertThat(captor.getAllValues().getFirst()).isInstanceOfSatisfying(CompanyVacationDeletedEvent.class,
-            event -> assertThat(event.sourceId()).isEqualTo("settings-christmas-eve-new-year"));
-        assertThat(captor.getAllValues().getLast()).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
+        final Map<String, CompanyVacationPublishedEvent> published = publishedEvents();
+        assertThat(published).containsOnlyKeys("settings-christmas-eve-2026", "settings-christmas-eve-2027");
+        assertThat(published.get("settings-christmas-eve-2026")).satisfies(event -> {
             assertThat(event.dayLength()).isEqualTo(NOON);
             assertThat(event.startDate()).isEqualTo(CHRISTMAS_EVE);
             assertThat(event.endDate()).isEqualTo(CHRISTMAS_EVE);
-            assertThat(event.sourceId()).isEqualTo("settings-christmas-eve");
         });
+        assertThat(published.get("settings-christmas-eve-2027")).satisfies(event -> {
+            assertThat(event.dayLength()).isEqualTo(NOON);
+            assertThat(event.startDate()).isEqualTo(CHRISTMAS_EVE.plusYears(1));
+            assertThat(event.endDate()).isEqualTo(CHRISTMAS_EVE.plusYears(1));
+        });
+        assertThat(deletedSourceIds()).contains("settings-christmas-eve-new-year-2026", "settings-christmas-eve-new-year-2027");
+    }
+
+    @Test
+    void deletesEventsWithoutYearPublishedBeforeTheNextYearWasPublished() {
+        final CompanyClosurePeriod betweenTheYears = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 27), MonthDay.of(DECEMBER, 30));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry(3L, version(betweenTheYears, FULL, LocalDate.of(2026, JANUARY, 1)))));
+
+        sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
+
+        assertThat(deletedSourceIds()).contains("company-closure-3", "company-closure-3-new-year");
     }
 
     @Test
@@ -81,57 +95,81 @@ class CompanyVacationServiceImplTest {
 
         sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(2L));
 
-        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(applicationEventPublisher, times(2)).publishEvent(captor.capture());
-
-        assertThat(captor.getAllValues().getLast()).isInstanceOfSatisfying(CompanyVacationDeletedEvent.class,
-            event -> assertThat(event.sourceId()).isEqualTo("settings-new-years-eve"));
+        assertThat(publishedEvents()).isEmpty();
+        assertThat(deletedSourceIds()).contains("settings-new-years-eve-2026", "settings-new-years-eve-2027");
     }
 
     @Test
-    void publishesOneEventForPeriodOfSeveralDays() {
+    void publishesOneEventPerYearForPeriodOfSeveralDays() {
         final CompanyClosurePeriod betweenTheYears = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 27), MonthDay.of(DECEMBER, 30));
         final CompanyClosureEntry entry = entry(3L, version(betweenTheYears, FULL, LocalDate.of(2026, JANUARY, 1)));
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry));
 
         sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
 
-        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
-
-        assertThat(captor.getAllValues().getLast()).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
-            assertThat(event.sourceId()).isEqualTo("company-closure-3");
+        final Map<String, CompanyVacationPublishedEvent> published = publishedEvents();
+        assertThat(published).containsOnlyKeys("company-closure-3-2026", "company-closure-3-2027");
+        assertThat(published.get("company-closure-3-2026")).satisfies(event -> {
             assertThat(event.dayLength()).isEqualTo(FULL);
             assertThat(event.startDate()).isEqualTo(LocalDate.of(2026, DECEMBER, 27));
             assertThat(event.endDate()).isEqualTo(LocalDate.of(2026, DECEMBER, 30));
         });
+        assertThat(published.get("company-closure-3-2027")).satisfies(event -> {
+            assertThat(event.dayLength()).isEqualTo(FULL);
+            assertThat(event.startDate()).isEqualTo(LocalDate.of(2027, DECEMBER, 27));
+            assertThat(event.endDate()).isEqualTo(LocalDate.of(2027, DECEMBER, 30));
+        });
     }
 
     @Test
-    void periodOverNewYearEndsInNextYear() {
+    void publishesClosureOfTheNextYearBeforeItStarts() {
+        sut = new CompanyVacationServiceImpl(companyClosureService, Clock.fixed(Instant.parse("2026-12-08T10:00:00Z"), UTC), applicationEventPublisher);
+        final CompanyClosurePeriod february = new CompanyClosurePeriod(MonthDay.of(FEBRUARY, 2), MonthDay.of(FEBRUARY, 6));
+        final CompanyClosureEntry entry = entry(3L, version(february, FULL, LocalDate.of(2027, JANUARY, 1)));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry));
+
+        sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
+
+        final Map<String, CompanyVacationPublishedEvent> published = publishedEvents();
+        assertThat(published).containsOnlyKeys("company-closure-3-2027");
+        assertThat(published.get("company-closure-3-2027")).satisfies(event -> {
+            assertThat(event.startDate()).isEqualTo(LocalDate.of(2027, FEBRUARY, 2));
+            assertThat(event.endDate()).isEqualTo(LocalDate.of(2027, FEBRUARY, 6));
+        });
+        assertThat(deletedSourceIds()).contains("company-closure-3-2026");
+    }
+
+    @Test
+    void periodOverNewYearEndsOnDecember31AndContinuesWithTheDaysFromNewYear() {
         final CompanyClosurePeriod overNewYear = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 27), MonthDay.of(JANUARY, 6));
         final CompanyClosureEntry entry = entry(3L, version(overNewYear, FULL, LocalDate.of(2026, JANUARY, 1)));
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry));
 
         sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
 
-        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
-
-        assertThat(captor.getAllValues().get(1)).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
-            assertThat(event.sourceId()).isEqualTo("company-closure-3-new-year");
+        final Map<String, CompanyVacationPublishedEvent> published = publishedEvents();
+        assertThat(published).containsOnlyKeys("company-closure-3-new-year-2026", "company-closure-3-2026",
+            "company-closure-3-new-year-2027", "company-closure-3-2027");
+        assertThat(published.get("company-closure-3-new-year-2026")).satisfies(event -> {
             assertThat(event.startDate()).isEqualTo(LocalDate.of(2026, JANUARY, 1));
             assertThat(event.endDate()).isEqualTo(LocalDate.of(2026, JANUARY, 6));
         });
-        assertThat(captor.getAllValues().getLast()).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
-            assertThat(event.sourceId()).isEqualTo("company-closure-3");
+        assertThat(published.get("company-closure-3-2026")).satisfies(event -> {
             assertThat(event.startDate()).isEqualTo(LocalDate.of(2026, DECEMBER, 27));
+            assertThat(event.endDate()).isEqualTo(LocalDate.of(2026, DECEMBER, 31));
+        });
+        assertThat(published.get("company-closure-3-new-year-2027")).satisfies(event -> {
+            assertThat(event.startDate()).isEqualTo(LocalDate.of(2027, JANUARY, 1));
             assertThat(event.endDate()).isEqualTo(LocalDate.of(2027, JANUARY, 6));
+        });
+        assertThat(published.get("company-closure-3-2027")).satisfies(event -> {
+            assertThat(event.startDate()).isEqualTo(LocalDate.of(2027, DECEMBER, 27));
+            assertThat(event.endDate()).isEqualTo(LocalDate.of(2027, DECEMBER, 31));
         });
     }
 
     @Test
-    void keepsDaysFromNewYearOfPeriodStartedLastYearOnTurnOfTheYear() {
+    void publishesTheNewYearAndTheYearAfterOnTurnOfTheYear() {
         final Clock newYear = Clock.fixed(Instant.parse("2027-01-01T03:00:00Z"), UTC);
         sut = new CompanyVacationServiceImpl(companyClosureService, newYear, applicationEventPublisher);
         final CompanyClosurePeriod overNewYear = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 24), MonthDay.of(JANUARY, 6));
@@ -140,18 +178,20 @@ class CompanyVacationServiceImplTest {
 
         sut.publishCompanyEvents();
 
-        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
-
-        assertThat(captor.getAllValues().get(1)).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
-            assertThat(event.sourceId()).isEqualTo("company-closure-3-new-year");
+        final Map<String, CompanyVacationPublishedEvent> published = publishedEvents();
+        assertThat(published).containsOnlyKeys("company-closure-3-new-year-2027", "company-closure-3-2027",
+            "company-closure-3-new-year-2028", "company-closure-3-2028");
+        assertThat(published.get("company-closure-3-new-year-2027")).satisfies(event -> {
             assertThat(event.dayLength()).isEqualTo(FULL);
             assertThat(event.startDate()).isEqualTo(LocalDate.of(2027, JANUARY, 1));
             assertThat(event.endDate()).isEqualTo(LocalDate.of(2027, JANUARY, 6));
         });
-        assertThat(captor.getAllValues().getLast()).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
-            assertThat(event.sourceId()).isEqualTo("company-closure-3");
+        assertThat(published.get("company-closure-3-2027")).satisfies(event -> {
             assertThat(event.startDate()).isEqualTo(LocalDate.of(2027, DECEMBER, 24));
+            assertThat(event.endDate()).isEqualTo(LocalDate.of(2027, DECEMBER, 31));
+        });
+        assertThat(published.get("company-closure-3-new-year-2028")).satisfies(event -> {
+            assertThat(event.startDate()).isEqualTo(LocalDate.of(2028, JANUARY, 1));
             assertThat(event.endDate()).isEqualTo(LocalDate.of(2028, JANUARY, 6));
         });
     }
@@ -168,16 +208,13 @@ class CompanyVacationServiceImplTest {
 
         sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
 
-        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
-
-        assertThat(captor.getAllValues().get(1)).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
-            assertThat(event.sourceId()).isEqualTo("company-closure-3-new-year");
+        final Map<String, CompanyVacationPublishedEvent> published = publishedEvents();
+        assertThat(published.get("company-closure-3-new-year-2027")).satisfies(event -> {
             assertThat(event.startDate()).isEqualTo(LocalDate.of(2027, JANUARY, 1));
             assertThat(event.endDate()).isEqualTo(LocalDate.of(2027, JANUARY, 3));
         });
-        assertThat(captor.getAllValues().getLast()).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
-            assertThat(event.startDate()).isEqualTo(LocalDate.of(2027, DECEMBER, 24));
+        assertThat(published.get("company-closure-3-new-year-2028")).satisfies(event -> {
+            assertThat(event.startDate()).isEqualTo(LocalDate.of(2028, JANUARY, 1));
             assertThat(event.endDate()).isEqualTo(LocalDate.of(2028, JANUARY, 2));
         });
     }
@@ -194,16 +231,13 @@ class CompanyVacationServiceImplTest {
 
         sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
 
-        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
-
-        assertThat(captor.getAllValues().get(1)).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
-            assertThat(event.sourceId()).isEqualTo("company-closure-3-new-year");
+        final Map<String, CompanyVacationPublishedEvent> published = publishedEvents();
+        assertThat(published.get("company-closure-3-new-year-2027")).satisfies(event -> {
             assertThat(event.startDate()).isEqualTo(LocalDate.of(2027, JANUARY, 1));
             assertThat(event.endDate()).isEqualTo(LocalDate.of(2027, JANUARY, 10));
         });
-        assertThat(captor.getAllValues().getLast()).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
-            assertThat(event.startDate()).isEqualTo(LocalDate.of(2027, DECEMBER, 24));
+        assertThat(published.get("company-closure-3-new-year-2028")).satisfies(event -> {
+            assertThat(event.startDate()).isEqualTo(LocalDate.of(2028, JANUARY, 1));
             assertThat(event.endDate()).isEqualTo(LocalDate.of(2028, JANUARY, 10));
         });
     }
@@ -218,13 +252,15 @@ class CompanyVacationServiceImplTest {
 
         sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
 
-        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
-
-        assertThat(captor.getAllValues().getLast()).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
+        final Map<String, CompanyVacationPublishedEvent> published = publishedEvents();
+        assertThat(published.get("company-closure-3-2026")).satisfies(event -> {
             assertThat(event.dayLength()).isEqualTo(FULL);
             assertThat(event.startDate()).isEqualTo(LocalDate.of(2026, DECEMBER, 28));
             assertThat(event.endDate()).isEqualTo(LocalDate.of(2026, DECEMBER, 30));
+        });
+        assertThat(published.get("company-closure-3-2027")).satisfies(event -> {
+            assertThat(event.startDate()).isEqualTo(LocalDate.of(2027, DECEMBER, 27));
+            assertThat(event.endDate()).isEqualTo(LocalDate.of(2027, DECEMBER, 30));
         });
     }
 
@@ -238,11 +274,7 @@ class CompanyVacationServiceImplTest {
 
         sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
 
-        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
-
-        assertThat(captor.getAllValues().get(1)).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
-            assertThat(event.sourceId()).isEqualTo("company-closure-3-new-year");
+        assertThat(publishedEvents().get("company-closure-3-new-year-2027")).satisfies(event -> {
             assertThat(event.startDate()).isEqualTo(LocalDate.of(2027, JANUARY, 2));
             assertThat(event.endDate()).isEqualTo(LocalDate.of(2027, JANUARY, 6));
         });
@@ -255,13 +287,8 @@ class CompanyVacationServiceImplTest {
 
         sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
 
-        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
-
-        assertThat(captor.getAllValues().getFirst()).isInstanceOfSatisfying(CompanyVacationDeletedEvent.class,
-            event -> assertThat(event.sourceId()).isEqualTo("company-closure-05-15"));
-        assertThat(captor.getAllValues().getLast()).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class,
-            event -> assertThat(event.sourceId()).isEqualTo("company-closure-3"));
+        assertThat(deletedSourceIds()).contains("company-closure-05-15");
+        assertThat(publishedEvents()).containsOnlyKeys("company-closure-3-2026", "company-closure-3-2027");
     }
 
     @Test
@@ -272,11 +299,7 @@ class CompanyVacationServiceImplTest {
 
         sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
 
-        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
-
-        assertThat(captor.getAllValues().getFirst()).isInstanceOfSatisfying(CompanyVacationDeletedEvent.class,
-            event -> assertThat(event.sourceId()).isEqualTo("company-closure-05-15"));
+        assertThat(deletedSourceIds()).contains("company-closure-05-15");
     }
 
     @Test
@@ -291,13 +314,14 @@ class CompanyVacationServiceImplTest {
 
         sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
 
-        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
-
-        assertThat(captor.getAllValues().getLast()).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
-            assertThat(event.sourceId()).isEqualTo("company-closure-3");
+        final Map<String, CompanyVacationPublishedEvent> published = publishedEvents();
+        assertThat(published.get("company-closure-3-2026")).satisfies(event -> {
             assertThat(event.startDate()).isEqualTo(LocalDate.of(2026, AUGUST, 10));
             assertThat(event.endDate()).isEqualTo(LocalDate.of(2026, AUGUST, 21));
+        });
+        assertThat(published.get("company-closure-3-2027")).satisfies(event -> {
+            assertThat(event.startDate()).isEqualTo(LocalDate.of(2027, AUGUST, 10));
+            assertThat(event.endDate()).isEqualTo(LocalDate.of(2027, AUGUST, 21));
         });
     }
 
@@ -313,12 +337,14 @@ class CompanyVacationServiceImplTest {
 
         sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
 
-        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
-
-        assertThat(captor.getAllValues().getLast()).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class, event -> {
+        final Map<String, CompanyVacationPublishedEvent> published = publishedEvents();
+        assertThat(published.get("company-closure-3-2026")).satisfies(event -> {
             assertThat(event.startDate()).isEqualTo(LocalDate.of(2026, DECEMBER, 21));
             assertThat(event.endDate()).isEqualTo(LocalDate.of(2026, DECEMBER, 23));
+        });
+        assertThat(published.get("company-closure-3-2027")).satisfies(event -> {
+            assertThat(event.startDate()).isEqualTo(LocalDate.of(2027, DECEMBER, 21));
+            assertThat(event.endDate()).isEqualTo(LocalDate.of(2027, DECEMBER, 23));
         });
     }
 
@@ -330,11 +356,7 @@ class CompanyVacationServiceImplTest {
 
         sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(3L));
 
-        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(applicationEventPublisher, times(3)).publishEvent(captor.capture());
-
-        assertThat(captor.getAllValues().getLast()).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class,
-            event -> assertThat(event.sourceId()).isEqualTo("company-closure-3"));
+        assertThat(publishedEvents()).containsOnlyKeys("company-closure-3-2026", "company-closure-3-2027");
     }
 
     @Test
@@ -344,13 +366,8 @@ class CompanyVacationServiceImplTest {
 
         sut.publishCompanyEvents();
 
-        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
-        verify(applicationEventPublisher, times(4)).publishEvent(captor.capture());
-
-        assertThat(captor.getAllValues().get(1)).isInstanceOfSatisfying(CompanyVacationPublishedEvent.class,
-            event -> assertThat(event.sourceId()).isEqualTo("settings-christmas-eve"));
-        assertThat(captor.getAllValues().get(3)).isInstanceOfSatisfying(CompanyVacationDeletedEvent.class,
-            event -> assertThat(event.sourceId()).isEqualTo("settings-new-years-eve"));
+        assertThat(publishedEvents()).containsOnlyKeys("settings-christmas-eve-2026", "settings-christmas-eve-2027");
+        assertThat(deletedSourceIds()).contains("settings-new-years-eve-2026", "settings-new-years-eve-2027");
     }
 
     @Test
@@ -360,11 +377,27 @@ class CompanyVacationServiceImplTest {
 
         sut.handleCompanyClosureChangedEvent(new CompanyClosureChangedEvent(1L));
 
+        assertThat(publishedEvents()).isEmpty();
+        assertThat(deletedSourceIds()).contains("settings-christmas-eve-2026", "settings-christmas-eve-2027");
+    }
+
+    private Map<String, CompanyVacationPublishedEvent> publishedEvents() {
         final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
         verify(applicationEventPublisher, atLeastOnce()).publishEvent(captor.capture());
-        assertThat(captor.getAllValues()).noneMatch(CompanyVacationPublishedEvent.class::isInstance);
-        assertThat(captor.getAllValues()).anySatisfy(event -> assertThat(event).isInstanceOfSatisfying(CompanyVacationDeletedEvent.class,
-            deleted -> assertThat(deleted.sourceId()).isEqualTo("settings-christmas-eve")));
+        return captor.getAllValues().stream()
+            .filter(CompanyVacationPublishedEvent.class::isInstance)
+            .map(CompanyVacationPublishedEvent.class::cast)
+            .collect(toMap(CompanyVacationPublishedEvent::sourceId, identity()));
+    }
+
+    private List<String> deletedSourceIds() {
+        final ArgumentCaptor<Object> captor = ArgumentCaptor.forClass(Object.class);
+        verify(applicationEventPublisher, atLeastOnce()).publishEvent(captor.capture());
+        return captor.getAllValues().stream()
+            .filter(CompanyVacationDeletedEvent.class::isInstance)
+            .map(CompanyVacationDeletedEvent.class::cast)
+            .map(CompanyVacationDeletedEvent::sourceId)
+            .toList();
     }
 
     private static CompanyClosureEntry christmasEve(DayLength dayLength) {
