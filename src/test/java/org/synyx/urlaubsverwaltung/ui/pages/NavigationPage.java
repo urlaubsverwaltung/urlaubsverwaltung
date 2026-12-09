@@ -122,10 +122,9 @@ public class NavigationPage {
             page.waitForLoadState(DOMCONTENTLOADED);
             page.locator(AVATAR_SELECTOR).click();
 
-            // do not wait for page refresh, this doesn't work on CI with webkit (timeout...)
-            // however, this should not be an issue since a logout requires a new login to interact with UV again,
-            // which explicitly navigates to the login page.
             page.locator(LOGOUT_SELECTOR).click();
+            // the logout redirects end at /login, a navigation before that is interrupted by them
+            page.waitForURL("**/login");
 
             page.context().clearCookies();
             page.context().clearPermissions();
