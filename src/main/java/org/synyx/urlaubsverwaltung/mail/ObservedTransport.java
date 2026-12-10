@@ -1,6 +1,10 @@
 package org.synyx.urlaubsverwaltung.mail;
 
+import io.micrometer.common.KeyValues;
+import io.micrometer.jakarta9.instrument.mail.DefaultMailSendObservationConvention;
 import io.micrometer.jakarta9.instrument.mail.InstrumentedTransport;
+import io.micrometer.jakarta9.instrument.mail.MailSendObservationContext;
+import io.micrometer.jakarta9.instrument.mail.MailSendObservationConvention;
 import io.micrometer.observation.Observation;
 import io.micrometer.observation.ObservationRegistry;
 import jakarta.mail.MessagingException;
@@ -18,7 +22,8 @@ import static io.micrometer.jakarta9.instrument.mail.MailObservationDocumentatio
  * connecting (authentication, connection refused, timeouts, TLS) happen before {@code sendMessage} is reached
  * and would otherwise be invisible.
  *
- * <p>Uses the same low cardinality key names as {@code mail.send}. Credentials and recipients are never recorded.
+ * <p>Uses the same low cardinality key names as {@code mail.send}. Credentials, subject, sender and recipients are
+ * never recorded: {@code mail.send} drops the high cardinality key values of Micrometer's default convention.
  */
 class ObservedTransport extends InstrumentedTransport {
 
@@ -26,11 +31,18 @@ class ObservedTransport extends InstrumentedTransport {
 
     private static final String UNKNOWN = "unknown";
 
+    private static final MailSendObservationConvention MAIL_SEND_WITHOUT_PERSONAL_DATA = new DefaultMailSendObservationConvention() {
+        @Override
+        public KeyValues getHighCardinalityKeyValues(MailSendObservationContext context) {
+            return KeyValues.empty();
+        }
+    };
+
     private final Transport delegate;
     private final ObservationRegistry observationRegistry;
 
     ObservedTransport(Session session, Transport delegate, ObservationRegistry observationRegistry) {
-        super(session, delegate, observationRegistry);
+        super(session, delegate, observationRegistry, MAIL_SEND_WITHOUT_PERSONAL_DATA);
         this.delegate = delegate;
         this.observationRegistry = observationRegistry;
     }
