@@ -6,6 +6,7 @@ import org.springframework.context.MessageSource;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
 import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.period.DateLimits;
 import org.synyx.urlaubsverwaltung.period.DayLength;
@@ -39,6 +40,7 @@ import static java.util.stream.Collectors.mapping;
 import static java.util.stream.Collectors.toList;
 import static java.util.stream.Collectors.toMap;
 import static org.springframework.util.StringUtils.hasText;
+import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.HOLIDAY;
 import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
 
 @Service
@@ -54,16 +56,18 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     private final Clock clock;
     private final ApplicationEventPublisher applicationEventPublisher;
     private final MessageSource messageSource;
+    private final VacationTypeService vacationTypeService;
 
     CompanyClosureServiceImpl(CompanyClosureRepository companyClosureRepository,
                               CompanyClosureVersionRepository companyClosureVersionRepository,
                               Clock clock, ApplicationEventPublisher applicationEventPublisher,
-                              MessageSource messageSource) {
+                              MessageSource messageSource, VacationTypeService vacationTypeService) {
         this.companyClosureRepository = companyClosureRepository;
         this.companyClosureVersionRepository = companyClosureVersionRepository;
         this.clock = clock;
         this.applicationEventPublisher = applicationEventPublisher;
         this.messageSource = messageSource;
+        this.vacationTypeService = vacationTypeService;
     }
 
     @Override
@@ -138,13 +142,19 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     }
 
     /**
-     * Applications are given for the days of a started version, they would stay without its type.
+     * Applications are given for the days of a started version, they would stay without its type or with one the sync
+     * gives no applications for.
      */
     private void requireTypeKept(CompanyClosureVersionEntity version, @Nullable Long newVacationTypeId) {
-        if (version.getVacationTypeId() != null && newVacationTypeId == null
-            && version.getValidFrom() != null && !version.getValidFrom().isAfter(LocalDate.now(clock))) {
-            throw new IllegalArgumentException("The absence type of the company closure version starting at " + version.getValidFrom() + " must not be removed, it has started.");
+        final Long storedTypeId = version.getVacationTypeId();
+        final boolean started = version.getValidFrom() != null && !version.getValidFrom().isAfter(LocalDate.now(clock));
+        if (started && storedTypeId != null && !storedTypeId.equals(newVacationTypeId) && !isHolidayType(newVacationTypeId)) {
+            throw new IllegalArgumentException("The company closure version starting at " + version.getValidFrom() + " has started, its absence type must be kept or replaced by one of the category holiday.");
         }
+    }
+
+    private boolean isHolidayType(@Nullable Long vacationTypeId) {
+        return vacationTypeId != null && vacationTypeService.getById(vacationTypeId).filter(type -> type.isOfCategory(HOLIDAY)).isPresent();
     }
 
     private static boolean isSame(CompanyClosureVersionEntity version, CompanyClosurePeriod period, DayLength dayLength, @Nullable Long vacationTypeId) {

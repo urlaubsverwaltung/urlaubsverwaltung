@@ -8,6 +8,8 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.MessageSource;
+import org.synyx.urlaubsverwaltung.application.vacationtype.ProvidedVacationType;
+import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonDeletedEvent;
@@ -43,6 +45,8 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.HOLIDAY;
+import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.OTHER;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.period.DayLength.MORNING;
 import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
@@ -67,11 +71,13 @@ class CompanyClosureServiceImplTest {
     private ApplicationEventPublisher applicationEventPublisher;
     @Mock
     private MessageSource messageSource;
+    @Mock
+    private VacationTypeService vacationTypeService;
 
     @BeforeEach
     void setUp() {
         final Clock clock = Clock.fixed(LocalDate.of(2026, NOVEMBER, 6).atStartOfDay(ZoneId.of("UTC")).toInstant(), ZoneId.of("UTC"));
-        sut = new CompanyClosureServiceImpl(companyClosureRepository, companyClosureVersionRepository, clock, applicationEventPublisher, messageSource);
+        sut = new CompanyClosureServiceImpl(companyClosureRepository, companyClosureVersionRepository, clock, applicationEventPublisher, messageSource, vacationTypeService);
     }
 
     @Test
@@ -112,6 +118,30 @@ class CompanyClosureServiceImplTest {
 
         final CompanyClosureVersion untyped = new CompanyClosureVersion(CHRISTMAS_EVE_PERIOD, FULL, LocalDate.of(2026, JANUARY, 1), null);
         assertThatIllegalArgumentException().isThrownBy(() -> sut.updateCompanyClosure(CHRISTMAS_EVE_ID, Map.of(), untyped, null, MODIFIER));
+    }
+
+    @Test
+    void startedVersionCannotGetATypeOfAnotherCategory() {
+        final CompanyClosureVersionEntity started = version(NOON, LocalDate.of(2026, JANUARY, 1));
+        started.setVacationTypeId(42L);
+        givenChristmasEveToChange(started);
+        when(vacationTypeService.getById(43L)).thenReturn(Optional.of(ProvidedVacationType.builder(messageSource).id(43L).category(OTHER).build()));
+
+        final Map<LocalDate, CompanyClosureVersion> changes = Map.of(LocalDate.of(2026, JANUARY, 1), new CompanyClosureVersion(CHRISTMAS_EVE_PERIOD, NOON, LocalDate.of(2026, JANUARY, 1), 43L));
+        assertThatIllegalArgumentException().isThrownBy(() -> sut.updateCompanyClosure(CHRISTMAS_EVE_ID, changes, null, null, MODIFIER));
+    }
+
+    @Test
+    void startedVersionMayGetAnotherHolidayType() {
+        final CompanyClosureVersionEntity started = version(NOON, LocalDate.of(2026, JANUARY, 1));
+        started.setVacationTypeId(42L);
+        givenChristmasEveToChange(started);
+        when(vacationTypeService.getById(43L)).thenReturn(Optional.of(ProvidedVacationType.builder(messageSource).id(43L).category(HOLIDAY).build()));
+
+        final Map<LocalDate, CompanyClosureVersion> changes = Map.of(LocalDate.of(2026, JANUARY, 1), new CompanyClosureVersion(CHRISTMAS_EVE_PERIOD, NOON, LocalDate.of(2026, JANUARY, 1), 43L));
+        sut.updateCompanyClosure(CHRISTMAS_EVE_ID, changes, null, null, MODIFIER);
+
+        assertThat(started.getVacationTypeId()).isEqualTo(43L);
     }
 
     @Test
