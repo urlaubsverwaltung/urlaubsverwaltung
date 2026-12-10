@@ -25,6 +25,7 @@ import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNote;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteAcceptedEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteCancelledEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteCreatedEvent;
+import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteSubmittedEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteToApplicationConvertedEvent;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteUpdatedEvent;
 import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeConfiguredEvent;
@@ -160,11 +161,12 @@ class CompanyClosureApplicationEventListenerTest {
     @Test
     void otherSickNoteEventsSync() {
         final SickNote sickNote = sickNote(LocalDate.of(2026, NOVEMBER, 30));
+        sut.on(new SickNoteSubmittedEvent(UUID.randomUUID(), Instant.now(), sickNote));
         sut.on(new SickNoteAcceptedEvent(UUID.randomUUID(), Instant.now(), sickNote));
         sut.on(new SickNoteCancelledEvent(UUID.randomUUID(), Instant.now(), sickNote));
         sut.on(new SickNoteToApplicationConvertedEvent(UUID.randomUUID(), Instant.now(), sickNote, application(null)));
 
-        verify(service, times(3)).syncPerson(person, JAN_1, LocalDate.of(2026, NOVEMBER, 30));
+        verify(service, times(4)).syncPerson(person, JAN_1, LocalDate.of(2026, NOVEMBER, 30));
     }
 
     @Test

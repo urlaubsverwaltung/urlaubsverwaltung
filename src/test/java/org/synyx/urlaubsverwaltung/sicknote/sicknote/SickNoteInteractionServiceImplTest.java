@@ -428,6 +428,10 @@ class SickNoteInteractionServiceImplTest {
 
         verify(sickNoteMailService).sendSickNoteSubmittedNotificationToSickPerson(sickNote);
         verify(sickNoteMailService).sendSickNoteSubmittedNotificationToOfficeAndResponsibleManagement(sickNote);
+
+        final ArgumentCaptor<SickNoteSubmittedEvent> eventCaptor = ArgumentCaptor.forClass(SickNoteSubmittedEvent.class);
+        verify(applicationEventPublisher).publishEvent(eventCaptor.capture());
+        assertThat(eventCaptor.getValue().sickNote()).isEqualTo(submittedSickNote);
     }
 
     @Test
