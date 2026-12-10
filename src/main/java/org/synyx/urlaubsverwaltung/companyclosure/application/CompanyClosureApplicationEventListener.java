@@ -125,21 +125,21 @@ class CompanyClosureApplicationEventListener {
 
     private void syncFromToday(Person person) {
         final LocalDate today = LocalDate.now(clock);
-        sync(person, today, today);
+        companyClosureApplicationService.syncPerson(person, today, today, today);
     }
 
     private void syncOwnApplication(Application application) {
         if (application.getCompanyClosureId() == null) {
-            sync(application.getPerson(), Year.now(clock).atDay(1), LocalDate.now(clock));
+            final LocalDate today = LocalDate.now(clock);
+            companyClosureApplicationService.syncPerson(application.getPerson(), Year.now(clock).atDay(1), today, today);
         }
     }
 
+    /**
+     * Of the occurrences started before the current year, a sick note only changes those it overlaps.
+     */
     private void syncSickNote(SickNote sickNote) {
         final LocalDate cancelFrom = min(of(LocalDate.now(clock), sickNote.getStartDate()));
-        sync(sickNote.getPerson(), Year.now(clock).atDay(1), cancelFrom);
-    }
-
-    private void sync(Person person, LocalDate createFrom, LocalDate cancelFrom) {
-        companyClosureApplicationService.syncPerson(person, createFrom, cancelFrom);
+        companyClosureApplicationService.syncPerson(sickNote.getPerson(), Year.now(clock).atDay(1), cancelFrom, sickNote.getEndDate());
     }
 }

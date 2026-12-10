@@ -70,7 +70,7 @@ class CompanyClosureApplicationEventListenerTest {
 
         sut.on(new PersonCreatedEvent(this, 1L, "Marlene Muster", "muster", null, true, Instant.now()));
 
-        verify(service).syncPerson(person, TODAY, TODAY);
+        verify(service).syncPerson(person, TODAY, TODAY, TODAY);
     }
 
     @Test
@@ -79,7 +79,7 @@ class CompanyClosureApplicationEventListenerTest {
 
         sut.on(PersonPermissionsChangedEvent.of(person, List.of(), List.of(Role.USER)));
 
-        verify(service).syncPerson(person, TODAY, TODAY);
+        verify(service).syncPerson(person, TODAY, TODAY, TODAY);
     }
 
     @Test
@@ -95,35 +95,35 @@ class CompanyClosureApplicationEventListenerTest {
 
         sut.on(WorkingTimeConfiguredEvent.of("muster", TODAY, List.of(1, 2), "GERMANY_BADEN_WUERTTEMBERG"));
 
-        verify(service).syncPerson(person, TODAY, TODAY);
+        verify(service).syncPerson(person, TODAY, TODAY, TODAY);
     }
 
     @Test
     void ownApplicationCancelledFillsGap() {
         sut.on(new ApplicationCancelledEvent(UUID.randomUUID(), Instant.now(), application(null)));
 
-        verify(service).syncPerson(person, JAN_1, TODAY);
+        verify(service).syncPerson(person, JAN_1, TODAY, TODAY);
     }
 
     @Test
     void ownApplicationRejectedFillsGap() {
         sut.on(new ApplicationRejectedEvent(UUID.randomUUID(), Instant.now(), application(null)));
 
-        verify(service).syncPerson(person, JAN_1, TODAY);
+        verify(service).syncPerson(person, JAN_1, TODAY, TODAY);
     }
 
     @Test
     void ownApplicationRevokedFillsGap() {
         sut.on(new ApplicationRevokedEvent(UUID.randomUUID(), Instant.now(), application(null)));
 
-        verify(service).syncPerson(person, JAN_1, TODAY);
+        verify(service).syncPerson(person, JAN_1, TODAY, TODAY);
     }
 
     @Test
     void ownApplicationUpdatedFillsGap() {
         sut.on(new ApplicationUpdatedEvent(UUID.randomUUID(), Instant.now(), application(null), person));
 
-        verify(service).syncPerson(person, JAN_1, TODAY);
+        verify(service).syncPerson(person, JAN_1, TODAY, TODAY);
     }
 
     @Test
@@ -137,14 +137,14 @@ class CompanyClosureApplicationEventListenerTest {
     void sickNoteCreatedShrinksClosureApplication() {
         sut.on(new SickNoteCreatedEvent(UUID.randomUUID(), Instant.now(), sickNote(LocalDate.of(2026, NOVEMBER, 30))));
 
-        verify(service).syncPerson(person, JAN_1, LocalDate.of(2026, NOVEMBER, 30));
+        verify(service).syncPerson(person, JAN_1, LocalDate.of(2026, NOVEMBER, 30), LocalDate.of(2026, DECEMBER, 2));
     }
 
     @Test
     void sickNoteInTheFutureCancelsFromToday() {
         sut.on(new SickNoteUpdatedEvent(UUID.randomUUID(), Instant.now(), sickNote(LocalDate.of(2026, DECEMBER, 20))));
 
-        verify(service).syncPerson(person, JAN_1, TODAY);
+        verify(service).syncPerson(person, JAN_1, TODAY, LocalDate.of(2026, DECEMBER, 22));
     }
 
     @Test
@@ -155,7 +155,7 @@ class CompanyClosureApplicationEventListenerTest {
         sut.on(new SickNoteCancelledEvent(UUID.randomUUID(), Instant.now(), sickNote));
         sut.on(new SickNoteToApplicationConvertedEvent(UUID.randomUUID(), Instant.now(), sickNote, application(null)));
 
-        verify(service, times(4)).syncPerson(person, JAN_1, LocalDate.of(2026, NOVEMBER, 30));
+        verify(service, times(4)).syncPerson(person, JAN_1, LocalDate.of(2026, NOVEMBER, 30), LocalDate.of(2026, DECEMBER, 2));
     }
 
     private Application application(Long companyClosureId) {
