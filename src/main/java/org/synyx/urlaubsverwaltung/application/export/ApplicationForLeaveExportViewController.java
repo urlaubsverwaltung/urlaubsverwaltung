@@ -35,7 +35,6 @@ import static java.lang.Integer.MAX_VALUE;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.temporal.TemporalAdjusters.lastDayOfYear;
 import static org.springframework.http.HttpStatus.OK;
-import static org.synyx.urlaubsverwaltung.security.SecurityRules.IS_PRIVILEGED_USER;
 
 @Controller
 @RequestMapping("/web/application")
@@ -60,7 +59,7 @@ class ApplicationForLeaveExportViewController implements HasLaunchpad {
         this.clock = clock;
     }
 
-    @PreAuthorize(IS_PRIVILEGED_USER)
+    @PreAuthorize("hasAnyAuthority('OFFICE', 'BOSS', 'DEPARTMENT_HEAD', 'SECOND_STAGE_AUTHORITY', 'ABSENCE_REPORT_VIEW')")
     @GetMapping(value = "/export")
     public ResponseEntity<ByteArrayResource> downloadCsvExport(
         @RequestParam(value = "from", defaultValue = "") String from,

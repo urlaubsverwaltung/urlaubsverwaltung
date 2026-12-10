@@ -63,7 +63,7 @@ class SickDaysStatisticsViewController {
         this.clock = clock;
     }
 
-    @PreAuthorize("hasAnyAuthority('OFFICE', 'SICK_NOTE_VIEW', 'DEPARTMENT_HEAD', 'SECOND_STAGE_AUTHORITY')")
+    @PreAuthorize("hasAnyAuthority('OFFICE', 'SICK_NOTE_VIEW', 'DEPARTMENT_HEAD', 'SECOND_STAGE_AUTHORITY', 'ABSENCE_REPORT_VIEW')")
     @GetMapping("/download")
     public ResponseEntity<ByteArrayResource> downloadCSV(
         @RequestParam(value = "from", defaultValue = "") String from,

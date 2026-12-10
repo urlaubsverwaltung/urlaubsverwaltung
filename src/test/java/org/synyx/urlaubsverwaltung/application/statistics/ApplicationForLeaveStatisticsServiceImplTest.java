@@ -69,7 +69,7 @@ class ApplicationForLeaveStatisticsServiceImplTest {
     class GetStatisticsSortedByPerson {
 
         @ParameterizedTest
-        @EnumSource(value = Role.class, names = {"BOSS", "OFFICE"})
+        @EnumSource(value = Role.class, names = {"BOSS", "OFFICE", "ABSENCE_REPORT_VIEW"})
         void ensureUsingAllActivePersonsForRequestingUserWithRole(Role role) {
 
             final LocalDate startDate = LocalDate.parse("2018-01-01");
@@ -370,7 +370,7 @@ class ApplicationForLeaveStatisticsServiceImplTest {
         }
 
         @ParameterizedTest
-        @EnumSource(value = Role.class, names = {"BOSS", "OFFICE"})
+        @EnumSource(value = Role.class, names = {"BOSS", "OFFICE", "ABSENCE_REPORT_VIEW"})
         void ensureAllActivePersonsAreRequestedWhenSortedByStatisticsAttributeByRole(Role role) {
 
             final LocalDate startDate = LocalDate.parse("2018-01-01");

@@ -33,6 +33,7 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doReturn;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.synyx.urlaubsverwaltung.person.Role.ABSENCE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.USER;
@@ -115,6 +116,36 @@ class SickDaysOverviewViewControllerSecurityIT extends SingleTenantTestContainer
             .param("from", dtf.format(now))
             .param("to", dtf.format(now.plusDays(1)))
         ).andExpect(status().isOk());
+    }
+
+    @Test
+    void ensureToHaveAccessToPeriodsSickNotesWithAbsenceReporting() throws Exception {
+
+        final Person person = new Person();
+        person.setId(1L);
+        person.setPermissions(List.of(USER, ABSENCE_REPORT_VIEW));
+        when(personService.getSignedInUser()).thenReturn(person);
+
+        final LocalDateTime now = LocalDateTime.now();
+        perform(get("/web/sickdays")
+            .with(oidcLogin().authorities(new SimpleGrantedAuthority("USER"), new SimpleGrantedAuthority("ABSENCE_REPORT_VIEW")))
+            .param("from", dtf.format(now))
+            .param("to", dtf.format(now.plusDays(1)))
+        ).andExpect(status().isOk());
+    }
+
+    @Test
+    void ensureBemFilterIsForbiddenForPersonsWithAbsenceReporting() throws Exception {
+
+        final Person person = new Person();
+        person.setId(1L);
+        person.setPermissions(List.of(USER, ABSENCE_REPORT_VIEW));
+        when(personService.getSignedInUser()).thenReturn(person);
+
+        perform(get("/web/sickdays")
+            .with(oidcLogin().authorities(new SimpleGrantedAuthority("USER"), new SimpleGrantedAuthority("ABSENCE_REPORT_VIEW")))
+            .param("bem", "true")
+        ).andExpect(status().isForbidden());
     }
 
     @Test

@@ -67,8 +67,8 @@ class ApplicationForLeaveExportServiceTest {
     }
 
     @ParameterizedTest
-    @EnumSource(value = Role.class, names = {"OFFICE", "BOSS"})
-    void getAllForOfficeOrBoss(Role role) {
+    @EnumSource(value = Role.class, names = {"OFFICE", "BOSS", "ABSENCE_REPORT_VIEW"})
+    void getAllForOfficeBossOrAbsenceReporting(Role role) {
 
         final Person person = new Person();
         person.setId(1L);
