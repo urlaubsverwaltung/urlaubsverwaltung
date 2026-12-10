@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.period.DayLength.MORNING;
@@ -49,55 +50,54 @@ final class CompanyVacationPlanner {
         final List<PlannedRun> runs = new ArrayList<>();
         boolean runOpen = false;
         int runOccurrenceYear = 0;
-        // non-work days directly before the date the closure closes in full, a run starting next takes them
-        PlannedRun nonWorkDays = null;
 
         for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
             final DayLength workDay = workDayLength.apply(date);
-            final DayLength covered = coveredDayLength.apply(date);
-            final PlannedRun last = runOpen ? runs.getLast() : null;
-
-            if (workDay == ZERO) {
-                // a non-work day keeps the run open
-                if (wantedDayLength(entry, date, FULL, covered, exceptedOccurrenceYears) != FULL) {
-                    nonWorkDays = null;
-                    continue;
-                }
-                final Long vacationTypeId = entry.vacationTypeIdOn(date).orElseThrow();
-                final int occurrenceYear = entry.occurrenceYear(date);
-                if (last != null && last.end().equals(date.minusDays(1)) && last.vacationTypeId().equals(vacationTypeId) && runOccurrenceYear == occurrenceYear) {
-                    runs.set(runs.size() - 1, new PlannedRun(last.start(), date, FULL, vacationTypeId));
-                } else if (nonWorkDays != null && nonWorkDays.vacationTypeId().equals(vacationTypeId) && entry.occurrenceYear(nonWorkDays.start()) == occurrenceYear) {
-                    nonWorkDays = new PlannedRun(nonWorkDays.start(), date, FULL, vacationTypeId);
-                } else {
-                    nonWorkDays = new PlannedRun(date, date, FULL, vacationTypeId);
-                }
-                continue;
-            }
-
-            final DayLength wanted = wantedDayLength(entry, date, workDay, covered, exceptedOccurrenceYears);
+            final DayLength wanted = workDay == ZERO ? ZERO : wantedDayLength(entry, date, workDay, coveredDayLength.apply(date), exceptedOccurrenceYears);
             if (wanted == ZERO) {
-                // an unwanted work day ends the run
-                runOpen = false;
-                nonWorkDays = null;
+                // a non-work day keeps the run open, an unwanted work day ends it
+                runOpen = runOpen && workDay == ZERO;
                 continue;
             }
 
             final Long vacationTypeId = entry.vacationTypeIdOn(date).orElseThrow();
             final int occurrenceYear = entry.occurrenceYear(date);
+            final PlannedRun last = runOpen ? runs.getLast() : null;
             if (last != null && last.dayLength() == wanted && last.vacationTypeId().equals(vacationTypeId) && runOccurrenceYear == occurrenceYear) {
                 runs.set(runs.size() - 1, new PlannedRun(last.start(), date, wanted, vacationTypeId));
             } else {
-                final boolean takesNonWorkDays = wanted == FULL && nonWorkDays != null && nonWorkDays.vacationTypeId().equals(vacationTypeId)
-                    && entry.occurrenceYear(nonWorkDays.start()) == occurrenceYear;
-                runs.add(new PlannedRun(takesNonWorkDays ? nonWorkDays.start() : date, date, wanted, vacationTypeId));
+                runs.add(new PlannedRun(date, date, wanted, vacationTypeId));
                 runOccurrenceYear = occurrenceYear;
             }
             runOpen = !wanted.isHalfDay();
-            nonWorkDays = null;
         }
 
-        return runs;
+        // a day has one type, and runs of one type and occurrence only apart by non-work days are one: widened runs do not overlap
+        final Predicate<LocalDate> closedNonWorkDay = date -> workDayLength.apply(date) == ZERO
+            && wantedDayLength(entry, date, FULL, coveredDayLength.apply(date), exceptedOccurrenceYears) == FULL;
+        return runs.stream()
+            .map(run -> run.dayLength() == FULL ? widened(run, entry, from, to, closedNonWorkDay) : run)
+            .toList();
+    }
+
+    /**
+     * @return the run with the closed non-work days of its type and occurrence directly before and after it
+     */
+    private static PlannedRun widened(PlannedRun run, CompanyClosureEntry entry, LocalDate from, LocalDate to,
+                                      Predicate<LocalDate> closedNonWorkDay) {
+        final int occurrenceYear = entry.occurrenceYear(run.start());
+        final Predicate<LocalDate> belongs = date -> closedNonWorkDay.test(date)
+            && run.vacationTypeId().equals(entry.vacationTypeIdOn(date).orElseThrow()) && entry.occurrenceYear(date) == occurrenceYear;
+
+        LocalDate start = run.start();
+        while (start.isAfter(from) && belongs.test(start.minusDays(1))) {
+            start = start.minusDays(1);
+        }
+        LocalDate end = run.end();
+        while (end.isBefore(to) && belongs.test(end.plusDays(1))) {
+            end = end.plusDays(1);
+        }
+        return new PlannedRun(start, end, FULL, run.vacationTypeId());
     }
 
     /**

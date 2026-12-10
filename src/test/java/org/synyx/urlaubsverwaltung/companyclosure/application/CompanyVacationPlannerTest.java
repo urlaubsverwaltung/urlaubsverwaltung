@@ -112,6 +112,21 @@ class CompanyVacationPlannerTest {
     }
 
     @Test
+    void typeChangedOnWeekendGivesItsNonWorkDaysToTheNextRun() {
+        final CompanyClosurePeriod period = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 24), MonthDay.of(DECEMBER, 31));
+        final CompanyClosureVersion type42 = new CompanyClosureVersion(period, FULL, null, 42L);
+        final CompanyClosureVersion type43 = new CompanyClosureVersion(period, FULL, DEC_26, 43L);
+        final CompanyClosureEntry entry = new CompanyClosureEntry(1L, locale -> "name", Map.of(), List.of(type42, type43));
+
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry, DEC_24, DEC_31, FULL_WORKING_TIME, NOTHING_COVERED, Set.of());
+
+        assertThat(runs).containsExactly(
+            new PlannedRun(DEC_24, DEC_25, FULL, 42L),
+            new PlannedRun(DEC_26, DEC_31, FULL, 43L)
+        );
+    }
+
+    @Test
     void ownFullDayInsideSplitsRun() {
         final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, CompanyVacationPlannerTest::fullDayCoveredOnDec30, Set.of());
 
