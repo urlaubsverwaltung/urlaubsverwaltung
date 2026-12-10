@@ -17,7 +17,8 @@ public enum RoleDTO {
     SICK_NOTE_ADD,
     SICK_NOTE_EDIT,
     SICK_NOTE_CANCEL,
-    SICK_NOTE_COMMENT;
+    SICK_NOTE_COMMENT,
+    ABSENCE_REPORT_VIEW;
 
     public Role toRole() {
         return Role.valueOf(this.name());

@@ -9,5 +9,6 @@ public enum PersonPermissionsRoleDto {
     OFFICE,
     INACTIVE,
     APPLICATION_ADD_CANCEL_EDIT,
-    SICK_NOTE_VIEW_ADD_EDIT
+    SICK_NOTE_VIEW_ADD_EDIT,
+    ABSENCE_REPORT_VIEW
 }
