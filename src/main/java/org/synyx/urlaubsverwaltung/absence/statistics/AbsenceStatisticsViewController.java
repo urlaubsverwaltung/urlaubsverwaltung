@@ -71,7 +71,7 @@ class AbsenceStatisticsViewController implements HasLaunchpad, HasPersonSearch {
         return personSearchUiFragmentSupplier;
     }
 
-    @PreAuthorize("hasAnyAuthority('OFFICE', 'BOSS', 'DEPARTMENT_HEAD', 'SECOND_STAGE_AUTHORITY')")
+    @PreAuthorize("hasAnyAuthority('OFFICE', 'BOSS', 'DEPARTMENT_HEAD', 'SECOND_STAGE_AUTHORITY', 'ABSENCE_REPORT_VIEW')")
     @GetMapping
     public String absenceStatistics(@RequestParam(value = "year", required = false) Optional<Year> userRequestedYear,
                                      Locale locale, Model model) {

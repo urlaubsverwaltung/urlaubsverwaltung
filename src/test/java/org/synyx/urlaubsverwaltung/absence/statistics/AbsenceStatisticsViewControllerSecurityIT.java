@@ -93,7 +93,7 @@ class AbsenceStatisticsViewControllerSecurityIT extends SingleTenantTestContaine
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"OFFICE", "BOSS", "DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY"})
+    @ValueSource(strings = {"OFFICE", "BOSS", "DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "ABSENCE_REPORT_VIEW"})
     void ensureAccessForPermittedRoles(final String role) throws Exception {
 
         final Person person = new Person("user", "Reichenbach", "Marie", "person@example.org");

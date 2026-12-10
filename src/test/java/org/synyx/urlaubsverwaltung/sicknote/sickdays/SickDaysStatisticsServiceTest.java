@@ -48,6 +48,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
 import static org.synyx.urlaubsverwaltung.person.Role.DEPARTMENT_HEAD;
+import static org.synyx.urlaubsverwaltung.person.Role.ABSENCE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.SECOND_STAGE_AUTHORITY;
 import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_VIEW;
@@ -241,6 +242,43 @@ class SickDaysStatisticsServiceTest {
 
         assertThat(allSicknotesPage.getContent()).hasSize(1);
         assertThat(allSicknotesPage.getContent().getFirst()).satisfies(statistics -> assertThat(statistics.getSickNotes()).isEmpty());
+    }
+
+    @Test
+    void ensureCreatesSickNoteDetailedStatisticsWithAbsenceReporting() {
+
+        final LocalDate startDate = LocalDate.parse("2022-01-01");
+        final LocalDate endDate = LocalDate.parse("2022-12-31");
+
+        final Person reporter = new Person();
+        reporter.setId(41L);
+        reporter.setPermissions(List.of(USER, ABSENCE_REPORT_VIEW));
+
+        final Person member = new Person();
+        member.setId(42L);
+        member.setPermissions(List.of(USER));
+        member.setFirstName("Marlene");
+        member.setLastName("Muster");
+
+        final SickNote sickNote = SickNote.builder()
+            .person(member)
+            .startDate(startDate.plusDays(5))
+            .endDate(startDate.plusDays(6))
+            .build();
+
+        when(sickNoteService.getForStatesAndPerson(List.of(ACTIVE), List.of(member), startDate, endDate))
+            .thenReturn(List.of(sickNote));
+
+        final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
+        when(reportingPersonService.getSickNoteReportingPersons(reporter, new DateRange(startDate, endDate), personPageRequest, "")).thenReturn(new PageImpl<>(List.of(member)));
+
+        final PageableSearchQuery pageableSearchQuery = new PageableSearchQuery(PageRequest.of(0, 10, Sort.by("person.firstName")), "");
+        final Page<SickDaysDetailedStatistics> allSicknotesPage = sut.getAll(reporter, startDate, endDate, pageableSearchQuery);
+
+        assertThat(allSicknotesPage.getContent()).singleElement().satisfies(actual -> {
+            assertThat(actual.getPerson()).isEqualTo(member);
+            assertThat(actual.getSickNotes()).containsExactly(sickNote);
+        });
     }
 
     @Test
