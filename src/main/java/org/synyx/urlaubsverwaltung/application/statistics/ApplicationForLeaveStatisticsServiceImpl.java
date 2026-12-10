@@ -7,18 +7,18 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.util.Assert;
+import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.application.application.Application;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationService;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
-import org.synyx.urlaubsverwaltung.department.DepartmentService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
-import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.basedata.PersonBasedata;
 import org.synyx.urlaubsverwaltung.person.basedata.PersonBasedataService;
 import org.synyx.urlaubsverwaltung.search.SortComparator;
+import org.synyx.urlaubsverwaltung.reporting.ReportingPersonService;
 import org.synyx.urlaubsverwaltung.web.FilterPeriod;
 
 import java.time.LocalDate;
@@ -38,25 +38,22 @@ import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 @Service
 public class ApplicationForLeaveStatisticsServiceImpl implements ApplicationForLeaveStatisticsService {
 
-    private final PersonService personService;
+    private final ReportingPersonService reportingPersonService;
     private final PersonBasedataService personBasedataService;
-    private final DepartmentService departmentService;
     private final ApplicationService applicationService;
     private final ApplicationForLeaveStatisticsBuilder applicationForLeaveStatisticsBuilder;
     private final VacationTypeService vacationTypeService;
 
     @Autowired
     ApplicationForLeaveStatisticsServiceImpl(
-        PersonService personService,
+        ReportingPersonService reportingPersonService,
         PersonBasedataService personBasedataService,
-        DepartmentService departmentService,
         ApplicationService applicationService,
         ApplicationForLeaveStatisticsBuilder applicationForLeaveStatisticsBuilder,
         VacationTypeService vacationTypeService
     ) {
-        this.personService = personService;
+        this.reportingPersonService = reportingPersonService;
         this.personBasedataService = personBasedataService;
-        this.departmentService = departmentService;
         this.applicationService = applicationService;
         this.applicationForLeaveStatisticsBuilder = applicationForLeaveStatisticsBuilder;
         this.vacationTypeService = vacationTypeService;
@@ -73,7 +70,7 @@ public class ApplicationForLeaveStatisticsServiceImpl implements ApplicationForL
      */
     Page<ApplicationForLeaveStatistics> getStatisticsSortedByPerson(Person person, FilterPeriod filterPeriod, PersonPageRequest personPageable, String query) {
 
-        final Page<Person> personPage = getAllRelevantPersons(person, personPageable, query);
+        final Page<Person> personPage = getAllRelevantPersons(person, filterPeriod, personPageable, query);
         final List<VacationType<?>> vacationTypes = vacationTypeService.getActiveVacationTypes();
 
         final Iterable<ApplicationForLeaveStatistics> statistics =
@@ -109,7 +106,7 @@ public class ApplicationForLeaveStatisticsServiceImpl implements ApplicationForL
             getApplicationsOfInterest(period.startDate(), period.endDate(), query);
 
         // fetch all allowed persons, there may be persons without applications
-        final List<Person> persons = getAllRelevantPersons(person, PersonPageRequest.unpaged(), query).getContent();
+        final List<Person> persons = getAllRelevantPersons(person, period, PersonPageRequest.unpaged(), query).getContent();
 
         final Collection<ApplicationForLeaveStatistics> allStatistics =
             getStatistics(period, persons, vacationTypes, allApplications);
@@ -175,14 +172,11 @@ public class ApplicationForLeaveStatisticsServiceImpl implements ApplicationForL
             from.with(firstDayOfYear()), from.with(lastDayOfYear()), activeStatuses(), personQuery);
     }
 
-    private Page<Person> getAllRelevantPersons(Person person, PersonPageRequest pageRequest, String query) {
+    private Page<Person> getAllRelevantPersons(Person person, FilterPeriod filterPeriod, PersonPageRequest pageRequest, String query) {
 
-        if (person.hasRole(OFFICE) || person.hasRole(BOSS)) {
-            return personService.getActivePersons(pageRequest, query);
-        }
-
-        if (person.isDepartmentPrivileged()) {
-            return departmentService.getManagedActiveMembersOfPerson(person, pageRequest, query);
+        if (person.hasRole(OFFICE) || person.hasRole(BOSS) || person.isDepartmentPrivileged()) {
+            final DateRange period = new DateRange(filterPeriod.startDate(), filterPeriod.endDate());
+            return reportingPersonService.getAbsenceReportingPersons(person, period, pageRequest, query);
         }
 
         return new PageImpl<>(List.of(person), pageRequest.toPageable(), 1);
