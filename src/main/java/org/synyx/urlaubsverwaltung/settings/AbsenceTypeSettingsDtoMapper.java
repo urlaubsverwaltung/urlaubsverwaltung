@@ -5,8 +5,11 @@ import org.synyx.urlaubsverwaltung.application.vacationtype.ProvidedVacationType
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeLabel;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+
+import static org.synyx.urlaubsverwaltung.settings.SupportedLanguages.compareSupportedLanguageLocale;
 
 public final class AbsenceTypeSettingsDtoMapper {
 
@@ -52,10 +55,18 @@ public final class AbsenceTypeSettingsDtoMapper {
     private static List<AbsenceTypeSettingsItemLabelDto> vacationTypeLabelDtos(VacationType<?> vacationType) {
         // setting label is only supported by CustomVacationType for now
         if (vacationType instanceof CustomVacationType customVacationType) {
-            return customVacationType.labels()
+            final List<AbsenceTypeSettingsItemLabelDto> labels = new ArrayList<>(customVacationType.labels()
                 .stream()
                 .map(AbsenceTypeSettingsDtoMapper::absenceTypeSettingsItemLabelDto)
-                .toList();
+                .toList());
+            for (SupportedLanguages language : SupportedLanguages.values()) {
+                final Locale locale = language.getLocale();
+                if (labels.stream().noneMatch(label -> label.getLocale().equals(locale))) {
+                    labels.add(new AbsenceTypeSettingsItemLabelDto(locale, ""));
+                }
+            }
+            labels.sort((first, second) -> compareSupportedLanguageLocale(first.getLocale(), second.getLocale()));
+            return labels;
         }
         return List.of();
     }

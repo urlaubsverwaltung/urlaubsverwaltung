@@ -13,6 +13,8 @@
         th:data-message-nothing-found="#{person-search.nothing-found}"
         th:data-message-results-one="#{person-search.results-found.one}"
         th:data-message-results-other="#{person-search.results-found.other}"
+        th:data-message-results-two="${#messages.msgOrNull('person-search.results-found.two')}"
+        th:data-message-results-few="${#messages.msgOrNull('person-search.results-found.few')}"
       >
         <!-- use relative action (URL) since this form is used on different pages which all allow searching for users -->
         <form

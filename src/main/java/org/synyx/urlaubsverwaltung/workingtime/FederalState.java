@@ -92,6 +92,8 @@ public enum FederalState {
 
     CROATIA("hr"),
 
+    SLOVENIA("si"),
+
     SPAIN_ANDALUCIA("es", "an"),
     SPAIN_ARAGON("es", "ar"),
     SPAIN_CEUTA("es", "ce"),

@@ -20,6 +20,9 @@ function loadLocale() {
     case "el": {
       return import("date-fns/locale/el").then(({ el }) => setLocale(el));
     }
+    case "sl": {
+      return import("date-fns/locale/sl").then(({ sl }) => setLocale(sl));
+    }
     default: {
       return Promise.resolve();
     }

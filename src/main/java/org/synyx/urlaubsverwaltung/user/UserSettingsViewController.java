@@ -109,7 +109,9 @@ class UserSettingsViewController implements HasLaunchpad, HasPersonSearch {
     }
 
     private LocaleDto toLocaleDto(Locale locale) {
-        final boolean displayNameOverflow = SupportedLocale.GERMAN_AUSTRIA.getLocale().equals(locale);
+        // these names are too long for the tile and get truncated, so they need space next to the radio button
+        final boolean displayNameOverflow = SupportedLocale.GERMAN_AUSTRIA.getLocale().equals(locale)
+            || SupportedLocale.SLOVENIAN.getLocale().equals(locale);
         final String displayName = i18n(locale, "locale");
         return new LocaleDto(locale, displayName, displayNameOverflow);
     }
