@@ -12,21 +12,21 @@ import org.springframework.context.support.StaticMessageSource;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Sort;
+import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.application.application.Application;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationService;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationStatus;
 import org.synyx.urlaubsverwaltung.application.vacationtype.ProvidedVacationType;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
-import org.synyx.urlaubsverwaltung.department.DepartmentService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
-import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.PersonSortProperty;
 import org.synyx.urlaubsverwaltung.person.Role;
 import org.synyx.urlaubsverwaltung.person.basedata.PersonBasedata;
 import org.synyx.urlaubsverwaltung.person.basedata.PersonBasedataService;
+import org.synyx.urlaubsverwaltung.reporting.ReportingPersonService;
 import org.synyx.urlaubsverwaltung.web.FilterPeriod;
 
 import java.math.BigDecimal;
@@ -49,11 +49,9 @@ class ApplicationForLeaveStatisticsServiceImplTest {
     private ApplicationForLeaveStatisticsServiceImpl sut;
 
     @Mock
-    private PersonService personService;
+    private ReportingPersonService reportingPersonService;
     @Mock
     private PersonBasedataService personBasedataService;
-    @Mock
-    private DepartmentService departmentService;
     @Mock
     private ApplicationService applicationService;
     @Mock
@@ -63,8 +61,8 @@ class ApplicationForLeaveStatisticsServiceImplTest {
 
     @BeforeEach
     void setUp() {
-        sut = new ApplicationForLeaveStatisticsServiceImpl(personService, personBasedataService, departmentService,
-            applicationService, applicationForLeaveStatisticsBuilder, vacationTypeService);
+        sut = new ApplicationForLeaveStatisticsServiceImpl(reportingPersonService, personBasedataService, applicationService,
+            applicationForLeaveStatisticsBuilder, vacationTypeService);
     }
 
     @Nested
@@ -87,7 +85,7 @@ class ApplicationForLeaveStatisticsServiceImplTest {
             person.setPermissions(List.of(USER));
 
             final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-            when(personService.getActivePersons(personPageRequest, "")).thenReturn(new PageImpl<>(List.of(person)));
+            when(reportingPersonService.getAbsenceReportingPersons(personRequestingStatistics, new DateRange(startDate, endDate), personPageRequest, "")).thenReturn(new PageImpl<>(List.of(person)));
 
             final VacationType<?> vacationType = ProvidedVacationType.builder(new StaticMessageSource()).build();
             final List<VacationType<?>> activeVacationTypes = List.of(vacationType);
@@ -122,7 +120,7 @@ class ApplicationForLeaveStatisticsServiceImplTest {
             member.setPermissions(List.of(USER));
 
             final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-            when(departmentService.getManagedActiveMembersOfPerson(personRequestingStatistics, personPageRequest, ""))
+            when(reportingPersonService.getAbsenceReportingPersons(personRequestingStatistics, new DateRange(startDate, endDate), personPageRequest, ""))
                 .thenReturn(new PageImpl<>(List.of(member)));
 
             final VacationType<?> vacationType = ProvidedVacationType.builder(new StaticMessageSource()).build();
@@ -167,7 +165,7 @@ class ApplicationForLeaveStatisticsServiceImplTest {
             brunhilde.setFirstName("Brunhilde");
 
             final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-            when(personService.getActivePersons(personPageRequest, ""))
+            when(reportingPersonService.getAbsenceReportingPersons(officePerson, new DateRange(startDate, endDate), personPageRequest, ""))
                 // return sorted list (sorted based on pageRequest)
                 .thenReturn(new PageImpl<>(List.of(anja, anne, brunhilde)));
 
@@ -232,7 +230,7 @@ class ApplicationForLeaveStatisticsServiceImplTest {
             person.setPermissions(List.of(USER));
 
             final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-            when(personService.getActivePersons(personPageRequest, "")).thenReturn(new PageImpl<>(List.of(person)));
+            when(reportingPersonService.getAbsenceReportingPersons(office, new DateRange(startDate, endDate), personPageRequest, "")).thenReturn(new PageImpl<>(List.of(person)));
 
             final PersonBasedata personBasedata = new PersonBasedata(new PersonId(2L), "42", "additional information");
             when(personBasedataService.getBasedataByPersonId(List.of(2L))).thenReturn(Map.of(new PersonId(2L), personBasedata));
@@ -269,7 +267,7 @@ class ApplicationForLeaveStatisticsServiceImplTest {
             person.setPermissions(List.of(USER));
 
             final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by(PersonSortProperty.FIRST_NAME_KEY));
-            when(personService.getActivePersons(personPageRequest, "")).thenReturn(new PageImpl<>(List.of(person)));
+            when(reportingPersonService.getAbsenceReportingPersons(office, new DateRange(startDate, endDate), personPageRequest, "")).thenReturn(new PageImpl<>(List.of(person)));
 
             final PersonBasedata personBasedata = new PersonBasedata(new PersonId(2L), "42", "additional information");
             when(personBasedataService.getBasedataByPersonId(List.of(2L))).thenReturn(Map.of(new PersonId(2L), personBasedata));
@@ -314,7 +312,7 @@ class ApplicationForLeaveStatisticsServiceImplTest {
             withoutStatistics.setPermissions(List.of(USER));
 
             final List<Person> persons = List.of(office, withoutStatistics);
-            when(personService.getActivePersons(any(PersonPageRequest.PersonPageRequestUnpaged.class), eq("")))
+            when(reportingPersonService.getAbsenceReportingPersons(eq(office), eq(new DateRange(startDate, endDate)), any(PersonPageRequest.PersonPageRequestUnpaged.class), eq("")))
                 .thenReturn(new PageImpl<>(persons));
 
             final List<VacationType<?>> vacationTypes = List.of(ProvidedVacationType.builder(new StaticMessageSource()).build());
@@ -350,7 +348,7 @@ class ApplicationForLeaveStatisticsServiceImplTest {
             office.setId(1L);
             office.setPermissions(List.of(USER, OFFICE));
 
-            when(personService.getActivePersons(any(PersonPageRequest.PersonPageRequestUnpaged.class), eq("")))
+            when(reportingPersonService.getAbsenceReportingPersons(eq(office), eq(new DateRange(startDate, endDate)), any(PersonPageRequest.PersonPageRequestUnpaged.class), eq("")))
                 .thenReturn(new PageImpl<>(List.of(office)));
 
             final List<VacationType<?>> vacationTypes = List.of(ProvidedVacationType.builder(new StaticMessageSource()).build());
@@ -387,7 +385,7 @@ class ApplicationForLeaveStatisticsServiceImplTest {
             anyPerson.setId(2L);
             anyPerson.setPermissions(List.of(USER));
 
-            when(personService.getActivePersons(any(PersonPageRequest.PersonPageRequestUnpaged.class), eq("")))
+            when(reportingPersonService.getAbsenceReportingPersons(eq(personWithRole), eq(new DateRange(startDate, endDate)), any(PersonPageRequest.PersonPageRequestUnpaged.class), eq("")))
                 .thenReturn(new PageImpl<>(List.of(anyPerson)));
 
             final VacationType<?> vacationType = ProvidedVacationType.builder(new StaticMessageSource()).build();
@@ -432,7 +430,7 @@ class ApplicationForLeaveStatisticsServiceImplTest {
             departmentMemberTwo.setPermissions(List.of(USER));
             departmentMemberTwo.setFirstName("Bernd");
 
-            when(departmentService.getManagedActiveMembersOfPerson(eq(departmentManagement), any(PersonPageRequest.PersonPageRequestUnpaged.class), eq("")))
+            when(reportingPersonService.getAbsenceReportingPersons(eq(departmentManagement), eq(new DateRange(startDate, endDate)), any(PersonPageRequest.PersonPageRequestUnpaged.class), eq("")))
                 // note different sorting of persons to requested statistics sorting
                 // departmentMember must be second in the expected result
                 .thenReturn(new PageImpl<>(List.of(departmentMember, departmentMemberTwo)));
