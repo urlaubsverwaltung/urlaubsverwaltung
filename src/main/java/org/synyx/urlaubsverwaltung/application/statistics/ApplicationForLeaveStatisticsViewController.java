@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.synyx.urlaubsverwaltung.csv.CsvExportLog;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
 import org.synyx.urlaubsverwaltung.csv.CSVFile;
 import org.synyx.urlaubsverwaltung.person.Person;
@@ -73,6 +74,7 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
     private final PersonService personService;
     private final ApplicationForLeaveStatisticsServiceImpl applicationForLeaveStatisticsService;
     private final ApplicationForLeaveStatisticsCsvExportService applicationForLeaveStatisticsCsvExportService;
+    private final CsvExportLog csvExportLog;
     private final VacationTypeService vacationTypeService;
     private final DateFormatAware dateFormatAware;
     private final PersonSearchUiFragmentSupplier personSearchTemplateSupplier;
@@ -83,13 +85,14 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
     ApplicationForLeaveStatisticsViewController(
         PersonService personService, ApplicationForLeaveStatisticsServiceImpl applicationForLeaveStatisticsService,
         ApplicationForLeaveStatisticsCsvExportService applicationForLeaveStatisticsCsvExportService,
-        VacationTypeService vacationTypeService, DateFormatAware dateFormatAware,
+        CsvExportLog csvExportLog, VacationTypeService vacationTypeService, DateFormatAware dateFormatAware,
         PersonSearchUiFragmentSupplier personSearchTemplateSupplier,
         DataWebProperties dataWebProperties, MessageSource messageSource, Clock clock
     ) {
         this.personService = personService;
         this.applicationForLeaveStatisticsService = applicationForLeaveStatisticsService;
         this.applicationForLeaveStatisticsCsvExportService = applicationForLeaveStatisticsCsvExportService;
+        this.csvExportLog = csvExportLog;
         this.vacationTypeService = vacationTypeService;
         this.dateFormatAware = dateFormatAware;
         this.personSearchTemplateSupplier = personSearchTemplateSupplier;
@@ -206,6 +209,7 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
         final List<ApplicationForLeaveStatistics> statistics = statisticsPage.getContent();
 
         final CSVFile csvFile = applicationForLeaveStatisticsCsvExportService.generateCSV(period, locale, statistics);
+        csvExportLog.downloaded("application-statistics", signedInUser, period, statistics.size());
 
         final HttpHeaders headers = new HttpHeaders();
         headers.setContentType(new MediaType("text", "csv", UTF_8));

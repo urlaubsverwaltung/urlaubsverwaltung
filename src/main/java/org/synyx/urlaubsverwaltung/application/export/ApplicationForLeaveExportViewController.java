@@ -17,6 +17,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.synyx.urlaubsverwaltung.csv.CsvExportLog;
 import org.synyx.urlaubsverwaltung.csv.CSVFile;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
@@ -43,18 +44,21 @@ class ApplicationForLeaveExportViewController implements HasLaunchpad {
     private final PersonService personService;
     private final ApplicationForLeaveExportService applicationForLeaveExportService;
     private final ApplicationForLeaveCsvExportService applicationForLeaveCsvExportService;
+    private final CsvExportLog csvExportLog;
     private final DateFormatAware dateFormatAware;
     private final Clock clock;
 
     @Autowired
     ApplicationForLeaveExportViewController(
         PersonService personService, ApplicationForLeaveExportService applicationForLeaveExportService,
-        ApplicationForLeaveCsvExportService applicationForLeaveCsvExportService, DateFormatAware dateFormatAware,
+        ApplicationForLeaveCsvExportService applicationForLeaveCsvExportService, CsvExportLog csvExportLog,
+        DateFormatAware dateFormatAware,
         Clock clock) {
 
         this.personService = personService;
         this.applicationForLeaveExportService = applicationForLeaveExportService;
         this.applicationForLeaveCsvExportService = applicationForLeaveCsvExportService;
+        this.csvExportLog = csvExportLog;
         this.dateFormatAware = dateFormatAware;
         this.clock = clock;
     }
@@ -85,6 +89,7 @@ class ApplicationForLeaveExportViewController implements HasLaunchpad {
         final Page<ApplicationForLeaveExport> exportPage = applicationForLeaveExportService.getAll(signedInUser, period.startDate(), period.endDate(), pageableSearchQuery);
         final List<ApplicationForLeaveExport> export = exportPage.getContent();
         final CSVFile csvFile = applicationForLeaveCsvExportService.generateCSV(period, locale, export);
+        csvExportLog.downloaded("absences", signedInUser, period, export.size());
 
         final HttpHeaders headers = new HttpHeaders();
         headers.setContentType(new MediaType("text", "csv", UTF_8));

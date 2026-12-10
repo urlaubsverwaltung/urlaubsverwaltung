@@ -1,5 +1,6 @@
 package org.synyx.urlaubsverwaltung.sicknote.sickdays;
 
+import org.synyx.urlaubsverwaltung.csv.CsvExportLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+import static org.mockito.Mockito.verify;
 import static java.util.Locale.JAPANESE;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -48,11 +50,13 @@ class SickDaysStatisticsViewControllerTest {
     private SickDaysDetailedStatisticsCsvExportService sickDaysDetailedStatisticsCsvExportService;
     @Mock
     private DateFormatAware dateFormatAware;
+    @Mock
+    private CsvExportLog csvExportLog;
 
     @BeforeEach
     void setUp() {
         sut = new SickDaysStatisticsViewController(sickDaysStatisticsService, sickDaysDetailedStatisticsCsvExportService,
-            personService, dateFormatAware, clock);
+            csvExportLog, personService, dateFormatAware, clock);
     }
 
     @Test
@@ -90,6 +94,8 @@ class SickDaysStatisticsViewControllerTest {
         )
             .andExpect(header().string("Content-disposition", "attachment; filename=\"filename.csv\"; filename*=UTF-8''filename.csv"))
             .andExpect(header().string("Content-Type", "text/csv;charset=UTF-8"));
+
+        verify(csvExportLog).downloaded("sickdays", signedInUser, filterPeriod, 0);
     }
 
     @Test

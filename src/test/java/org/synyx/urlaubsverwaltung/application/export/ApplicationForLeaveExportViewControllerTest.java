@@ -1,5 +1,6 @@
 package org.synyx.urlaubsverwaltung.application.export;
 
+import org.synyx.urlaubsverwaltung.csv.CsvExportLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -34,6 +35,8 @@ import java.util.Optional;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
+import static org.mockito.Mockito.verifyNoInteractions;
+import static org.mockito.Mockito.verify;
 import static java.math.BigDecimal.TEN;
 import static java.time.Month.AUGUST;
 import static java.time.Month.JANUARY;
@@ -59,13 +62,15 @@ class ApplicationForLeaveExportViewControllerTest {
     private ApplicationForLeaveCsvExportService applicationForLeaveCsvExportService;
     @Mock
     private DateFormatAware dateFormatAware;
+    @Mock
+    private CsvExportLog csvExportLog;
 
     private static final Clock clock = Clock.systemUTC();
 
     @BeforeEach
     void setUp() {
         sut = new ApplicationForLeaveExportViewController(personService, applicationForLeaveExportService,
-            applicationForLeaveCsvExportService, dateFormatAware, clock);
+            applicationForLeaveCsvExportService, csvExportLog, dateFormatAware, clock);
     }
 
     @Test
@@ -83,6 +88,8 @@ class ApplicationForLeaveExportViewControllerTest {
                 .param("to", "01.01.2023")
         )
             .andExpect(status().isBadRequest());
+
+        verifyNoInteractions(csvExportLog);
     }
 
     @Test
@@ -132,6 +139,8 @@ class ApplicationForLeaveExportViewControllerTest {
             .param("to", "01.08.2019"))
             .andExpect(status().isOk())
             .andExpect(content().string("csv-resource"));
+
+        verify(csvExportLog).downloaded("absences", signedInUser, filterPeriod, 1);
     }
 
     @Test

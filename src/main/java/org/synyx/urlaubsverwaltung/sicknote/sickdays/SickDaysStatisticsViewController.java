@@ -16,6 +16,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.synyx.urlaubsverwaltung.csv.CsvExportLog;
 import org.synyx.urlaubsverwaltung.csv.CSVFile;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
@@ -44,6 +45,7 @@ class SickDaysStatisticsViewController {
 
     private final SickDaysStatisticsService sickDaysStatisticsService;
     private final SickDaysDetailedStatisticsCsvExportService sickDaysDetailedStatisticsCsvExportService;
+    private final CsvExportLog csvExportLog;
     private final PersonService personService;
     private final DateFormatAware dateFormatAware;
     private final Clock clock;
@@ -52,12 +54,14 @@ class SickDaysStatisticsViewController {
     SickDaysStatisticsViewController(
         SickDaysStatisticsService sickDaysStatisticsService,
         SickDaysDetailedStatisticsCsvExportService sickDaysDetailedStatisticsCsvExportService,
+        CsvExportLog csvExportLog,
         PersonService personService,
         DateFormatAware dateFormatAware,
         Clock clock
     ) {
         this.sickDaysStatisticsService = sickDaysStatisticsService;
         this.sickDaysDetailedStatisticsCsvExportService = sickDaysDetailedStatisticsCsvExportService;
+        this.csvExportLog = csvExportLog;
         this.personService = personService;
         this.dateFormatAware = dateFormatAware;
         this.clock = clock;
@@ -90,6 +94,7 @@ class SickDaysStatisticsViewController {
             sickDaysStatisticsService.getAll(signedInUser, period.startDate(), period.endDate(), pageableSearchQuery);
 
         final CSVFile csvFile = sickDaysDetailedStatisticsCsvExportService.generateCSV(period, locale, sickDaysStatisticsPage.getContent());
+        csvExportLog.downloaded("sickdays", signedInUser, period, sickDaysStatisticsPage.getContent().size());
 
         final HttpHeaders headers = new HttpHeaders();
         headers.setContentType(new MediaType("text", "csv", UTF_8));
