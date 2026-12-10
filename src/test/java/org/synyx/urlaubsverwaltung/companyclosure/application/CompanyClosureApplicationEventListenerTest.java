@@ -10,12 +10,6 @@ import org.synyx.urlaubsverwaltung.application.application.ApplicationCancelledE
 import org.synyx.urlaubsverwaltung.application.application.ApplicationRejectedEvent;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationRevokedEvent;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationUpdatedEvent;
-import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
-import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeUpdatedEvent;
-import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
-import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
-import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
-import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonCreatedEvent;
 import org.synyx.urlaubsverwaltung.person.PersonPermissionsChangedEvent;
@@ -33,17 +27,14 @@ import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeConfiguredEvent;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.MonthDay;
 import java.time.ZoneId;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
 import static java.time.Month.NOVEMBER;
-import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -60,8 +51,6 @@ class CompanyClosureApplicationEventListenerTest {
     @Mock
     private CompanyClosureApplicationService service;
     @Mock
-    private CompanyClosureService companyClosureService;
-    @Mock
     private PersonService personService;
 
     private CompanyClosureApplicationEventListener sut;
@@ -70,7 +59,7 @@ class CompanyClosureApplicationEventListenerTest {
     @BeforeEach
     void setUp() {
         final Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.of("UTC")).toInstant(), ZoneId.of("UTC"));
-        sut = new CompanyClosureApplicationEventListener(service, companyClosureService, personService, clock);
+        sut = new CompanyClosureApplicationEventListener(service, personService, clock);
         person = new Person("muster", "Muster", "Marlene", "marlene@example.org");
         person.setId(1L);
     }
@@ -167,36 +156,6 @@ class CompanyClosureApplicationEventListenerTest {
         sut.on(new SickNoteToApplicationConvertedEvent(UUID.randomUUID(), Instant.now(), sickNote, application(null)));
 
         verify(service, times(4)).syncPerson(person, JAN_1, LocalDate.of(2026, NOVEMBER, 30));
-    }
-
-    @Test
-    void vacationTypeUpdatedSyncsAllWhenAnEntryUsesIt() {
-        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry(7L)));
-
-        sut.on(VacationTypeUpdatedEvent.of(vacationType(7L)));
-
-        verify(service).syncAll();
-    }
-
-    @Test
-    void vacationTypeUpdatedOfUnusedTypeTriggersNothing() {
-        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(entry(7L), entry(null)));
-
-        sut.on(VacationTypeUpdatedEvent.of(vacationType(8L)));
-
-        verifyNoInteractions(service);
-    }
-
-    private static VacationType<?> vacationType(Long id) {
-        final VacationType<?> type = mock(VacationType.class);
-        when(type.getId()).thenReturn(id);
-        return type;
-    }
-
-    private static CompanyClosureEntry entry(Long vacationTypeId) {
-        final CompanyClosureVersion version = new CompanyClosureVersion(
-            new CompanyClosurePeriod(MonthDay.of(DECEMBER, 24), MonthDay.of(DECEMBER, 26)), FULL, null, vacationTypeId);
-        return new CompanyClosureEntry(1L, locale -> "Weihnachten", Map.of(), List.of(version));
     }
 
     private Application application(Long companyClosureId) {
