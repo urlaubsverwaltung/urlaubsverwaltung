@@ -1,5 +1,6 @@
 package org.synyx.urlaubsverwaltung.application.statistics;
 
+import org.synyx.urlaubsverwaltung.csv.CsvExportLog;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -47,6 +48,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
+import static org.mockito.Mockito.verify;
 import static java.time.Month.AUGUST;
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
@@ -88,6 +90,8 @@ class ApplicationForLeaveStatisticsViewControllerTest {
     private DataWebProperties dataWebProperties;
     @Mock
     private MessageSource messageSource;
+    @Mock
+    private CsvExportLog csvExportLog;
 
     final DataWebProperties.Pageable pageableProperties = new DataWebProperties.Pageable();
 
@@ -100,7 +104,7 @@ class ApplicationForLeaveStatisticsViewControllerTest {
         lenient().when(dataWebProperties.getPageable()).thenReturn(pageableProperties);
 
         sut = new ApplicationForLeaveStatisticsViewController(personService, applicationForLeaveStatisticsService,
-            applicationForLeaveStatisticsCsvExportService, vacationTypeService, dateFormatAware, personSearchUiFragmentSupplier,
+            applicationForLeaveStatisticsCsvExportService, csvExportLog, vacationTypeService, dateFormatAware, personSearchUiFragmentSupplier,
             dataWebProperties,  messageSource, clock);
     }
 
@@ -568,6 +572,8 @@ class ApplicationForLeaveStatisticsViewControllerTest {
             .param("to", "01.08.2019"))
             .andExpect(status().isOk())
             .andExpect(content().string("csv-resource"));
+
+        verify(csvExportLog).downloaded("application-statistics", signedInUser, filterPeriod, 1);
     }
 
     @ParameterizedTest
