@@ -27,6 +27,7 @@ import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
 import org.synyx.urlaubsverwaltung.person.PersonService;
+import org.synyx.urlaubsverwaltung.person.Role;
 import org.synyx.urlaubsverwaltung.person.basedata.PersonBasedata;
 import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
 import org.synyx.urlaubsverwaltung.search.PersonSuggestionUrlStrategy;
@@ -172,6 +173,31 @@ class ApplicationForLeaveStatisticsViewControllerTest {
             .andExpect(model().attributeExists("sortSelect"))
             .andExpect(model().attributeExists("statisticsPagination"))
             .andExpect(view().name("application/application-statistics"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "USER, false",
+        "OFFICE, true",
+        "BOSS, true",
+        "DEPARTMENT_HEAD, true",
+        "SECOND_STAGE_AUTHORITY, true",
+        "ABSENCE_REPORT_VIEW, true"
+    })
+    void applicationForLeaveStatisticsOffersTheExportOfAbsencesOnlyToPersonsAllowedToDownloadIt(Role role, boolean canExportAbsences) throws Exception {
+
+        final Locale locale = JAPANESE;
+
+        final Person signedInUser = new Person();
+        signedInUser.setId(1L);
+        signedInUser.setPermissions(List.of(Role.USER, role));
+        when(personService.getSignedInUser()).thenReturn(signedInUser);
+
+        when(applicationForLeaveStatisticsService.getStatisticsSortedByPerson(eq(signedInUser), any(FilterPeriod.class), any(), eq("")))
+            .thenReturn(new PageImpl<>(List.of()));
+
+        perform(get(ME_STATS_URL).locale(locale))
+            .andExpect(model().attribute("canExportAbsences", canExportAbsences));
     }
 
     @ParameterizedTest
