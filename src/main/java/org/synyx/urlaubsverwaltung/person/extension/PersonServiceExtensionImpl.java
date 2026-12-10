@@ -8,9 +8,11 @@ import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
 import org.synyx.urlaubsverwaltung.person.PersonService;
+import org.synyx.urlaubsverwaltung.person.Role;
 import org.synyx.urlaubsverwaltung.search.PageStreamSupport;
 
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static org.synyx.urlaubsverwaltung.person.extension.PersonDTOMapper.toPersonDTO;
@@ -39,7 +41,10 @@ public class PersonServiceExtensionImpl implements PersonServiceExtension {
 
     @Override
     public PersonDTO update(PersonDTO person) {
-        final Person update = personService.update(new PersonId(person.id()), toPersonUpdate(person));
+        final Set<Role> keptPermissions = personService.getPersonByID(person.id())
+            .map(PersonDTOMapper::permissionsUnknownToExtensions)
+            .orElse(Set.of());
+        final Person update = personService.update(new PersonId(person.id()), toPersonUpdate(person, keptPermissions));
         return toPersonDTO(update);
     }
 

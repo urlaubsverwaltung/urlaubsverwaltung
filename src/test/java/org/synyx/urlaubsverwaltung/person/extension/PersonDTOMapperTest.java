@@ -13,6 +13,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.synyx.urlaubsverwaltung.person.MailNotification.NOTIFICATION_EMAIL_APPLICATION_ALLOWED;
+import static org.synyx.urlaubsverwaltung.person.Role.ABSENCE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.USER;
 
@@ -74,6 +75,19 @@ class PersonDTOMapperTest {
             assertThat(dto.permissions()).containsOnly(RoleDTO.OFFICE);
             assertThat(dto.enabled()).isFalse();
         }
+
+        @Test
+        void leavesOutPermissionsUnknownToExtensions() {
+
+            final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+            person.setId(1L);
+            person.setPermissions(Set.of(USER, ABSENCE_REPORT_VIEW));
+
+            final PersonDTO dto = PersonDTOMapper.toPersonDTO(person);
+
+            assertThat(dto.permissions()).containsOnly(RoleDTO.USER);
+            assertThat(dto.enabled()).isTrue();
+        }
     }
 
     @Nested
@@ -82,7 +96,7 @@ class PersonDTOMapperTest {
         @Test
         void enabledPersonKeepsPermissions() {
 
-            final PersonUpdate personUpdate = PersonDTOMapper.toPersonUpdate(personDTO(true, Set.of(RoleDTO.USER, RoleDTO.OFFICE)));
+            final PersonUpdate personUpdate = PersonDTOMapper.toPersonUpdate(personDTO(true, Set.of(RoleDTO.USER, RoleDTO.OFFICE)), Set.of());
 
             assertThat(personUpdate.permissions()).hasValueSatisfying(roles -> assertThat(roles).containsExactlyInAnyOrder(USER, OFFICE));
         }
@@ -90,7 +104,7 @@ class PersonDTOMapperTest {
         @Test
         void enabledPersonWithoutUserRoleGetsUserRole() {
 
-            final PersonUpdate personUpdate = PersonDTOMapper.toPersonUpdate(personDTO(true, Set.of(RoleDTO.OFFICE)));
+            final PersonUpdate personUpdate = PersonDTOMapper.toPersonUpdate(personDTO(true, Set.of(RoleDTO.OFFICE)), Set.of());
 
             assertThat(personUpdate.permissions()).hasValueSatisfying(roles -> assertThat(roles).containsExactlyInAnyOrder(USER, OFFICE));
         }
@@ -98,7 +112,7 @@ class PersonDTOMapperTest {
         @Test
         void disabledPersonLosesAllPermissions() {
 
-            final PersonUpdate personUpdate = PersonDTOMapper.toPersonUpdate(personDTO(false, Set.of(RoleDTO.USER, RoleDTO.OFFICE)));
+            final PersonUpdate personUpdate = PersonDTOMapper.toPersonUpdate(personDTO(false, Set.of(RoleDTO.USER, RoleDTO.OFFICE)), Set.of());
 
             assertThat(personUpdate.permissions()).hasValueSatisfying(roles -> assertThat(roles).isEmpty());
         }
