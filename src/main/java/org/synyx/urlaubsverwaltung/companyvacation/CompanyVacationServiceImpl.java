@@ -83,9 +83,9 @@ class CompanyVacationServiceImpl implements CompanyVacationService {
     }
 
     /**
-     * One event for the closed days of the current year. Days over the new year end in the next year. The days from
-     * 1 January of the current year on of a period that started last year get an event of their own, see
-     * {@link #publishDaysFromNewYear(CompanyClosureEntry, String, int)}.
+     * Publishes the closed days of the current and the next year, so a closure is known before its year starts. Each
+     * year gets source ids of its own, ending with the year: an event for the next year must neither replace nor delete
+     * the one of the current year.
      */
     private void convertAndPublishCompanyEvent(CompanyClosureEntry entry) {
         final Optional<String> settingsSourceId = legacySettingsSourceId(entry);
@@ -93,25 +93,36 @@ class CompanyVacationServiceImpl implements CompanyVacationService {
             deleteLegacyEventOfDay(entry);
         }
         final String sourceId = settingsSourceId.orElse("company-closure-" + entry.id());
+        deleteLegacyEventsWithoutYear(sourceId);
 
         final LocalDate today = LocalDate.now(clock);
-        final LocalDate afterDaysFromNewYear = publishDaysFromNewYear(entry, sourceId, today.getYear());
-        closedDays(entry, afterDaysFromNewYear, today).ifPresentOrElse(
-            closed -> publish(entry, sourceId, closed.startDate(), closed.endDate()),
-            () -> publishDeleted(sourceId));
+        publishYear(entry, sourceId, today.getYear(), today);
+        publishYear(entry, sourceId, today.getYear() + 1, today);
     }
 
     /**
-     * The event of the period starting in the current year replaces the one of the period that started last year, on
-     * 1 January at the latest. The days of the latter in the current year are published with a source id of their own:
-     * the first run of closed days of the year, if it starts within the period valid on 1 January. Each day is decided
+     * One event for the closed days of the year, ending on 31 December at the latest. The days from 1 January on of a
+     * period over the new year get an event of their own, see
+     * {@link #publishDaysFromNewYear(CompanyClosureEntry, String, int)}.
+     */
+    private void publishYear(CompanyClosureEntry entry, String sourceId, int year, LocalDate today) {
+        final String yearSourceId = sourceId + "-" + year;
+        final LocalDate afterDaysFromNewYear = publishDaysFromNewYear(entry, sourceId, year);
+        closedDays(entry, afterDaysFromNewYear, today).ifPresentOrElse(
+            closed -> publish(entry, yearSourceId, closed.startDate(), closed.endDate()),
+            () -> publishDeleted(yearSourceId));
+    }
+
+    /**
+     * The days of the year of a period that started the year before are published with a source id of their own: the
+     * first run of closed days of the year, if it starts within the period valid on 1 January. Each day is decided
      * by the version valid on it, like {@link #closedDays(CompanyClosureEntry, LocalDate, LocalDate)}. Deleted for any
      * other closure, as a change may have ended a period over the new year.
      *
      * @return the first day after these days, 1 January without them
      */
     private LocalDate publishDaysFromNewYear(CompanyClosureEntry entry, String sourceId, int year) {
-        final String newYearSourceId = sourceId + "-new-year";
+        final String newYearSourceId = sourceId + "-new-year-" + year;
         final LocalDate newYear = Year.of(year).atDay(1);
         final CompanyClosurePeriod period = entry.periodAt(newYear);
         final Optional<DateRange> days = closedDays(entry, newYear, newYear)
@@ -125,7 +136,7 @@ class CompanyVacationServiceImpl implements CompanyVacationService {
     /**
      * Each day is decided by the version valid on it, so a version may move or shorten the period within the year. An
      * event carries one run of days with the same day length: the next one is published, or the last one once all have
-     * ended. A run starting in the year ends in the next year at the latest, before its first day comes again.
+     * ended. A run ends on 31 December at the latest, the days of the next year belong to the events of that year.
      *
      * @param from first day of the year to look at
      * @return the first and the last day of the run, empty if no day from {@code from} to the end of its year is closed
@@ -140,7 +151,7 @@ class CompanyVacationServiceImpl implements CompanyVacationService {
                 continue;
             }
             LocalDate end = date;
-            while (end.plusDays(1).isBefore(date.plusYears(1)) && entry.closedDayLengthOn(end.plusDays(1)) == dayLength) {
+            while (end.plusDays(1).getYear() == from.getYear() && entry.closedDayLengthOn(end.plusDays(1)) == dayLength) {
                 end = end.plusDays(1);
             }
             closed = new DateRange(date, end);
@@ -169,6 +180,16 @@ class CompanyVacationServiceImpl implements CompanyVacationService {
         if (day != null) {
             publishDeleted(String.format("company-closure-%02d-%02d", day.getMonthValue(), day.getDayOfMonth()));
         }
+    }
+
+    /**
+     * Before the next year was published, the events of the current year had source ids without year.
+     * <p>
+     * shortcut: deletes them on every publish, remove it once every installation published with years.
+     */
+    private void deleteLegacyEventsWithoutYear(String sourceId) {
+        publishDeleted(sourceId);
+        publishDeleted(sourceId + "-new-year");
     }
 
     private void publishDeleted(String sourceId) {
