@@ -3,6 +3,7 @@ package org.synyx.urlaubsverwaltung.mail;
 import io.micrometer.observation.tck.TestObservationRegistry;
 import jakarta.mail.Address;
 import jakarta.mail.AuthenticationFailedException;
+import jakarta.mail.Message;
 import jakarta.mail.Session;
 import jakarta.mail.Transport;
 import jakarta.mail.URLName;
@@ -86,6 +87,11 @@ class ObservedTransportTest {
     @Test
     void observesSend() throws Exception {
         final MimeMessage message = new MimeMessage(Session.getInstance(new Properties()));
+        message.setSubject("Neuer Urlaubsantrag");
+        message.setFrom("sender@example.org");
+        message.setRecipients(Message.RecipientType.TO, "to@example.org");
+        message.setRecipients(Message.RecipientType.CC, "cc@example.org");
+        message.setRecipients(Message.RecipientType.BCC, "bcc@example.org");
         final Address[] recipients = {new InternetAddress("person@example.org")};
 
         sut.sendMessage(message, recipients);
@@ -94,7 +100,12 @@ class ObservedTransportTest {
         assertThat(observationRegistry)
             .hasSingleObservationThat()
             .hasNameEqualTo("mail.send")
-            .doesNotHaveError();
+            .doesNotHaveError()
+            .doesNotHaveHighCardinalityKeyValueWithKey("smtp.message.subject")
+            .doesNotHaveHighCardinalityKeyValueWithKey("smtp.message.from")
+            .doesNotHaveHighCardinalityKeyValueWithKey("smtp.message.to")
+            .doesNotHaveHighCardinalityKeyValueWithKey("smtp.message.cc")
+            .doesNotHaveHighCardinalityKeyValueWithKey("smtp.message.bcc");
     }
 
     @Test
