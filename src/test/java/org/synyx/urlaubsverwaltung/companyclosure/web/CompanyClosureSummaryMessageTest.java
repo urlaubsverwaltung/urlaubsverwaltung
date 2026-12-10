@@ -20,21 +20,21 @@ class CompanyClosureSummaryMessageTest {
 
     @Test
     void summaryInGermanUsesSingularAndPlural() {
-        assertThat(messageSource.getMessage("company-closure.summary", new Object[]{"2026", 0}, Locale.GERMAN))
+        assertThat(messageSource.getMessage("company-closure.summary", new Object[]{2026, 0}, Locale.GERMAN))
             .isEqualTo("Betriebsurlaub 2026: für 0 Personen angelegt");
-        assertThat(messageSource.getMessage("company-closure.summary", new Object[]{"2026", 1}, Locale.GERMAN))
+        assertThat(messageSource.getMessage("company-closure.summary", new Object[]{2026, 1}, Locale.GERMAN))
             .isEqualTo("Betriebsurlaub 2026: für 1 Person angelegt");
-        assertThat(messageSource.getMessage("company-closure.summary", new Object[]{"2026", 2}, Locale.GERMAN))
+        assertThat(messageSource.getMessage("company-closure.summary", new Object[]{2026, 2}, Locale.GERMAN))
             .isEqualTo("Betriebsurlaub 2026: für 2 Personen angelegt");
     }
 
     @Test
     void summaryInEnglishUsesSingularAndPlural() {
-        assertThat(messageSource.getMessage("company-closure.summary", new Object[]{"2026", 0}, Locale.ENGLISH))
+        assertThat(messageSource.getMessage("company-closure.summary", new Object[]{2026, 0}, Locale.ENGLISH))
             .isEqualTo("Company vacation 2026: created for 0 persons");
-        assertThat(messageSource.getMessage("company-closure.summary", new Object[]{"2026", 1}, Locale.ENGLISH))
+        assertThat(messageSource.getMessage("company-closure.summary", new Object[]{2026, 1}, Locale.ENGLISH))
             .isEqualTo("Company vacation 2026: created for 1 person");
-        assertThat(messageSource.getMessage("company-closure.summary", new Object[]{"2026", 2}, Locale.ENGLISH))
+        assertThat(messageSource.getMessage("company-closure.summary", new Object[]{2026, 2}, Locale.ENGLISH))
             .isEqualTo("Company vacation 2026: created for 2 persons");
     }
 }

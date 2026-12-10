@@ -306,7 +306,7 @@
         <div th:if="${not #lists.isEmpty(summaries)}" class="mt-16" style="grid-column: label/end">
           <p th:each="summary : ${summaries}">
             <th:block
-              th:text="#{company-closure.summary(|${summary.year()}|, ${summary.personsWithApplications()})}"
+              th:text="#{company-closure.summary(${summary.year()}, ${summary.personsWithApplications()})}"
             ></th:block>
             <th:block th:if="${not #lists.isEmpty(summary.exceptions())}"
               >, <th:block th:text="#{company-closure.summary.exceptions}"></th:block>
