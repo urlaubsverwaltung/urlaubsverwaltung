@@ -2,6 +2,7 @@ package org.synyx.urlaubsverwaltung.mail;
 
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Positive;
 import org.hibernate.validator.constraints.URL;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
@@ -26,6 +27,12 @@ public class MailProperties {
 
     @URL
     private String applicationUrl;
+
+    /**
+     * Maximum number of mails sent per minute, no limit if not set.
+     */
+    @Positive
+    private Integer maxPerMinute;
 
     public String getFrom() {
         return from;
@@ -65,5 +72,13 @@ public class MailProperties {
 
     public void setApplicationUrl(String applicationUrl) {
         this.applicationUrl = applicationUrl;
+    }
+
+    public Integer getMaxPerMinute() {
+        return maxPerMinute;
+    }
+
+    public void setMaxPerMinute(Integer maxPerMinute) {
+        this.maxPerMinute = maxPerMinute;
     }
 }

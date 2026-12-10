@@ -211,6 +211,7 @@ eingesehen werden.
 |-----------------------------|---------|-------------------------------------------------------------------------------------------------------------------------|
 | uv.mail.fromDisplayName     | String  | Anzeigename des Absenders, (default) `uv.branding.name`                                                                 |
 | uv.mail.replyToDisplayName  | String  | Anzeigename der Antwortadresse, (default) `uv.branding.name`                                                            |
+| uv.mail.maxPerMinute        | Integer | Höchstzahl gesendeter E-Mails pro Minute und Instanz, (default) ohne Begrenzung                                         |
 | uv.mail.observation.enabled | Boolean | (default) `false`, `true` um Verbindungsaufbau und Versand von E-Mails als `mail.connect` und `mail.send` zu beobachten |
 
 Mit `uv.mail.observation.enabled` werden z.B. fehlgeschlagene Anmeldungen, abgelehnte Verbindungen und Timeouts am
