@@ -202,10 +202,11 @@ spring:
 Alle weiteren `spring.mail.*` Konfigurationen können in der [Spring Dokumentation](https://docs.spring.io/spring-boot/docs/current/reference/htmlsingle/#io.email)
 eingesehen werden.
 
-| Property                   | Type   | Description                                                                     |
-|----------------------------|--------|---------------------------------------------------------------------------------|
-| uv.mail.fromDisplayName    | String | Anzeigename des Absenders, (default) `uv.branding.name`                          |
-| uv.mail.replyToDisplayName | String | Anzeigename der Antwortadresse, (default) `uv.branding.name`                     |
+| Property                   | Type    | Description                                                                     |
+|----------------------------|---------|---------------------------------------------------------------------------------|
+| uv.mail.fromDisplayName    | String  | Anzeigename des Absenders, (default) `uv.branding.name`                         |
+| uv.mail.replyToDisplayName | String  | Anzeigename der Antwortadresse, (default) `uv.branding.name`                    |
+| uv.mail.maxPerMinute       | Integer | Höchstzahl gesendeter E-Mails pro Minute und Instanz, (default) ohne Begrenzung |
 
 #### Anwendungsname
 

@@ -18,6 +18,7 @@ import org.springframework.mail.MailSendException;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
+import java.time.Duration;
 import java.util.List;
 import java.util.Properties;
 
@@ -26,6 +27,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.times;
 import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -41,7 +43,7 @@ class MailSenderServiceTest {
 
     @BeforeEach
     void setUp() {
-        sut = new MailSenderService(javaMailSender);
+        sut = new MailSenderService(javaMailSender, new MailProperties());
     }
 
     @Test
@@ -62,6 +64,22 @@ class MailSenderServiceTest {
         assertThat(mailMessage.getTo()).containsExactly(recipient);
         assertThat(mailMessage.getSubject()).isEqualTo(subject);
         assertThat(mailMessage.getText()).isEqualTo(body);
+    }
+
+    @Test
+    void sendsNoMoreMailsPerMinuteThanConfigured() {
+        final MailProperties mailProperties = new MailProperties();
+        mailProperties.setMaxPerMinute(600);
+        final MailSenderService limitedSut = new MailSenderService(javaMailSender, mailProperties);
+
+        final long start = System.nanoTime();
+        limitedSut.sendEmail("from@example.org", "replyTo@example.org", "hans@dampf.com", "subject", "text");
+        limitedSut.sendEmail("from@example.org", "replyTo@example.org", "hans@dampf.com", "subject", "text");
+        limitedSut.sendEmail("from@example.org", "replyTo@example.org", "hans@dampf.com", "subject", "text");
+        final Duration elapsed = Duration.ofNanos(System.nanoTime() - start);
+
+        verify(javaMailSender, times(3)).send(any(SimpleMailMessage.class));
+        assertThat(elapsed).isGreaterThanOrEqualTo(Duration.ofMillis(200));
     }
 
     @ParameterizedTest

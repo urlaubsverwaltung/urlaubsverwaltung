@@ -11,6 +11,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 
@@ -23,10 +24,13 @@ class MailSenderService {
     private static final Logger LOG = getLogger(lookup().lookupClass());
 
     private final JavaMailSender mailSender;
+    private final long sendIntervalNanos;
+    private long nextSendSlotNanos = System.nanoTime();
 
     @Autowired
-    MailSenderService(JavaMailSender mailSender) {
+    MailSenderService(JavaMailSender mailSender, MailProperties mailProperties) {
         this.mailSender = mailSender;
+        this.sendIntervalNanos = sendIntervalNanos(mailProperties.getMaxPerMinute());
     }
 
     /**
@@ -52,6 +56,7 @@ class MailSenderService {
         mailMessage.setText(text);
 
         try {
+            awaitSendSlot();
             mailSender.send(mailMessage);
 
             if (LOG.isDebugEnabled()) {
@@ -97,9 +102,34 @@ class MailSenderService {
                 helper.addAttachment(mailAttachment.name(), mailAttachment.content());
             }
 
+            awaitSendSlot();
             mailSender.send(mimeMessage);
         } catch (MessagingException | MailException e) {
             LOG.error("Sending email to {} failed", recipient, e);
         }
+    }
+
+    /**
+     * Waits until the next mail may be sent according to {@code uv.mail.maxPerMinute}.
+     */
+    private void awaitSendSlot() {
+        // shortcut: the limit holds per instance and waiting mails are lost on shutdown, use a persistent outbox when this matters
+        final long waitNanos = reserveSendSlot();
+        try {
+            Thread.sleep(Duration.ofNanos(waitNanos));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    private synchronized long reserveSendSlot() {
+        final long now = System.nanoTime();
+        final long slot = nextSendSlotNanos - now > 0 ? nextSendSlotNanos : now;
+        nextSendSlotNanos = slot + sendIntervalNanos;
+        return slot - now;
+    }
+
+    private static long sendIntervalNanos(@Nullable Integer maxPerMinute) {
+        return maxPerMinute == null ? 0 : Duration.ofMinutes(1).dividedBy(maxPerMinute).toNanos();
     }
 }
