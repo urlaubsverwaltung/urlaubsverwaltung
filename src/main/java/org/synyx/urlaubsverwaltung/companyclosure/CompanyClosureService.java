@@ -68,8 +68,10 @@ public interface CompanyClosureService {
      * until then. Lets syncs of the applications of the closures run one after another.
      *
      * @param ids identifies the closures, unknown ids are ignored
+     * @return the locked closures as committed when the lock was granted, also if the transaction read them before.
+     * Sorted like {@link #getCompanyClosureEntries()}.
      */
-    void lockCompanyClosures(Collection<Long> ids);
+    List<CompanyClosureEntry> lockCompanyClosures(Collection<Long> ids);
 
     /**
      * Creates a new yearly recurring company closure.

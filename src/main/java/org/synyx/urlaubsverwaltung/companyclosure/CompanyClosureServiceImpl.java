@@ -1,5 +1,6 @@
 package org.synyx.urlaubsverwaltung.companyclosure;
 
+import jakarta.persistence.EntityManager;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.MessageSource;
@@ -54,16 +55,18 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     private final Clock clock;
     private final ApplicationEventPublisher applicationEventPublisher;
     private final MessageSource messageSource;
+    private final EntityManager entityManager;
 
     CompanyClosureServiceImpl(CompanyClosureRepository companyClosureRepository,
                               CompanyClosureVersionRepository companyClosureVersionRepository,
                               Clock clock, ApplicationEventPublisher applicationEventPublisher,
-                              MessageSource messageSource) {
+                              MessageSource messageSource, EntityManager entityManager) {
         this.companyClosureRepository = companyClosureRepository;
         this.companyClosureVersionRepository = companyClosureVersionRepository;
         this.clock = clock;
         this.applicationEventPublisher = applicationEventPublisher;
         this.messageSource = messageSource;
+        this.entityManager = entityManager;
     }
 
     @Override
@@ -230,10 +233,18 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
 
     @Override
     @Transactional
-    public void lockCompanyClosures(Collection<Long> ids) {
-        if (!ids.isEmpty()) {
-            companyClosureRepository.lockByIds(ids);
+    public List<CompanyClosureEntry> lockCompanyClosures(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
         }
+        companyClosureRepository.lockByIds(ids);
+        // a query returns the entities the transaction loaded before as they were then, without the changes a
+        // transaction committed while this one waited for the lock: load them again
+        companyClosureRepository.findAll().forEach(entityManager::detach);
+        companyClosureVersionRepository.findAll().forEach(entityManager::detach);
+        return getCompanyClosureEntries().stream()
+            .filter(entry -> ids.contains(entry.id()))
+            .toList();
     }
 
     private CompanyClosureEntry entryOf(CompanyClosureEntity entity, Map<Long, List<CompanyClosureVersion>> versionsByClosureId) {

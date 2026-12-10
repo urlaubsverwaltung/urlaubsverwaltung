@@ -189,6 +189,25 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
         }
     }
 
+    @Test
+    void lockReadsTheClosuresAnotherTransactionChangedSinceThisOneReadThem() throws Exception {
+        final Long id = christmasEveId();
+
+        // the test runs in a transaction, another thread gets its own connection and commits
+        final String setDayLength = "update company_closure_version set day_length = ? where company_closure_id = ?";
+        try (ExecutorService otherThread = Executors.newSingleThreadExecutor()) {
+            otherThread.submit(() -> jdbcTemplate.update(setDayLength, "FULL", id)).get();
+            try {
+                assertThat(sut.lockCompanyClosures(List.of(id)))
+                    .flatExtracting(CompanyClosureEntry::versions)
+                    .extracting(CompanyClosureVersion::dayLength)
+                    .containsOnly(FULL);
+            } finally {
+                otherThread.submit(() -> jdbcTemplate.update(setDayLength, "NOON", id)).get();
+            }
+        }
+    }
+
     private static CompanyClosureEntity closureOn(MonthDay day) {
         final CompanyClosureEntity closure = new CompanyClosureEntity();
         closure.setMonth(day.getMonthValue());
