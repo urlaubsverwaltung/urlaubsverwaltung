@@ -37,8 +37,9 @@ final class CompanyVacationPlanner {
      * @param workDayLength           working time of the person, {@link DayLength#ZERO} on non-work days and public holidays
      * @param coveredDayLength        portion of the day covered by the person's own applications and sick notes
      * @param exceptedOccurrenceYears occurrences of the closure the person got an exception for
-     * @return maximal runs of wanted days with the same day length, type and occurrence year, trimmed to their first and
-     * last wanted day. Non-work days do not break a run, a half-day run is a single day.
+     * @return maximal runs of wanted days with the same day length, type and occurrence year. Non-work days do not break
+     * a run, a full-day run also takes the non-work days before and after it the closure closes in full, a half-day run
+     * is a single day.
      */
     static List<PlannedRun> wantedRuns(CompanyClosureEntry entry, LocalDate from, LocalDate to,
                                        Function<LocalDate, DayLength> workDayLength,
@@ -48,26 +49,52 @@ final class CompanyVacationPlanner {
         final List<PlannedRun> runs = new ArrayList<>();
         boolean runOpen = false;
         int runOccurrenceYear = 0;
+        // non-work days directly before the date the closure closes in full, a run starting next takes them
+        PlannedRun nonWorkDays = null;
 
         for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
             final DayLength workDay = workDayLength.apply(date);
-            final DayLength wanted = workDay == ZERO ? ZERO : wantedDayLength(entry, date, workDay, coveredDayLength.apply(date), exceptedOccurrenceYears);
+            final DayLength covered = coveredDayLength.apply(date);
+            final PlannedRun last = runOpen ? runs.getLast() : null;
+
+            if (workDay == ZERO) {
+                // a non-work day keeps the run open
+                if (wantedDayLength(entry, date, FULL, covered, exceptedOccurrenceYears) != FULL) {
+                    nonWorkDays = null;
+                    continue;
+                }
+                final Long vacationTypeId = entry.vacationTypeIdOn(date).orElseThrow();
+                final int occurrenceYear = entry.occurrenceYear(date);
+                if (last != null && last.end().equals(date.minusDays(1)) && last.vacationTypeId().equals(vacationTypeId) && runOccurrenceYear == occurrenceYear) {
+                    runs.set(runs.size() - 1, new PlannedRun(last.start(), date, FULL, vacationTypeId));
+                } else if (nonWorkDays != null && nonWorkDays.vacationTypeId().equals(vacationTypeId) && entry.occurrenceYear(nonWorkDays.start()) == occurrenceYear) {
+                    nonWorkDays = new PlannedRun(nonWorkDays.start(), date, FULL, vacationTypeId);
+                } else {
+                    nonWorkDays = new PlannedRun(date, date, FULL, vacationTypeId);
+                }
+                continue;
+            }
+
+            final DayLength wanted = wantedDayLength(entry, date, workDay, covered, exceptedOccurrenceYears);
             if (wanted == ZERO) {
-                // a non-work day keeps the run open, an unwanted work day ends it
-                runOpen = runOpen && workDay == ZERO;
+                // an unwanted work day ends the run
+                runOpen = false;
+                nonWorkDays = null;
                 continue;
             }
 
             final Long vacationTypeId = entry.vacationTypeIdOn(date).orElseThrow();
             final int occurrenceYear = entry.occurrenceYear(date);
-            final PlannedRun last = runOpen ? runs.getLast() : null;
             if (last != null && last.dayLength() == wanted && last.vacationTypeId().equals(vacationTypeId) && runOccurrenceYear == occurrenceYear) {
                 runs.set(runs.size() - 1, new PlannedRun(last.start(), date, wanted, vacationTypeId));
             } else {
-                runs.add(new PlannedRun(date, date, wanted, vacationTypeId));
+                final boolean takesNonWorkDays = wanted == FULL && nonWorkDays != null && nonWorkDays.vacationTypeId().equals(vacationTypeId)
+                    && entry.occurrenceYear(nonWorkDays.start()) == occurrenceYear;
+                runs.add(new PlannedRun(takesNonWorkDays ? nonWorkDays.start() : date, date, wanted, vacationTypeId));
                 runOccurrenceYear = occurrenceYear;
             }
             runOpen = !wanted.isHalfDay();
+            nonWorkDays = null;
         }
 
         return runs;
@@ -76,8 +103,7 @@ final class CompanyVacationPlanner {
     /**
      * Keeps applications that end before {@code cancelFrom} and those that match a wanted run, cancels the others and
      * recreates the days before {@code cancelFrom} of a cancelled running one. The wanted days no kept or recreated
-     * application covers are created. Every created part is trimmed to its first and last work day, a part without
-     * work days is not created.
+     * application covers are created. A created part without work days is not created.
      *
      * @param workDayLength working time of the person, {@link DayLength#ZERO} on non-work days and public holidays
      */
@@ -88,7 +114,7 @@ final class CompanyVacationPlanner {
             .filter(application -> application.end().isBefore(cancelFrom))
             .map(CompanyVacationPlanner::asRun)
             .toList();
-        // matched against the trimmed remainder of the wanted runs, so a remainder created next to a past application is kept
+        // matched against the remainder of the wanted runs, so a remainder created next to a past application is kept
         final List<PlannedRun> missing = new ArrayList<>(uncoveredWorkDays(wanted, past, workDayLength));
 
         final List<Long> toCancel = new ArrayList<>();
@@ -98,7 +124,7 @@ final class CompanyVacationPlanner {
                 toCancel.add(application.id());
                 if (application.start().isBefore(cancelFrom)) {
                     final PlannedRun daysBefore = new PlannedRun(application.start(), cancelFrom.minusDays(1), application.dayLength(), application.vacationTypeId());
-                    trimmed(daysBefore, workDayLength).ifPresent(recreated::add);
+                    withWorkDay(daysBefore, workDayLength).ifPresent(recreated::add);
                 }
             }
         }
@@ -136,26 +162,21 @@ final class CompanyVacationPlanner {
     }
 
     /**
-     * @return the segments of the runs whose days are in none of the taken ranges, trimmed to work days
+     * @return the segments of the runs whose days are in none of the taken ranges and that have a work day
      */
     private static List<PlannedRun> uncoveredWorkDays(List<PlannedRun> runs, List<PlannedRun> taken,
                                                       Function<LocalDate, DayLength> workDayLength) {
         return uncovered(runs, taken).stream()
-            .flatMap(segment -> trimmed(segment, workDayLength).stream())
+            .flatMap(segment -> withWorkDay(segment, workDayLength).stream())
             .toList();
     }
 
     /**
-     * @return the part from its first to its last work day, empty if it has no work day
+     * @return the part, empty if it has no work day
      */
-    private static Optional<PlannedRun> trimmed(PlannedRun part, Function<LocalDate, DayLength> workDayLength) {
-        final List<LocalDate> workDays = part.start().datesUntil(part.end().plusDays(1))
-            .filter(date -> workDayLength.apply(date) != ZERO)
-            .toList();
-        if (workDays.isEmpty()) {
-            return Optional.empty();
-        }
-        return Optional.of(new PlannedRun(workDays.getFirst(), workDays.getLast(), part.dayLength(), part.vacationTypeId()));
+    private static Optional<PlannedRun> withWorkDay(PlannedRun part, Function<LocalDate, DayLength> workDayLength) {
+        final boolean hasWorkDay = part.start().datesUntil(part.end().plusDays(1)).anyMatch(date -> workDayLength.apply(date) != ZERO);
+        return hasWorkDay ? Optional.of(part) : Optional.empty();
     }
 
     /**

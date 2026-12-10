@@ -171,10 +171,10 @@ class CompanyClosureApplicationServiceImplTest {
         assertThat(created)
             .extracting(Application::getPerson, Application::getStartDate, Application::getEndDate, Application::getDayLength, Application::getCompanyClosureId)
             .containsExactlyInAnyOrder(
-                tuple(anne, LocalDate.of(2026, DECEMBER, 28), LocalDate.of(2027, JANUARY, 1), FULL, 1L),
-                tuple(anne, LocalDate.of(2027, DECEMBER, 27), LocalDate.of(2027, DECEMBER, 31), FULL, 1L),
-                tuple(bert, LocalDate.of(2026, DECEMBER, 28), LocalDate.of(2027, JANUARY, 1), FULL, 1L),
-                tuple(bert, LocalDate.of(2027, DECEMBER, 27), LocalDate.of(2027, DECEMBER, 31), FULL, 1L));
+                tuple(anne, LocalDate.of(2026, DECEMBER, 27), LocalDate.of(2027, JANUARY, 2), FULL, 1L),
+                tuple(anne, LocalDate.of(2027, DECEMBER, 27), LocalDate.of(2028, JANUARY, 2), FULL, 1L),
+                tuple(bert, LocalDate.of(2026, DECEMBER, 27), LocalDate.of(2027, JANUARY, 2), FULL, 1L),
+                tuple(bert, LocalDate.of(2027, DECEMBER, 27), LocalDate.of(2028, JANUARY, 2), FULL, 1L));
         assertThat(created).extracting(Application::getVacationType).containsOnly(companyVacation);
     }
 
@@ -263,7 +263,7 @@ class CompanyClosureApplicationServiceImplTest {
 
         assertThat(createdApplications(1))
             .extracting(Application::getStartDate, Application::getEndDate)
-            .containsExactly(tuple(LocalDate.of(2027, DECEMBER, 27), LocalDate.of(2027, DECEMBER, 31)));
+            .containsExactly(tuple(LocalDate.of(2027, DECEMBER, 27), LocalDate.of(2028, JANUARY, 2)));
     }
 
     @Test
@@ -278,8 +278,8 @@ class CompanyClosureApplicationServiceImplTest {
         assertThat(createdApplications(2))
             .extracting(Application::getStartDate, Application::getEndDate)
             .containsExactlyInAnyOrder(
-                tuple(LocalDate.of(2026, DECEMBER, 28), LocalDate.of(2027, JANUARY, 1)),
-                tuple(LocalDate.of(2027, DECEMBER, 27), LocalDate.of(2027, DECEMBER, 31)));
+                tuple(LocalDate.of(2026, DECEMBER, 27), LocalDate.of(2027, JANUARY, 2)),
+                tuple(LocalDate.of(2027, DECEMBER, 27), LocalDate.of(2028, JANUARY, 2)));
     }
 
     @Test
@@ -295,9 +295,9 @@ class CompanyClosureApplicationServiceImplTest {
         assertThat(createdApplications(3))
             .extracting(Application::getStartDate, Application::getEndDate)
             .containsExactlyInAnyOrder(
-                tuple(LocalDate.of(2026, DECEMBER, 28), LocalDate.of(2026, DECEMBER, 29)),
-                tuple(LocalDate.of(2027, JANUARY, 1), LocalDate.of(2027, JANUARY, 1)),
-                tuple(LocalDate.of(2027, DECEMBER, 27), LocalDate.of(2027, DECEMBER, 31)));
+                tuple(LocalDate.of(2026, DECEMBER, 27), LocalDate.of(2026, DECEMBER, 29)),
+                tuple(LocalDate.of(2027, JANUARY, 1), LocalDate.of(2027, JANUARY, 2)),
+                tuple(LocalDate.of(2027, DECEMBER, 27), LocalDate.of(2028, JANUARY, 2)));
     }
 
     @Test
@@ -382,7 +382,7 @@ class CompanyClosureApplicationServiceImplTest {
 
         assertThat(createdApplications(1))
             .extracting(Application::getStartDate, Application::getEndDate)
-            .containsExactly(tuple(LocalDate.of(2027, AUGUST, 10), LocalDate.of(2027, AUGUST, 13)));
+            .containsExactly(tuple(LocalDate.of(2027, AUGUST, 10), LocalDate.of(2027, AUGUST, 14)));
     }
 
     @Test
@@ -442,7 +442,7 @@ class CompanyClosureApplicationServiceImplTest {
         assertThat(createdApplications(3))
             .filteredOn(created -> created.getStartDate().isBefore(LocalDate.of(2027, DECEMBER, 1)))
             .extracting(Application::getStartDate, Application::getEndDate)
-            .containsExactly(tuple(LocalDate.of(2026, DECEMBER, 28), LocalDate.of(2026, DECEMBER, 28)));
+            .containsExactly(tuple(LocalDate.of(2026, DECEMBER, 27), LocalDate.of(2026, DECEMBER, 28)));
     }
 
     @Test
@@ -483,7 +483,7 @@ class CompanyClosureApplicationServiceImplTest {
         assertThat(createdApplications(3))
             .filteredOn(created -> created.getStartDate().isBefore(LocalDate.of(2027, DECEMBER, 1)))
             .extracting(Application::getStartDate, Application::getEndDate)
-            .containsExactly(tuple(LocalDate.of(2026, DECEMBER, 28), LocalDate.of(2026, DECEMBER, 31)));
+            .containsExactly(tuple(LocalDate.of(2026, DECEMBER, 27), LocalDate.of(2026, DECEMBER, 31)));
     }
 
     @Test
@@ -528,9 +528,9 @@ class CompanyClosureApplicationServiceImplTest {
     }
 
     private static Application linkedApplicationOfLastOccurrence(Person person) {
-        final Application application = linkedApplication(person, LocalDate.of(2026, DECEMBER, 28));
+        final Application application = linkedApplication(person, LocalDate.of(2026, DECEMBER, 27));
         application.setId(5L);
-        application.setEndDate(LocalDate.of(2027, JANUARY, 1));
+        application.setEndDate(LocalDate.of(2027, JANUARY, 2));
         application.setDayLength(FULL);
         application.setStatus(ALLOWED);
         return application;
