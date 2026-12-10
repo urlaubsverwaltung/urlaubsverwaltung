@@ -37,6 +37,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.synyx.urlaubsverwaltung.person.Role.ABSENCE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
 import static org.synyx.urlaubsverwaltung.person.Role.DEPARTMENT_HEAD;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
@@ -100,6 +101,62 @@ class ReportingPersonServiceImplTest {
         final List<Person> persons = sut.getAbsenceReportingPersons(boss, period("2026-03-01", "2026-03-31"));
 
         assertThat(persons).containsExactlyInAnyOrder(boss, other);
+        verifyNoInteractions(departmentService);
+    }
+
+    @Test
+    void personWithAbsenceReportingGetsEveryPersonActiveInThePeriod() {
+
+        final Person reporter = person(1, USER, ABSENCE_REPORT_VIEW);
+        final Person leaver = person(2);
+        when(personService.getAllPersons()).thenReturn(List.of(reporter, leaver));
+        givenActiveInPeriod(reporter, leaver);
+
+        final List<Person> persons = sut.getAbsenceReportingPersons(reporter, period("2026-03-01", "2026-03-31"));
+
+        assertThat(persons).containsExactlyInAnyOrder(reporter, leaver);
+        verifyNoInteractions(departmentService);
+    }
+
+    @Test
+    void departmentHeadWithAbsenceReportingGetsEveryPersonNotOnlyTheManagedMembers() {
+
+        final Person departmentHead = person(1, USER, DEPARTMENT_HEAD, ABSENCE_REPORT_VIEW);
+        final Person member = person(2, USER);
+        final Person otherDepartment = person(3, USER);
+        when(personService.getAllPersons()).thenReturn(List.of(departmentHead, member, otherDepartment));
+        givenActiveInPeriod(departmentHead, member, otherDepartment);
+
+        final List<Person> persons = sut.getAbsenceReportingPersons(departmentHead, period("2026-03-01", "2026-03-31"));
+
+        assertThat(persons).containsExactlyInAnyOrder(departmentHead, member, otherDepartment);
+        verifyNoInteractions(departmentService);
+    }
+
+    @Test
+    void personWithAbsenceReportingGetsEveryPersonActiveInThePeriodForSickNotes() {
+
+        final Person reporter = person(1, USER, ABSENCE_REPORT_VIEW);
+        final Person leaver = person(2);
+        when(personService.getAllPersons()).thenReturn(List.of(reporter, leaver));
+        givenActiveInPeriod(reporter, leaver);
+
+        final List<Person> persons = sut.getSickNoteReportingPersons(reporter, period("2026-03-01", "2026-03-31"));
+
+        assertThat(persons).containsExactlyInAnyOrder(reporter, leaver);
+    }
+
+    @Test
+    void departmentHeadWithAbsenceReportingGetsEveryPersonForSickNotes() {
+
+        final Person departmentHead = person(1, USER, DEPARTMENT_HEAD, ABSENCE_REPORT_VIEW);
+        final Person otherDepartment = person(2, USER);
+        when(personService.getAllPersons()).thenReturn(List.of(departmentHead, otherDepartment));
+        givenActiveInPeriod(departmentHead, otherDepartment);
+
+        final List<Person> persons = sut.getSickNoteReportingPersons(departmentHead, period("2026-03-01", "2026-03-31"));
+
+        assertThat(persons).containsExactlyInAnyOrder(departmentHead, otherDepartment);
         verifyNoInteractions(departmentService);
     }
 

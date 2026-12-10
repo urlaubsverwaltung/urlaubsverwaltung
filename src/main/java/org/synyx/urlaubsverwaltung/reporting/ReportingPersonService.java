@@ -22,8 +22,8 @@ public interface ReportingPersonService {
      * Returns the persons whose absences the signed-in person may evaluate for the given period.
      *
      * <p>
-     * Office and boss evaluate every person, a department head or second stage authority the members of their
-     * departments.
+     * Office, boss and a person with absence reporting evaluate every person, a department head or second stage
+     * authority the members of their departments.
      *
      * @param signedInUser person requesting the reporting
      * @param period       period of the reporting
@@ -47,8 +47,9 @@ public interface ReportingPersonService {
      * Returns the persons whose sick notes the signed-in person may evaluate for the given period.
      *
      * <p>
-     * Every person is only evaluated by whom {@link SickNotePermissionEvaluator#isAllowedToViewSickNotesOfAllPersons}
-     * allows, a department head or second stage authority evaluates the members of their departments.
+     * Every person is evaluated by a person with absence reporting and by whom
+     * {@link SickNotePermissionEvaluator#isAllowedToViewSickNotesOfAllPersons} allows, a department head or second stage
+     * authority evaluates the members of their departments.
      *
      * @param signedInUser person requesting the reporting
      * @param period       period of the reporting

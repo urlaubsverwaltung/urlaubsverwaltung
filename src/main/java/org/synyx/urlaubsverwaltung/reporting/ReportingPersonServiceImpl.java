@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
+import static org.synyx.urlaubsverwaltung.person.Role.ABSENCE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
 import static org.synyx.urlaubsverwaltung.person.Role.DEPARTMENT_HEAD;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
@@ -101,7 +102,7 @@ class ReportingPersonServiceImpl implements ReportingPersonService {
 
     private List<Person> absenceReportingCandidates(Person signedInUser) {
 
-        if (signedInUser.hasAnyRole(OFFICE, BOSS)) {
+        if (signedInUser.hasAnyRole(OFFICE, BOSS, ABSENCE_REPORT_VIEW)) {
             return personService.getAllPersons();
         }
 
@@ -110,7 +111,7 @@ class ReportingPersonServiceImpl implements ReportingPersonService {
 
     private List<Person> sickNoteReportingCandidates(Person signedInUser) {
 
-        if (sickNotePermissionEvaluator.isAllowedToViewSickNotesOfAllPersons(signedInUser)) {
+        if (signedInUser.hasRole(ABSENCE_REPORT_VIEW) || sickNotePermissionEvaluator.isAllowedToViewSickNotesOfAllPersons(signedInUser)) {
             return personService.getAllPersons();
         }
 
