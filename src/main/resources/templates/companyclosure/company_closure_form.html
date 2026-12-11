@@ -216,7 +216,8 @@
               <p
                 th:id="${labelId}"
                 class="uv-form__label uv-form__label--required"
-                th:text="${version.originalValidFrom != null and version.originalValidFrom.isAfter(today)} ? |#{company-closure.data.plannedVersion}:| : |#{company-closure.data.startedVersion}:|"
+                th:with="validUntil=${version.originalValidFrom == null ? null : pastValidUntil[version.originalValidFrom]}"
+                th:text="${version.originalValidFrom != null and version.originalValidFrom.isAfter(today)} ? |#{company-closure.data.plannedVersion}:| : (${validUntil == null} ? |#{company-closure.data.currentVersion}:| : |#{company-closure.data.pastVersion(${#temporals.format(validUntil, #messages.msg('pattern.date'))})}:|)"
               >
                 Geplante Änderung
               </p>
