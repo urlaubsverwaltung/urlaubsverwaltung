@@ -39,5 +39,6 @@
   <include relativeToChangelogFile="true" file="changelog-6.25.1-replace-alderney-with-guernsey.xml"/>
   <include relativeToChangelogFile="true" file="changelog-6.28.0-company-closure-period.xml"/>
   <include relativeToChangelogFile="true" file="changelog-6.28.0-company-vacation.xml"/>
+  <include relativeToChangelogFile="true" file="changelog-6.30.0-add-external-to-person.xml"/>
 
 </databaseChangeLog>

@@ -193,6 +193,15 @@ public interface PersonService {
     Page<Person> getInactivePersons(PersonPageable pageable, String query);
 
     /**
+     * Returns the external persons, with or without access, whose name contains the given query.
+     *
+     * @param pageable to request a page
+     * @param query    part of the first or last name, an empty query matches every external person
+     * @return a page of external persons
+     */
+    Page<Person> getExternalPersons(PersonPageable pageable, String query);
+
+    /**
      * This method allows to get the signed in user.
      *
      * @return user that is signed in

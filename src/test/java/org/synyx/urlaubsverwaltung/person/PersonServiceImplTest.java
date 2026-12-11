@@ -409,7 +409,7 @@ class PersonServiceImplTest {
         final Person office = new Person("muster", "Muster", "Marlene", "muster@example.org");
         office.setPermissions(asList(USER, BOSS, OFFICE));
 
-        when(personRepository.findByPermissionsContainingOrderByFirstNameAscLastNameAsc(USER)).thenReturn(List.of(user, boss, office));
+        when(personRepository.findByPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER)).thenReturn(List.of(user, boss, office));
 
         final List<Person> activePersons = sut.getActivePersons();
         assertThat(activePersons)
@@ -440,7 +440,7 @@ class PersonServiceImplTest {
         final Person user = new Person("muster", "Muster", "Marlene", "muster@example.org");
         user.setPermissions(List.of());
 
-        when(personRepository.findByPermissionsNotContainingOrderByFirstNameAscLastNameAsc(USER)).thenReturn(List.of(user));
+        when(personRepository.findByPermissionsNotContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER)).thenReturn(List.of(user));
 
         final List<Person> activePersons = sut.getInactivePersons();
         assertThat(activePersons)
@@ -471,7 +471,7 @@ class PersonServiceImplTest {
         final Person bossOffice = new Person("muster", "Muster", "Marlene", "muster@example.org");
         bossOffice.setPermissions(asList(USER, BOSS, OFFICE));
 
-        when(personRepository.findByPermissionsContainingAndPermissionsContainingOrderByFirstNameAscLastNameAsc(BOSS, USER)).thenReturn(asList(boss, bossOffice));
+        when(personRepository.findByPermissionsContainingAndPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(BOSS, USER)).thenReturn(asList(boss, bossOffice));
 
         final List<Person> filteredList = sut.getActivePersonsByRole(BOSS);
         assertThat(filteredList)
@@ -491,7 +491,7 @@ class PersonServiceImplTest {
         office.setPermissions(asList(USER, BOSS, OFFICE));
         office.setNotifications(asList(NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED, NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED));
 
-        when(personRepository.findByPermissionsContainingAndNotificationsContainingOrderByFirstNameAscLastNameAsc(USER, NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED)).thenReturn(List.of(boss, office));
+        when(personRepository.findByPermissionsContainingAndNotificationsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER, NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED)).thenReturn(List.of(boss, office));
 
         final List<Person> filteredList = sut.getActivePersonsWithNotificationType(NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED);
         assertThat(filteredList)
@@ -530,7 +530,7 @@ class PersonServiceImplTest {
     @Test
     void ensureCanAppointPersonAsOfficeUser() {
 
-        when(personRepository.findByPermissionsContainingAndPermissionsContainingOrderByFirstNameAscLastNameAsc(OFFICE, USER)).thenReturn(emptyList());
+        when(personRepository.findByPermissionsContainingAndPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(OFFICE, USER)).thenReturn(emptyList());
         when(personRepository.save(any())).then(returnsFirstArg());
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
@@ -548,7 +548,7 @@ class PersonServiceImplTest {
     @Test
     void ensureAppointPersonAsOfficeUserPublishesPermissionsChangedEvent() {
 
-        when(personRepository.findByPermissionsContainingAndPermissionsContainingOrderByFirstNameAscLastNameAsc(OFFICE, USER)).thenReturn(emptyList());
+        when(personRepository.findByPermissionsContainingAndPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(OFFICE, USER)).thenReturn(emptyList());
         when(personRepository.save(any())).then(returnsFirstArg());
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
@@ -572,7 +572,7 @@ class PersonServiceImplTest {
 
         final Person officePerson = new Person();
         officePerson.setPermissions(List.of(OFFICE));
-        when(personRepository.findByPermissionsContainingAndPermissionsContainingOrderByFirstNameAscLastNameAsc(OFFICE, USER)).thenReturn(List.of(officePerson));
+        when(personRepository.findByPermissionsContainingAndPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(OFFICE, USER)).thenReturn(List.of(officePerson));
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
         person.setId(1L);
@@ -683,7 +683,7 @@ class PersonServiceImplTest {
     @Test
     void numberOfActivePersons() {
 
-        when(personRepository.countByPermissionsContaining(USER)).thenReturn(2);
+        when(personRepository.countByPermissionsContainingAndExternalFalse(USER)).thenReturn(2);
 
         final int numberOfActivePersons = sut.numberOfActivePersons();
         assertThat(numberOfActivePersons).isEqualTo(2);
