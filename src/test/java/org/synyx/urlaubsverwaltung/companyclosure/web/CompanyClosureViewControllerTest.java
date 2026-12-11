@@ -47,6 +47,7 @@ import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
 import static java.time.Month.JULY;
 import static java.time.Month.NOVEMBER;
+import static java.time.Month.OCTOBER;
 import static java.util.Locale.ENGLISH;
 import static java.util.Locale.GERMAN;
 import static java.util.Locale.forLanguageTag;
@@ -224,6 +225,21 @@ class CompanyClosureViewControllerTest {
 
         perform(get("/web/company-closure/1/edit"))
             .andExpect(model().attribute("summaries", summaries));
+    }
+
+    @Test
+    void editShowsTheLastDayOfVersionsReplacedByToday() throws Exception {
+        final List<CompanyClosureVersion> versions = List.of(
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1)),
+            new CompanyClosureVersion(CHRISTMAS_EVE, MORNING, LocalDate.of(2026, OCTOBER, 6)),
+            new CompanyClosureVersion(CHRISTMAS_EVE, ZERO, LocalDate.of(2027, JANUARY, 1)));
+        final CompanyClosureEntry christmasEve = new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions);
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(christmasEve));
+
+        // the version of October applies today, the one of 2027 is planned
+        perform(get("/web/company-closure/1/edit"))
+            .andExpect(model().attribute("pastValidUntil", Map.of(LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, OCTOBER, 5))));
     }
 
     @Test

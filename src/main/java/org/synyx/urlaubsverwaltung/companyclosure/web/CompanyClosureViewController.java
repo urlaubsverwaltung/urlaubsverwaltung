@@ -35,6 +35,7 @@ import java.time.LocalDate;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -313,9 +314,27 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         model.addAttribute("companyClosureName", entry.name(locale));
         model.addAttribute("olderVersions", olderVersionsOf(entry));
         model.addAttribute("summaries", companyClosureApplicationService.summaries(entry.id()));
-        // the label tells planned versions from the ones that have started
-        model.addAttribute("today", LocalDate.now(clock));
+        // the labels tell planned, current and past versions apart
+        final LocalDate today = LocalDate.now(clock);
+        model.addAttribute("today", today);
+        model.addAttribute("pastValidUntil", pastValidUntil(entry, today));
         addFormModel(model, locale, vacationTypesOf(entry));
+    }
+
+    /**
+     * @return the last day of each version that a later one has replaced by today, by its "valid from"
+     */
+    private static Map<LocalDate, LocalDate> pastValidUntil(CompanyClosureEntry entry, LocalDate today) {
+        final List<LocalDate> validFroms = entry.versions().stream()
+            .map(CompanyClosureVersion::validFrom)
+            .filter(Objects::nonNull)
+            .sorted()
+            .toList();
+        final Map<LocalDate, LocalDate> validUntil = new HashMap<>();
+        for (int i = 1; i < validFroms.size() && !validFroms.get(i).isAfter(today); i++) {
+            validUntil.put(validFroms.get(i - 1), validFroms.get(i).minusDays(1));
+        }
+        return validUntil;
     }
 
     /**
