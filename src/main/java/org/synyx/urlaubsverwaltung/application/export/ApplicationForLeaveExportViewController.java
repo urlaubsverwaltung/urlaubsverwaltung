@@ -1,6 +1,7 @@
 package org.synyx.urlaubsverwaltung.application.export;
 
 import de.focus_shift.launchpad.api.HasLaunchpad;
+import org.slf4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.data.domain.Page;
@@ -17,7 +18,6 @@ import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.synyx.urlaubsverwaltung.csv.CsvExportLog;
 import org.synyx.urlaubsverwaltung.csv.CSVFile;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
@@ -33,32 +33,34 @@ import java.util.List;
 import java.util.Locale;
 
 import static java.lang.Integer.MAX_VALUE;
+import static java.lang.invoke.MethodHandles.lookup;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.temporal.TemporalAdjusters.lastDayOfYear;
+import static org.slf4j.LoggerFactory.getLogger;
 import static org.springframework.http.HttpStatus.OK;
 
 @Controller
 @RequestMapping("/web/application")
 class ApplicationForLeaveExportViewController implements HasLaunchpad {
 
+    private static final Logger LOG = getLogger(lookup().lookupClass());
+
     private final PersonService personService;
     private final ApplicationForLeaveExportService applicationForLeaveExportService;
     private final ApplicationForLeaveCsvExportService applicationForLeaveCsvExportService;
-    private final CsvExportLog csvExportLog;
     private final DateFormatAware dateFormatAware;
     private final Clock clock;
 
     @Autowired
     ApplicationForLeaveExportViewController(
         PersonService personService, ApplicationForLeaveExportService applicationForLeaveExportService,
-        ApplicationForLeaveCsvExportService applicationForLeaveCsvExportService, CsvExportLog csvExportLog,
+        ApplicationForLeaveCsvExportService applicationForLeaveCsvExportService,
         DateFormatAware dateFormatAware,
         Clock clock) {
 
         this.personService = personService;
         this.applicationForLeaveExportService = applicationForLeaveExportService;
         this.applicationForLeaveCsvExportService = applicationForLeaveCsvExportService;
-        this.csvExportLog = csvExportLog;
         this.dateFormatAware = dateFormatAware;
         this.clock = clock;
     }
@@ -89,7 +91,7 @@ class ApplicationForLeaveExportViewController implements HasLaunchpad {
         final Page<ApplicationForLeaveExport> exportPage = applicationForLeaveExportService.getAll(signedInUser, period.startDate(), period.endDate(), pageableSearchQuery);
         final List<ApplicationForLeaveExport> export = exportPage.getContent();
         final CSVFile csvFile = applicationForLeaveCsvExportService.generateCSV(period, locale, export);
-        csvExportLog.downloaded("absences", signedInUser, period, export.size());
+        LOG.info("CSV export \"absences\" by person {} for {}..{}, {} rows", signedInUser.getId(), period.startDate(), period.endDate(), export.size());
 
         final HttpHeaders headers = new HttpHeaders();
         headers.setContentType(new MediaType("text", "csv", UTF_8));

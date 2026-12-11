@@ -2,6 +2,7 @@ package org.synyx.urlaubsverwaltung.application.statistics;
 
 import de.focus_shift.launchpad.api.HasLaunchpad;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
 import org.springframework.boot.data.autoconfigure.web.DataWebProperties;
 import org.springframework.context.MessageSource;
 import org.springframework.core.io.ByteArrayResource;
@@ -20,7 +21,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
-import org.synyx.urlaubsverwaltung.csv.CsvExportLog;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
 import org.synyx.urlaubsverwaltung.csv.CSVFile;
 import org.synyx.urlaubsverwaltung.person.Person;
@@ -54,10 +54,12 @@ import static org.synyx.urlaubsverwaltung.person.Role.DEPARTMENT_HEAD;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.SECOND_STAGE_AUTHORITY;
 import static java.lang.Integer.MAX_VALUE;
+import static java.lang.invoke.MethodHandles.lookup;
 import static java.net.URLEncoder.encode;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.temporal.TemporalAdjusters.lastDayOfYear;
 import static java.util.stream.Collectors.joining;
+import static org.slf4j.LoggerFactory.getLogger;
 import static org.springframework.http.HttpStatus.OK;
 import static org.springframework.util.StringUtils.hasText;
 import static org.synyx.urlaubsverwaltung.application.statistics.ApplicationForLeaveStatisticsMapper.mapToApplicationForLeaveStatisticsDto;
@@ -71,13 +73,14 @@ import static org.synyx.urlaubsverwaltung.web.html.PaginationPageLinkBuilder.bui
 @RequestMapping({"/web/application/statistics", "/web/persons/me/applications/statistics"})
 class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPersonSearch {
 
+    private static final Logger LOG = getLogger(lookup().lookupClass());
+
     private static final String SEARCH_PARAM = "query";
 
     private final PersonService personService;
     private final ReportingPersonService reportingPersonService;
     private final ApplicationForLeaveStatisticsServiceImpl applicationForLeaveStatisticsService;
     private final ApplicationForLeaveStatisticsCsvExportService applicationForLeaveStatisticsCsvExportService;
-    private final CsvExportLog csvExportLog;
     private final VacationTypeService vacationTypeService;
     private final DateFormatAware dateFormatAware;
     private final PersonSearchUiFragmentSupplier personSearchTemplateSupplier;
@@ -89,7 +92,7 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
         PersonService personService, ReportingPersonService reportingPersonService,
         ApplicationForLeaveStatisticsServiceImpl applicationForLeaveStatisticsService,
         ApplicationForLeaveStatisticsCsvExportService applicationForLeaveStatisticsCsvExportService,
-        CsvExportLog csvExportLog, VacationTypeService vacationTypeService, DateFormatAware dateFormatAware,
+        VacationTypeService vacationTypeService, DateFormatAware dateFormatAware,
         PersonSearchUiFragmentSupplier personSearchTemplateSupplier,
         DataWebProperties dataWebProperties, MessageSource messageSource, Clock clock
     ) {
@@ -97,7 +100,6 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
         this.reportingPersonService = reportingPersonService;
         this.applicationForLeaveStatisticsService = applicationForLeaveStatisticsService;
         this.applicationForLeaveStatisticsCsvExportService = applicationForLeaveStatisticsCsvExportService;
-        this.csvExportLog = csvExportLog;
         this.vacationTypeService = vacationTypeService;
         this.dateFormatAware = dateFormatAware;
         this.personSearchTemplateSupplier = personSearchTemplateSupplier;
@@ -219,7 +221,7 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
         final List<ApplicationForLeaveStatistics> statistics = statisticsPage.getContent();
 
         final CSVFile csvFile = applicationForLeaveStatisticsCsvExportService.generateCSV(period, locale, statistics);
-        csvExportLog.downloaded("application-statistics", signedInUser, period, statistics.size());
+        LOG.info("CSV export \"application-statistics\" by person {} for {}..{}, {} rows", signedInUser.getId(), period.startDate(), period.endDate(), statistics.size());
 
         final HttpHeaders headers = new HttpHeaders();
         headers.setContentType(new MediaType("text", "csv", UTF_8));

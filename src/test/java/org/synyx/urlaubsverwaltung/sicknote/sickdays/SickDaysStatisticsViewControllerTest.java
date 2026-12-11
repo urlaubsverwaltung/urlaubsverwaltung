@@ -1,11 +1,15 @@
 package org.synyx.urlaubsverwaltung.sicknote.sickdays;
 
-import org.synyx.urlaubsverwaltung.csv.CsvExportLog;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
@@ -26,8 +30,9 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 
-import static org.mockito.Mockito.verify;
+import static ch.qos.logback.classic.Level.INFO;
 import static java.util.Locale.JAPANESE;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -50,13 +55,27 @@ class SickDaysStatisticsViewControllerTest {
     private SickDaysDetailedStatisticsCsvExportService sickDaysDetailedStatisticsCsvExportService;
     @Mock
     private DateFormatAware dateFormatAware;
-    @Mock
-    private CsvExportLog csvExportLog;
+
+    private Logger logger;
+    private ListAppender<ILoggingEvent> logs;
 
     @BeforeEach
     void setUp() {
         sut = new SickDaysStatisticsViewController(sickDaysStatisticsService, sickDaysDetailedStatisticsCsvExportService,
-            csvExportLog, personService, dateFormatAware, clock);
+            personService, dateFormatAware, clock);
+
+        logger = (Logger) LoggerFactory.getLogger(SickDaysStatisticsViewController.class);
+        // because of global test logging level WARN
+        logger.setLevel(INFO);
+        logs = new ListAppender<>();
+        logs.start();
+        logger.addAppender(logs);
+    }
+
+    @AfterEach
+    void tearDown() {
+        logger.detachAppender(logs);
+        logger.setLevel(null);
     }
 
     @Test
@@ -95,7 +114,9 @@ class SickDaysStatisticsViewControllerTest {
             .andExpect(header().string("Content-disposition", "attachment; filename=\"filename.csv\"; filename*=UTF-8''filename.csv"))
             .andExpect(header().string("Content-Type", "text/csv;charset=UTF-8"));
 
-        verify(csvExportLog).downloaded("sickdays", signedInUser, filterPeriod, 0);
+        assertThat(logs.list)
+            .extracting(ILoggingEvent::getFormattedMessage)
+            .containsExactly("CSV export \"sickdays\" by person 1 for 2022-05-10..2022-05-10, 0 rows");
     }
 
     @Test
