@@ -23,23 +23,26 @@ interface PersonRepository extends JpaRepository<Person, Long> {
 
     Optional<Person> findByEmailIgnoreCase(String email);
 
-    int countByPermissionsContaining(Role permission);
+    int countByPermissionsContainingAndExternalFalse(Role permission);
 
     int countByPermissionsContainingAndIdNotIn(Role permission, List<Long> id);
 
-    List<Person> findByPermissionsNotContainingOrderByFirstNameAscLastNameAsc(Role permission);
+    List<Person> findByPermissionsNotContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(Role permission);
 
-    @Query("select p from Person p where :permission not member of p.permissions and cast(strpos(lower(concat(p.firstName,' ',p.lastName)), lower(:query)) AS INTEGER) > 0")
+    @Query("select p from Person p where :permission not member of p.permissions and p.external = false and cast(strpos(lower(concat(p.firstName,' ',p.lastName)), lower(:query)) AS INTEGER) > 0")
     Page<Person> findByPermissionsNotContainingAndByNiceNameContainingIgnoreCase(@Param("permission") Role role, @Param("query") String query, Pageable pageable);
 
-    List<Person> findByPermissionsContainingOrderByFirstNameAscLastNameAsc(Role permission);
+    List<Person> findByPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(Role permission);
 
-    @Query("select p from Person p where :permission member of p.permissions and cast(strpos(lower(concat(p.firstName,' ',p.lastName)), lower(:query)) AS INTEGER) > 0")
+    @Query("select p from Person p where :permission member of p.permissions and p.external = false and cast(strpos(lower(concat(p.firstName,' ',p.lastName)), lower(:query)) AS INTEGER) > 0")
     Page<Person> findByPermissionsContainingAndNiceNameContainingIgnoreCase(@Param("permission") Role permission, @Param("query") String nameQuery, Pageable pageable);
 
-    List<Person> findByPermissionsContainingAndPermissionsContainingOrderByFirstNameAscLastNameAsc(Role permission, Role otherPermission);
+    List<Person> findByPermissionsContainingAndPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(Role permission, Role otherPermission);
 
-    List<Person> findByPermissionsContainingAndNotificationsContainingOrderByFirstNameAscLastNameAsc(Role permission, MailNotification mailNotification);
+    List<Person> findByPermissionsContainingAndNotificationsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(Role permission, MailNotification mailNotification);
+
+    @Query("select p from Person p where p.external = true and cast(strpos(lower(concat(p.firstName,' ',p.lastName)), lower(:query)) AS INTEGER) > 0")
+    Page<Person> findByExternalTrueAndNiceNameContainingIgnoreCase(@Param("query") String nameQuery, Pageable pageable);
 
     List<Person> findAllByOrderByIdAsc();
 
