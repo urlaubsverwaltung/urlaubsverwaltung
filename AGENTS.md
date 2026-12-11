@@ -10,6 +10,8 @@ only to question or change the decision.
   when adding or changing form fields, their labels or their validation.
 - [Prefer native HTML and visible text over ARIA](docs/adr/2026-11-08-prefer-native-html-over-aria.md):
   when adding interactive elements, icons or labels without visible text, or ARIA attributes.
+- (proposed) [Mark external persons with a property of their own, separate from their permissions](docs/adr/2026-12-11-mark-external-persons-separately-from-permissions.md):
+  when listing, counting or selecting persons, or changing permissions or what a person takes part in.
 
 ## Conventions
 
