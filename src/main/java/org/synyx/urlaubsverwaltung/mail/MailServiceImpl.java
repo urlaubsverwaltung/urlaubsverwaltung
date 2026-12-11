@@ -13,10 +13,13 @@ import org.thymeleaf.ITemplateEngine;
 import org.thymeleaf.context.Context;
 
 import java.io.UnsupportedEncodingException;
+import java.time.Clock;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Optional;
 
 import static java.lang.invoke.MethodHandles.lookup;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -30,25 +33,31 @@ class MailServiceImpl implements MailService {
 
     private final MessageSource emailMessageSource;
     private final ITemplateEngine emailTemplateEngine;
-    private final MailSenderService mailSenderService;
+    private final MailOutboxRepository mailOutboxRepository;
     private final MailProperties mailProperties;
     private final UserSettingsService userSettingsService;
+    private final Clock clock;
 
     @Autowired
     MailServiceImpl(
         MessageSource emailMessageSource,
         ITemplateEngine emailTemplateEngine,
-        MailSenderService mailSenderService,
+        MailOutboxRepository mailOutboxRepository,
         MailProperties mailProperties,
-        UserSettingsService userSettingsService
+        UserSettingsService userSettingsService,
+        Clock clock
     ) {
         this.emailMessageSource = emailMessageSource;
         this.emailTemplateEngine = emailTemplateEngine;
+        this.mailOutboxRepository = mailOutboxRepository;
         this.mailProperties = mailProperties;
-        this.mailSenderService = mailSenderService;
         this.userSettingsService = userSettingsService;
+        this.clock = clock;
     }
 
+    /**
+     * Renders the mail for each recipient and stores it in the outbox, from where {@link MailOutboxSender} sends it.
+     */
     @Async
     @Override
     public void send(final Mail mail) {
@@ -58,16 +67,25 @@ class MailServiceImpl implements MailService {
             LOG.info("not sending e-mail because of empty recipients. subjectMessageKey={}", mail.getSubjectMessageKey());
         } else {
             final Map<Person, Locale> effectiveLocales = userSettingsService.getEffectiveLocale(recipients);
-            for (Person recipient : recipients) {
-                sendToRecipient(mail, recipient, effectiveLocales);
-            }
+            final Instant createdAt = clock.instant();
+            final List<MailOutboxEntity> outboxMails = recipients.stream()
+                .map(recipient -> toOutboxMail(mail, recipient, effectiveLocales, createdAt))
+                .flatMap(Optional::stream)
+                .toList();
+            mailOutboxRepository.saveAll(outboxMails);
         }
     }
 
-    private void sendToRecipient(Mail mail, Person recipient, Map<Person, Locale> effectiveLocales) {
+    private Optional<MailOutboxEntity> toOutboxMail(Mail mail, Person recipient, Map<Person, Locale> effectiveLocales, Instant createdAt) {
         if (recipient.isEmailUnverified()) {
             LOG.debug("Not sending mail to person with id {}, because the email address is not verified.", recipient.getId());
-            return;
+            return Optional.empty();
+        }
+
+        final String email = recipient.getEmail();
+        if (email == null || email.isBlank()) {
+            LOG.debug("Could not send mail to E-Mail-Address of person with id {}, because email is empty.", recipient.getId());
+            return Optional.empty();
         }
 
         final Locale effectiveLocale = effectiveLocales.get(recipient);
@@ -84,18 +102,23 @@ class MailServiceImpl implements MailService {
         final String replyToDisplayName = mail.getReplyTo().map(Person::getNiceName).orElse(mailProperties.getReplyToDisplayName());
         final String replyTo = generateMailAddressAndDisplayName(replyToMailAddress, replyToDisplayName);
 
-        final String email = recipient.getEmail();
         final String subject = getTranslation(effectiveLocale, mail.getSubjectMessageKey(), mail.getSubjectMessageArguments());
         final String body = emailTemplateEngine.process(mail.getTemplateName(), context);
+        final List<MailOutboxAttachment> attachments = mail.getMailAttachments(effectiveLocale)
+            .map(MailServiceImpl::toOutboxAttachments)
+            .orElse(List.of());
 
-        if (email != null) {
-            mail.getMailAttachments(effectiveLocale).ifPresentOrElse(
-                mailAttachments -> mailSenderService.sendEmail(from, replyTo, email, subject, body, mailAttachments),
-                () -> mailSenderService.sendEmail(from, replyTo, email, subject, body)
-            );
-        } else {
-            LOG.debug("Could not send mail to E-Mail-Address of person with id {}, because email is null.", recipient.getId());
-        }
+        return Optional.of(new MailOutboxEntity(from, replyTo, email, subject, body, attachments, createdAt));
+    }
+
+    private static List<MailOutboxAttachment> toOutboxAttachments(List<MailAttachment> mailAttachments) {
+        return mailAttachments.stream()
+            .map(MailServiceImpl::toOutboxAttachment)
+            .toList();
+    }
+
+    private static MailOutboxAttachment toOutboxAttachment(MailAttachment mailAttachment) {
+        return new MailOutboxAttachment(mailAttachment.name(), mailAttachment.content().getByteArray());
     }
 
     private List<Person> getRecipients(Mail mail) {
