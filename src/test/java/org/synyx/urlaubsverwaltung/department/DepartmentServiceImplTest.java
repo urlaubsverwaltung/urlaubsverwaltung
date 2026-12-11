@@ -695,6 +695,37 @@ class DepartmentServiceImplTest {
     }
 
     @Test
+    void ensureGetMembersOfLedDepartmentsForBossWhoIsDepartmentHeadContainsTodaysMembersOfTheLedDepartment() {
+
+        final PersonId bossId = new PersonId(1L);
+        final Person boss = new Person();
+        boss.setId(bossId.value());
+        boss.setPermissions(List.of(USER, BOSS, DEPARTMENT_HEAD));
+
+        final PersonId memberId = new PersonId(2L);
+        final Person member = new Person();
+        member.setId(memberId.value());
+        member.setPermissions(List.of(USER));
+
+        final PersonId inactiveMemberId = new PersonId(3L);
+        final Person inactiveMember = new Person();
+        inactiveMember.setId(inactiveMemberId.value());
+        inactiveMember.setPermissions(List.of());
+
+        final DepartmentMembership bossMembership = new DepartmentMembership(bossId, 1L, DepartmentMembershipKind.DEPARTMENT_HEAD, Instant.now(clock));
+        final DepartmentMembership memberMembership = new DepartmentMembership(memberId, 1L, DepartmentMembershipKind.MEMBER, Instant.now(clock));
+        final DepartmentMembership inactiveMemberMembership = new DepartmentMembership(inactiveMemberId, 1L, DepartmentMembershipKind.MEMBER, Instant.now(clock));
+        final DepartmentStaff staff = new DepartmentStaff(1L, List.of(memberMembership, inactiveMemberMembership), List.of(bossMembership), List.of());
+
+        when(departmentMembershipService.getActiveMemberships(bossId)).thenReturn(List.of(bossMembership));
+        when(departmentMembershipService.getDepartmentStaff(Set.of(1L))).thenReturn(Map.of(1L, staff));
+        when(personService.getAllPersonsByIds(Set.of(memberId, inactiveMemberId))).thenReturn(List.of(member, inactiveMember));
+
+        final List<Person> actual = sut.getMembersOfLedDepartments(boss);
+        assertThat(actual).containsExactlyInAnyOrder(member, inactiveMember);
+    }
+
+    @Test
     void ensureGetManagedMembersOfPersonReturnsPageOfDistinctActivePersonsForDepartmentHead() {
 
         final PersonId personId = new PersonId(1L);

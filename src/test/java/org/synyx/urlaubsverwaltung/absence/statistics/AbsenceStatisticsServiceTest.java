@@ -16,6 +16,7 @@ import org.synyx.urlaubsverwaltung.account.VacationDaysLeft;
 import org.synyx.urlaubsverwaltung.account.VacationDaysService;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationService;
 import org.synyx.urlaubsverwaltung.person.Person;
+import org.synyx.urlaubsverwaltung.reporting.ReportingPersonService;
 import org.synyx.urlaubsverwaltung.person.Role;
 import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendarService;
 
@@ -51,7 +52,7 @@ class AbsenceStatisticsServiceTest {
     private AbsenceStatisticsService sut;
 
     @Mock
-    private AbsenceStatisticsPersons absenceStatisticsPersons;
+    private ReportingPersonService reportingPersonService;
     @Mock
     private ApplicationService applicationService;
     @Mock
@@ -91,12 +92,12 @@ class AbsenceStatisticsServiceTest {
     @BeforeEach
     void setUp() {
         final Clock clock = Clock.fixed(TODAY.atStartOfDay(ZONE).toInstant(), ZONE);
-        sut = new AbsenceStatisticsService(absenceStatisticsPersons, applicationService,
+        sut = new AbsenceStatisticsService(reportingPersonService, applicationService,
             workingTimeCalendarService, accountService, vacationDaysService, clock);
     }
 
     private void givenRelevantPersons(List<Person> persons) {
-        when(absenceStatisticsPersons.relevantPersons(any(Person.class), any(Year.class))).thenReturn(persons);
+        when(reportingPersonService.getAbsenceReportingPersons(any(Person.class), any(DateRange.class))).thenReturn(persons);
     }
 
     @Nested
@@ -146,7 +147,7 @@ class AbsenceStatisticsServiceTest {
         }
 
         @Test
-        void personsComeFromAbsenceStatisticsPersons() {
+        void personsComeFromTheAbsenceReportingPersonsOfTheYear() {
 
             final Person signedInUser = person(1, OFFICE);
             final Person memberA = person(2);
@@ -162,13 +163,14 @@ class AbsenceStatisticsServiceTest {
 
             assertThat(personsCaptor.getValue()).containsExactlyInAnyOrder(memberA, memberB);
             verify(workingTimeCalendarService).getWorkingTimesByPersons(List.of(memberA, memberB), Year.of(2024));
+            verify(reportingPersonService).getAbsenceReportingPersons(signedInUser, DateRange.ofYear(Year.of(2024)));
         }
 
         @Test
         void emptyPersonsYieldsAnEmptyResultWithoutFurtherLookups() {
 
             final Person signedInUser = person(1);
-            givenRelevantPersons(List.of()); // which persons are relevant is AbsenceStatisticsPersons' concern
+            givenRelevantPersons(List.of()); // which persons are relevant is the concern of ReportingPersonService
 
             final AbsenceStatistics actual = sut.createStatistics(Year.of(2024), signedInUser);
 

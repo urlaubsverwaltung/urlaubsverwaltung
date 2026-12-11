@@ -130,6 +130,11 @@ class DepartmentServiceImpl implements DepartmentService {
     }
 
     @Override
+    public List<Person> getMembersOfLedDepartments(Person person) {
+        return membershipsToPersons(getManagedMemberMembershipsOfPerson(person));
+    }
+
+    @Override
     public List<Person> getManagedActiveMembersOfPerson(Person person) {
         final List<DepartmentMembership> members = getManagedMemberMembershipsOfPerson(person);
         return membershipsToPersons(members).stream().filter(Person::isActive).toList();

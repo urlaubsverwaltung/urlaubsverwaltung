@@ -7,6 +7,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.application.application.Application;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationForLeave;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationService;
@@ -14,9 +15,9 @@ import org.synyx.urlaubsverwaltung.department.DepartmentService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
-import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.basedata.PersonBasedata;
 import org.synyx.urlaubsverwaltung.person.basedata.PersonBasedataService;
+import org.synyx.urlaubsverwaltung.reporting.ReportingPersonService;
 import org.synyx.urlaubsverwaltung.search.PageableSearchQuery;
 import org.synyx.urlaubsverwaltung.search.SortComparator;
 import org.synyx.urlaubsverwaltung.workingtime.WorkDaysCountService;
@@ -49,17 +50,17 @@ class ApplicationForLeaveExportService {
     private final ApplicationService applicationService;
     private final DepartmentService departmentService;
     private final PersonBasedataService personBasedataService;
-    private final PersonService personService;
+    private final ReportingPersonService reportingPersonService;
     private final WorkDaysCountService workDaysCountService;
 
     @Autowired
     ApplicationForLeaveExportService(ApplicationService applicationService, DepartmentService departmentService,
-                                     PersonBasedataService personBasedataService, PersonService personService,
+                                     PersonBasedataService personBasedataService, ReportingPersonService reportingPersonService,
                                      WorkDaysCountService workDaysCountService) {
         this.applicationService = applicationService;
         this.departmentService = departmentService;
         this.personBasedataService = personBasedataService;
-        this.personService = personService;
+        this.reportingPersonService = reportingPersonService;
         this.workDaysCountService = workDaysCountService;
     }
 
@@ -75,7 +76,8 @@ class ApplicationForLeaveExportService {
 
         final Pageable pageable = pageableSearchQuery.getPageable();
 
-        final Page<Person> relevantMembersPage = getMembersForPerson(person, pageableSearchQuery);
+        final DateRange period = new DateRange(from, to);
+        final Page<Person> relevantMembersPage = getMembersForPerson(person, period, pageableSearchQuery);
         final List<Person> relevantMembers = relevantMembersPage.getContent();
         final List<Long> relevantPersonIds = relevantMembers.stream().map(Person::getId).toList();
 
@@ -135,7 +137,7 @@ class ApplicationForLeaveExportService {
         return List.of();
     }
 
-    private Page<Person> getMembersForPerson(Person person, PageableSearchQuery pageableSearchQuery) {
+    private Page<Person> getMembersForPerson(Person person, DateRange period, PageableSearchQuery pageableSearchQuery) {
 
         PersonPageRequest pageRequest = PersonPageRequest.ofApiPageable(pageableSearchQuery.getPageable());
 
@@ -147,10 +149,6 @@ class ApplicationForLeaveExportService {
             pageRequest = PersonPageRequest.of(pageable.getPageNumber(), pageable.getPageSize());
         }
 
-        if (person.hasRole(OFFICE) || person.hasRole(BOSS)) {
-            return personService.getActivePersons(pageRequest, pageableSearchQuery.getQuery());
-        }
-
-        return departmentService.getManagedActiveMembersOfPerson(person, pageRequest, pageableSearchQuery.getQuery());
+        return reportingPersonService.getAbsenceReportingPersons(person, period, pageRequest, pageableSearchQuery.getQuery());
     }
 }

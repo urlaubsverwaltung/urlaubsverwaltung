@@ -187,6 +187,15 @@ public interface DepartmentService {
     List<Person> getManagedMembersOfPerson(Person person, Year year);
 
     /**
+     * Today's members of the departments the given person leads today as department head or second stage authority -
+     * also when the person is office or boss. Contains inactive members, too.
+     *
+     * @param person person to get the members of the led departments for
+     * @return today's members of the departments the person leads today
+     */
+    List<Person> getMembersOfLedDepartments(Person person);
+
+    /**
      * Check the role of the given person and return a {@link Page} of all managed and active {@link Person}s for the
      * {@link Pageable} request. Managed members are all persons for which a privileged person are responsible
      * for and can perform actions for this person.
