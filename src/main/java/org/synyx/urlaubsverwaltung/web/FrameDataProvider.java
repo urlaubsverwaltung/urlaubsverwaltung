@@ -75,6 +75,7 @@ public class FrameDataProvider implements DataProviderInterface {
             modelAndView.addObject("userInitials", user.getInitials());
             modelAndView.addObject("userLastName", user.getLastName());
             modelAndView.addObject("userId", user.getId());
+            modelAndView.addObject("userExternal", user.isExternal());
             modelAndView.addObject("menuGravatarUrl", gravatarUrl);
             modelAndView.addObject("menuHelpUrl", menuProperties.getHelp().getUrl());
 
