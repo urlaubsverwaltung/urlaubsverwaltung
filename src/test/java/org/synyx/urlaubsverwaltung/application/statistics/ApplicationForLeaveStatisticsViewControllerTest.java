@@ -30,6 +30,7 @@ import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.Role;
 import org.synyx.urlaubsverwaltung.person.basedata.PersonBasedata;
+import org.synyx.urlaubsverwaltung.reporting.ReportingPersonService;
 import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
 import org.synyx.urlaubsverwaltung.search.PersonSuggestionUrlStrategy;
 import org.synyx.urlaubsverwaltung.search.SearchContext;
@@ -45,6 +46,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 import java.util.Optional;
 
@@ -92,6 +94,8 @@ class ApplicationForLeaveStatisticsViewControllerTest {
     private MessageSource messageSource;
     @Mock
     private CsvExportLog csvExportLog;
+    @Mock
+    private ReportingPersonService reportingPersonService;
 
     final DataWebProperties.Pageable pageableProperties = new DataWebProperties.Pageable();
 
@@ -103,7 +107,7 @@ class ApplicationForLeaveStatisticsViewControllerTest {
         pageableProperties.setPageParameter("page");
         lenient().when(dataWebProperties.getPageable()).thenReturn(pageableProperties);
 
-        sut = new ApplicationForLeaveStatisticsViewController(personService, applicationForLeaveStatisticsService,
+        sut = new ApplicationForLeaveStatisticsViewController(personService, reportingPersonService, applicationForLeaveStatisticsService,
             applicationForLeaveStatisticsCsvExportService, csvExportLog, vacationTypeService, dateFormatAware, personSearchUiFragmentSupplier,
             dataWebProperties,  messageSource, clock);
     }
@@ -347,6 +351,24 @@ class ApplicationForLeaveStatisticsViewControllerTest {
         assertThat(statistics).hasSize(1);
         assertThat(statistics.getFirst()).isInstanceOf(ApplicationForLeaveStatisticsDto.class);
         assertThat(statistics.getFirst().getFirstName()).isEqualTo("Max");
+    }
+
+    @Test
+    void applicationForLeaveStatisticsLinksOnlyThePersonsWhoseOverviewTheSignedInUserMayOpen() throws Exception {
+
+        final Person signedInUser = new Person("signed-in", "In", "Signed", "signed-in@example.org");
+        signedInUser.setId(1L);
+        when(personService.getSignedInUser()).thenReturn(signedInUser);
+
+        final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(2L);
+        final ApplicationForLeaveStatistics statistic = new ApplicationForLeaveStatistics(person, List.of());
+        when(applicationForLeaveStatisticsService.getStatisticsSortedByPerson(eq(signedInUser), any(FilterPeriod.class), any(), eq("")))
+            .thenReturn(new PageImpl<>(List.of(statistic)));
+        when(reportingPersonService.getIdsOfPersonsWithOverview(signedInUser, List.of(person))).thenReturn(Set.of(2L));
+
+        perform(get(ALL_STATS_URL))
+            .andExpect(model().attribute("personIdsWithOverview", Set.of(2L)));
     }
 
     @ParameterizedTest

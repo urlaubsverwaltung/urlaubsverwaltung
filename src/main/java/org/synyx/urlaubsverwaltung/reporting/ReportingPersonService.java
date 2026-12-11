@@ -6,7 +6,9 @@ import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonPageable;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNotePermissionEvaluator;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Resolves the persons a signed-in person may evaluate in the absence reporting of a period, e.g. in statistics and
@@ -68,4 +70,15 @@ public interface ReportingPersonService {
      * @return the requested page of persons
      */
     Page<Person> getSickNoteReportingPersons(Person signedInUser, DateRange period, PersonPageable pageable, String query);
+
+    /**
+     * The ids of the given reporting persons whose overview the signed-in user may open. Absence reporting lists every
+     * person, but opens only the overview of the user and of the persons the user may access otherwise, e.g. as
+     * department head.
+     *
+     * @param signedInUser     the person who reads the reporting
+     * @param reportingPersons persons the reporting lists to the signed-in user
+     * @return ids of the persons whose overview the signed-in user may open
+     */
+    Set<Long> getIdsOfPersonsWithOverview(Person signedInUser, Collection<Person> reportingPersons);
 }

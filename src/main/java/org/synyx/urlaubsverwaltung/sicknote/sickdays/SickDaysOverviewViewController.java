@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
 import org.synyx.urlaubsverwaltung.person.PersonService;
+import org.synyx.urlaubsverwaltung.reporting.ReportingPersonService;
 import org.synyx.urlaubsverwaltung.search.HasPersonSearch;
 import org.synyx.urlaubsverwaltung.search.PageableSearchQuery;
 import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
@@ -64,6 +65,7 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
 
     private final SickDaysStatisticsService sickDaysStatisticsService;
     private final PersonService personService;
+    private final ReportingPersonService reportingPersonService;
     private final DateFormatAware dateFormatAware;
     private final PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier;
     private final DataWebProperties dataWebProperties;
@@ -72,6 +74,7 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
     SickDaysOverviewViewController(
         SickDaysStatisticsService sickDaysStatisticsService,
         PersonService personService,
+        ReportingPersonService reportingPersonService,
         DateFormatAware dateFormatAware,
         PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier,
         DataWebProperties dataWebProperties,
@@ -79,6 +82,7 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
     ) {
         this.sickDaysStatisticsService = sickDaysStatisticsService;
         this.personService = personService;
+        this.reportingPersonService = reportingPersonService;
         this.dateFormatAware = dateFormatAware;
         this.personSearchUiFragmentSupplier = personSearchUiFragmentSupplier;
         this.dataWebProperties = dataWebProperties;
@@ -174,6 +178,9 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
         model.addAttribute("bemPeriodHint", bemPeriodHint(period, today));
 
         model.addAttribute("showPersonnelNumberColumn", personnelNumberAvailable(sickDaysStatisticsPage.getContent()));
+
+        final List<Person> persons = sickDaysStatisticsPage.stream().map(SickDaysDetailedStatistics::getPerson).toList();
+        model.addAttribute("personIdsWithOverview", reportingPersonService.getIdsOfPersonsWithOverview(signedInUser, persons));
 
         final boolean turboFrameRequested = "frame-statistics".equals(turboFrame);
         if (turboFrameRequested) {

@@ -27,6 +27,7 @@ import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.PersonSortProperty;
+import org.synyx.urlaubsverwaltung.reporting.ReportingPersonService;
 import org.synyx.urlaubsverwaltung.search.HasPersonSearch;
 import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
 import org.synyx.urlaubsverwaltung.search.PersonSuggestionUrlStrategy;
@@ -44,6 +45,7 @@ import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 import static org.synyx.urlaubsverwaltung.person.Role.ABSENCE_REPORT_VIEW;
@@ -72,6 +74,7 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
     private static final String SEARCH_PARAM = "query";
 
     private final PersonService personService;
+    private final ReportingPersonService reportingPersonService;
     private final ApplicationForLeaveStatisticsServiceImpl applicationForLeaveStatisticsService;
     private final ApplicationForLeaveStatisticsCsvExportService applicationForLeaveStatisticsCsvExportService;
     private final CsvExportLog csvExportLog;
@@ -83,13 +86,15 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
     private final Clock clock;
 
     ApplicationForLeaveStatisticsViewController(
-        PersonService personService, ApplicationForLeaveStatisticsServiceImpl applicationForLeaveStatisticsService,
+        PersonService personService, ReportingPersonService reportingPersonService,
+        ApplicationForLeaveStatisticsServiceImpl applicationForLeaveStatisticsService,
         ApplicationForLeaveStatisticsCsvExportService applicationForLeaveStatisticsCsvExportService,
         CsvExportLog csvExportLog, VacationTypeService vacationTypeService, DateFormatAware dateFormatAware,
         PersonSearchUiFragmentSupplier personSearchTemplateSupplier,
         DataWebProperties dataWebProperties, MessageSource messageSource, Clock clock
     ) {
         this.personService = personService;
+        this.reportingPersonService = reportingPersonService;
         this.applicationForLeaveStatisticsService = applicationForLeaveStatisticsService;
         this.applicationForLeaveStatisticsCsvExportService = applicationForLeaveStatisticsCsvExportService;
         this.csvExportLog = csvExportLog;
@@ -154,6 +159,9 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
         final List<ApplicationForLeaveStatisticsDto> statisticsDtos = personsPage.stream()
             .map(applicationForLeaveStatistics -> mapToApplicationForLeaveStatisticsDto(applicationForLeaveStatistics, locale, messageSource)).toList();
 
+        final List<Person> persons = personsPage.stream().map(ApplicationForLeaveStatistics::getPerson).toList();
+        final Set<Long> personIdsWithOverview = reportingPersonService.getIdsOfPersonsWithOverview(signedInUser, persons);
+
         final boolean showPersonnelNumberColumn = statisticsDtos.stream()
             .anyMatch(statisticsDto -> hasText(statisticsDto.getPersonnelNumber()));
 
@@ -167,6 +175,7 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
         model.addAttribute("from", period.startDate());
         model.addAttribute("to", period.endDate());
         model.addAttribute("statistics", statisticsDtos);
+        model.addAttribute("personIdsWithOverview", personIdsWithOverview);
         model.addAttribute("showPersonnelNumberColumn", showPersonnelNumberColumn);
         // same roles as the download of the absences, see ApplicationForLeaveExportViewController
         model.addAttribute("canExportAbsences", signedInUser.hasAnyRole(OFFICE, BOSS, DEPARTMENT_HEAD, SECOND_STAGE_AUTHORITY, ABSENCE_REPORT_VIEW));
