@@ -7,14 +7,19 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.transaction.annotation.Transactional;
 import org.synyx.urlaubsverwaltung.SingleTenantTestContainersBase;
 import org.synyx.urlaubsverwaltung.absence.DateRange;
+import org.synyx.urlaubsverwaltung.department.Department;
+import org.synyx.urlaubsverwaltung.department.DepartmentService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.Year;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
+import static org.synyx.urlaubsverwaltung.person.Role.DEPARTMENT_HEAD;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.USER;
 
@@ -29,6 +34,9 @@ class ReportingPersonServiceIT extends SingleTenantTestContainersBase {
 
     @Autowired
     private PersonService personService;
+
+    @Autowired
+    private DepartmentService departmentService;
 
     @Autowired
     private EntityManager entityManager;
@@ -52,6 +60,34 @@ class ReportingPersonServiceIT extends SingleTenantTestContainersBase {
         assertThat(persons)
             .contains(leftOnTheFirstDay, joinedOnTheLastDay)
             .doesNotContain(leftTheDayBefore, joinedTheDayAfter);
+    }
+
+    @Test
+    void bossWhoIsDepartmentHeadWithoutSickNoteViewGetsOnlyTheMembersOfTheirDepartmentForSickNotes() {
+
+        final Person bossAndDepartmentHead = personService.create("boss-head", "Boss", "Head", "boss-head@example.org", List.of(), List.of(USER, BOSS, DEPARTMENT_HEAD));
+        final Person memberOfTheirDepartment = personService.create("member-own", "Member", "Own", "member-own@example.org");
+        final Person memberOfAnotherDepartment = personService.create("member-other", "Member", "Other", "member-other@example.org");
+
+        givenDepartment("Their department", List.of(memberOfTheirDepartment), List.of(bossAndDepartmentHead));
+        givenDepartment("Another department", List.of(memberOfAnotherDepartment), List.of());
+
+        final Year thisYear = Year.now();
+        final DateRange period = new DateRange(thisYear.atDay(1), thisYear.atMonth(12).atEndOfMonth());
+
+        final List<Person> persons = sut.getSickNoteReportingPersons(bossAndDepartmentHead, period);
+
+        assertThat(persons)
+            .contains(memberOfTheirDepartment)
+            .doesNotContain(memberOfAnotherDepartment);
+    }
+
+    private void givenDepartment(String name, List<Person> members, List<Person> departmentHeads) {
+        final Department department = new Department();
+        department.setName(name);
+        department.setMembers(members);
+        department.setDepartmentHeads(departmentHeads);
+        departmentService.create(department);
     }
 
     private void givenActivePeriod(Person person, String validFrom, String validTo) {

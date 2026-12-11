@@ -128,7 +128,7 @@ class ReportingPersonServiceImpl implements ReportingPersonService {
 
     private List<Person> managedMembers(Person signedInUser, DateRange period) {
         return yearsOf(period)
-            .map(year -> departmentService.getManagedMembersOfPerson(signedInUser, year))
+            .map(year -> departmentService.getMembersOfLedDepartments(signedInUser, year))
             .flatMap(List::stream)
             .distinct()
             .toList();
