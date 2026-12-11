@@ -5,7 +5,8 @@ Manages the absences of a company's employees: applications for leave, sick note
 ## Language
 
 **Person** (Person):
-Anyone who can sign in. Every person takes part in absence management with a holiday account and a working time.
+Anyone who can sign in. Every person except an external person takes part in absence management with a holiday
+account and a working time.
 _Avoid_: User, account, employee (as a synonym for person)
 
 **Active person** (aktive Person):
@@ -29,3 +30,8 @@ _Avoid_: Role (for these narrow rights)
 **Absence reporting** (Auswertung von Abwesenheiten):
 The permission to view and export the absences and sick days of all persons, read-only.
 _Avoid_: Tax advisor access, payroll access, Steuerberater-Zugang
+
+**External person** (externe Person):
+A person marked as external. Does not belong to the company and takes no part in absence management: appears in no
+list, statistic, department or count, has no absences of its own and holds no permission except absence reporting.
+_Avoid_: Guest, external user, invisible user
