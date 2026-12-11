@@ -20,6 +20,7 @@ import java.time.Instant;
 import java.time.Year;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -96,7 +97,7 @@ class ReportingPersonServiceImpl implements ReportingPersonService {
     }
 
     private static boolean nameContains(Person person, String query) {
-        return person.getNiceName().toLowerCase().contains(query.toLowerCase());
+        return person.getNiceName().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT));
     }
 
     private List<Person> absenceReportingCandidates(Person signedInUser, DateRange period) {
