@@ -29,6 +29,7 @@ import java.time.ZoneId;
 import java.util.Collection;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 
@@ -246,6 +247,25 @@ class ReportingPersonServiceImplTest {
         final Page<Person> page = sut.getSickNoteReportingPersons(office, period("2026-03-01", "2026-03-31"), PersonPageRequest.unpaged(), "meier");
 
         assertThat(page.getContent()).containsExactly(carla);
+    }
+
+    @Test
+    void queryMatchesNamesWhateverTheDefaultLocaleOfTheServer() {
+
+        final Locale defaultLocale = Locale.getDefault();
+        Locale.setDefault(Locale.forLanguageTag("tr-TR"));
+        try {
+            final Person office = named(1, "Anna", "Schmidt", USER, OFFICE);
+            final Person irma = named(2, "IRMA", "Meier", USER);
+            when(personService.getAllPersons()).thenReturn(List.of(office, irma));
+            givenActiveInPeriod(office, irma);
+
+            final Page<Person> page = sut.getAbsenceReportingPersons(office, period("2026-03-01", "2026-03-31"), PersonPageRequest.unpaged(), "irma");
+
+            assertThat(page.getContent()).containsExactly(irma);
+        } finally {
+            Locale.setDefault(defaultLocale);
+        }
     }
 
     private void givenActiveInPeriod(Person... persons) {
