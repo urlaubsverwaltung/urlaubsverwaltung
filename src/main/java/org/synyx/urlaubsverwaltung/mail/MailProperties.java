@@ -1,10 +1,15 @@
 package org.synyx.urlaubsverwaltung.mail;
 
+import jakarta.validation.constraints.AssertTrue;
 import jakarta.validation.constraints.Email;
 import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import org.hibernate.validator.constraints.URL;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
+
+import java.time.Duration;
 
 @Validated
 @ConfigurationProperties("uv.mail")
@@ -26,6 +31,18 @@ public class MailProperties {
 
     @URL
     private String applicationUrl;
+
+    /**
+     * Maximum number of mails sent per minute, over all instances.
+     */
+    @Positive
+    private int maxPerMinute = 600;
+
+    /**
+     * Time between two runs that send the mails of the outbox. A mail waits at most this long.
+     */
+    @NotNull
+    private Duration sendInterval = Duration.ofSeconds(10);
 
     public String getFrom() {
         return from;
@@ -65,5 +82,33 @@ public class MailProperties {
 
     public void setApplicationUrl(String applicationUrl) {
         this.applicationUrl = applicationUrl;
+    }
+
+    public int getMaxPerMinute() {
+        return maxPerMinute;
+    }
+
+    public void setMaxPerMinute(int maxPerMinute) {
+        this.maxPerMinute = maxPerMinute;
+    }
+
+    public Duration getSendInterval() {
+        return sendInterval;
+    }
+
+    public void setSendInterval(Duration sendInterval) {
+        this.sendInterval = sendInterval;
+    }
+
+    /**
+     * @return the most mails one run may send, the share of {@code maxPerMinute} of one send interval
+     */
+    public int getMailsPerSendInterval() {
+        return Math.toIntExact(maxPerMinute * sendInterval.toMillis() / Duration.ofMinutes(1).toMillis());
+    }
+
+    @AssertTrue(message = "maxPerMinute and sendInterval must allow at least one mail per send interval")
+    public boolean isAtLeastOneMailPerSendInterval() {
+        return sendInterval == null || getMailsPerSendInterval() >= 1;
     }
 }

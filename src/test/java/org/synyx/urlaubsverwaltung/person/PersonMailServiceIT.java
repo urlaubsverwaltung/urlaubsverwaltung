@@ -10,6 +10,8 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.transaction.BeforeTransaction;
 import org.springframework.transaction.annotation.Transactional;
 import org.synyx.urlaubsverwaltung.SingleTenantTestContainersBase;
 import org.synyx.urlaubsverwaltung.person.web.PersonPermissionsRoleDto;
@@ -26,12 +28,21 @@ import static org.synyx.urlaubsverwaltung.person.Role.USER;
 import static org.synyx.urlaubsverwaltung.person.web.PersonPermissionsRoleDto.DEPARTMENT_HEAD;
 import static org.synyx.urlaubsverwaltung.person.web.PersonPermissionsRoleDto.SECOND_STAGE_AUTHORITY;
 
-@SpringBootTest(properties = {"spring.mail.port=3025", "spring.mail.host=localhost"})
+@SpringBootTest(properties = {"spring.mail.port=3025", "spring.mail.host=localhost", "uv.mail.sendInterval=100ms", "uv.mail.maxPerMinute=60000"})
 @Transactional
 class PersonMailServiceIT extends SingleTenantTestContainersBase {
 
     @RegisterExtension
     static final GreenMailExtension greenMail = new GreenMailExtension(ServerSetupTest.SMTP_IMAP);
+
+    @Autowired
+    private JdbcTemplate jdbcTemplate;
+
+    @BeforeTransaction
+    void deleteMailsOfOtherTests() {
+        // the test contexts share one database, rows of other test classes must not reach this GreenMail
+        jdbcTemplate.update("delete from mail_outbox");
+    }
 
     @Autowired
     private PersonMailService sut;

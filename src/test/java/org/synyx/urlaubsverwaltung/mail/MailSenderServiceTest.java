@@ -1,32 +1,34 @@
 package org.synyx.urlaubsverwaltung.mail;
 
-
+import jakarta.mail.MessagingException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.NullSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.simplejavamail.api.email.AttachmentResource;
+import org.simplejavamail.api.email.Email;
 import org.simplejavamail.converter.EmailConverter;
-import org.springframework.core.io.ByteArrayResource;
+import org.springframework.mail.MailAuthenticationException;
+import org.springframework.mail.MailPreparationException;
 import org.springframework.mail.MailSendException;
-import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
 
+import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Properties;
 
 import static jakarta.mail.Session.getInstance;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatNoException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
-import static org.mockito.ArgumentCaptor.forClass;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -45,77 +47,138 @@ class MailSenderServiceTest {
     }
 
     @Test
-    void sendEmail() {
-        final ArgumentCaptor<SimpleMailMessage> mailMessageArgumentCaptor = forClass(SimpleMailMessage.class);
+    void sendsAllMailsInOneCall() throws Exception {
+        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
 
-        final String recipient = "hans@dampf.com";
-        final String subject = "subject";
-        final String body = "text";
-        final String from = "from@example.org";
-        final String replyTo = "replyTo@example.org";
+        final MailSenderResult result = sut.send(List.of(mail("hans@dampf.com", "subject", "text"), mail("franz@dampf.com", "other", "body")));
 
-        sut.sendEmail(from, replyTo, recipient, subject, body);
-
-        verify(javaMailSender).send(mailMessageArgumentCaptor.capture());
-        final SimpleMailMessage mailMessage = mailMessageArgumentCaptor.getValue();
-        assertThat(mailMessage.getFrom()).contains(from);
-        assertThat(mailMessage.getTo()).containsExactly(recipient);
-        assertThat(mailMessage.getSubject()).isEqualTo(subject);
-        assertThat(mailMessage.getText()).isEqualTo(body);
-    }
-
-    @ParameterizedTest
-    @NullSource
-    @ValueSource(strings = {"", " "})
-    void doesNotSendMailForNullRecipients(final String recipient) {
-        sut.sendEmail("from@example.org", "replyTo@example.org", recipient, "subject", "text");
-        verifyNoInteractions(javaMailSender);
+        assertThat(result).isEqualTo(new MailSenderResult(Map.of(), false));
+        final MimeMessage[] messages = sentMessages();
+        assertThat(messages).hasSize(2);
+        assertThat(messages[0].getFrom()).containsExactly(new InternetAddress("from@example.org"));
+        assertThat(messages[0].getReplyTo()).containsExactly(new InternetAddress("replyTo@example.org"));
+        assertThat(messages[0].getAllRecipients()).containsExactly(new InternetAddress("hans@dampf.com"));
+        assertThat(messages[0].getSubject()).isEqualTo("subject");
+        assertThat(readPlainContent(messages[0])).isEqualTo("text");
+        assertThat(messages[1].getAllRecipients()).containsExactly(new InternetAddress("franz@dampf.com"));
     }
 
     @Test
-    void ensuresSendMailWithAttachment() throws Exception {
-        final ArgumentCaptor<MimeMessage> mailMessageArgumentCaptor = forClass(MimeMessage.class);
+    void sendsSubjectAndBodyWithUmlauts() throws Exception {
+        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
+        final String sender = new InternetAddress("j@example.org", "Jürgen Müller", "UTF-8").toString();
 
-        final String recipient = "hans@dampf.com";
-        final String subject = "subject";
-        final String body = "text";
-        final String from = "from@example.org";
-        final String replyTo = "replyTo@example.org";
-        final List<MailAttachment> mailAttachments = List.of(new MailAttachment("name", new ByteArrayResource(new byte[]{})));
+        sut.send(List.of(new MailOutboxEntity(sender, "replyTo@example.org", "hans@dampf.com", "Überstunden für Jürgen", "Grüße\näöüß", List.of(), Instant.now())));
 
-        final MimeMessage msg = new MimeMessage(getInstance(new Properties(), null));
-        when(javaMailSender.createMimeMessage()).thenReturn(msg);
-
-        sut.sendEmail(from, replyTo, recipient, subject, body, mailAttachments);
-
-        verify(javaMailSender).send(mailMessageArgumentCaptor.capture());
-        final MimeMessage mailMessage = mailMessageArgumentCaptor.getValue();
-        assertThat(mailMessage.getFrom()).contains(new InternetAddress(from));
-        assertThat(mailMessage.getAllRecipients()).containsExactly(new InternetAddress(recipient));
-        assertThat(mailMessage.getSubject()).isEqualTo(subject);
-        assertThat(readPlainContent(mailMessage)).hasToString(body);
+        final MimeMessage message = sentMessages()[0];
+        assertThat(((InternetAddress) message.getFrom()[0]).getPersonal()).isEqualTo("Jürgen Müller");
+        assertThat(message.getSubject()).isEqualTo("Überstunden für Jürgen");
+        assertThat(readPlainContent(message)).isEqualTo("Grüße\näöüß");
     }
 
     @Test
-    void ensuresRejectedMailWithAttachmentDoesNotThrowSoTheNextRecipientStillGetsIt() {
-        when(javaMailSender.createMimeMessage()).thenReturn(new MimeMessage(getInstance(new Properties(), null)));
-        doThrow(new MailSendException("550 mailbox unavailable")).when(javaMailSender).send(any(MimeMessage.class));
+    void sendsAttachmentsInOrder() throws Exception {
+        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
+        final List<MailOutboxAttachment> attachments = List.of(
+            new MailOutboxAttachment("b.csv", "B".getBytes(UTF_8)),
+            new MailOutboxAttachment("a.ics", "A".getBytes(UTF_8))
+        );
 
-        final List<MailAttachment> mailAttachments = List.of(new MailAttachment("name", new ByteArrayResource(new byte[]{})));
+        sut.send(List.of(new MailOutboxEntity("from@example.org", "replyTo@example.org", "hans@dampf.com", "subject", "text", attachments, Instant.now())));
 
-        assertThatNoException().isThrownBy(() ->
-            sut.sendEmail("from@example.org", "replyTo@example.org", "hans@dampf.com", "subject", "text", mailAttachments));
+        final Email email = EmailConverter.mimeMessageToEmail(sentMessages()[0]);
+        assertThat(email.getPlainText()).isEqualTo("text");
+        assertThat(email.getAttachments()).extracting(AttachmentResource::getName).containsExactly("b.csv", "a.ics");
+        assertThat(email.getAttachments().getFirst().readAllBytes()).isEqualTo("B".getBytes(UTF_8));
     }
 
-    @ParameterizedTest
-    @NullSource
-    @ValueSource(strings = {"", " "})
-    void doesNotSendMailWithAttachmentToNullRecipients(final String recipient) {
-        sut.sendEmail("from@example.org", "replyTo@example.org", recipient, "subject", "text", List.of());
+    @Test
+    void returnsTheMailsTheServerRejected() {
+        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
+        final MessagingException rejection = new MessagingException("550 mailbox unavailable");
+        doAnswer(invocation -> {
+            final MimeMessage rejected = invocation.getArgument(1);
+            throw new MailSendException(Map.of(rejected, rejection));
+        }).when(javaMailSender).send(any(MimeMessage[].class));
+        final MailOutboxEntity accepted = mail("hans@dampf.com", "subject", "text");
+        final MailOutboxEntity rejected = mail("gone@dampf.com", "subject", "text");
+
+        final MailSenderResult result = sut.send(List.of(accepted, rejected));
+
+        assertThat(result).isEqualTo(new MailSenderResult(Map.of(rejected, rejection), false));
+    }
+
+    @Test
+    void returnsMailThatCannotBeBuiltAndSendsTheOthers() throws Exception {
+        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
+        final MailOutboxEntity broken = mail("hans@dampf.com, franz@dampf.com", "subject", "text");
+        final MailOutboxEntity fine = mail("hans@dampf.com", "subject", "text");
+
+        final MailSenderResult result = sut.send(List.of(broken, fine));
+
+        assertThat(result.serverFailed()).isFalse();
+        assertThat(result.failedMails()).containsOnlyKeys(broken);
+        assertThat(result.failedMails().get(broken)).isInstanceOf(MailPreparationException.class);
+        final MimeMessage[] messages = sentMessages();
+        assertThat(messages).hasSize(1);
+        assertThat(messages[0].getAllRecipients()).containsExactly(new InternetAddress("hans@dampf.com"));
+    }
+
+    @Test
+    void returnsTheUnsentMailsAndServerFailureWhenTheConnectionFails() {
+        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
+        final MessagingException refused = new MessagingException("connection refused");
+        doAnswer(invocation -> {
+            final MimeMessage unsent = invocation.getArgument(1);
+            throw new MailSendException("Mail server connection failed", refused, Map.of(unsent, refused));
+        }).when(javaMailSender).send(any(MimeMessage[].class));
+        final MailOutboxEntity sent = mail("hans@dampf.com", "subject", "text");
+        final MailOutboxEntity unsent = mail("franz@dampf.com", "subject", "text");
+
+        final MailSenderResult result = sut.send(List.of(sent, unsent));
+
+        assertThat(result).isEqualTo(new MailSenderResult(Map.of(unsent, refused), true));
+    }
+
+    @Test
+    void treatsAllMailsAsSentWhenOnlyClosingTheConnectionFails() {
+        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
+        doThrow(new MailSendException("Failed to close server connection after message sending", new MessagingException("closed")))
+            .when(javaMailSender).send(any(MimeMessage[].class));
+
+        final MailSenderResult result = sut.send(List.of(mail("hans@dampf.com", "subject", "text")));
+
+        assertThat(result).isEqualTo(new MailSenderResult(Map.of(), false));
+    }
+
+    @Test
+    void throwsWhenTheLoginFails() {
+        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
+        doThrow(new MailAuthenticationException("login failed")).when(javaMailSender).send(any(MimeMessage[].class));
+        final List<MailOutboxEntity> mails = List.of(mail("hans@dampf.com", "subject", "text"));
+
+        assertThatThrownBy(() -> sut.send(mails)).isInstanceOf(MailAuthenticationException.class);
+    }
+
+    @Test
+    void sendsNothingWithoutMails() {
+        final MailSenderResult result = sut.send(List.of());
+
+        assertThat(result).isEqualTo(new MailSenderResult(Map.of(), false));
         verifyNoInteractions(javaMailSender);
     }
 
-    private String readPlainContent(MimeMessage message) {
+    private MimeMessage[] sentMessages() {
+        final ArgumentCaptor<MimeMessage[]> captor = ArgumentCaptor.forClass(MimeMessage[].class);
+        verify(javaMailSender).send(captor.capture());
+        return captor.getValue();
+    }
+
+    private static MailOutboxEntity mail(String recipient, String subject, String body) {
+        return new MailOutboxEntity("from@example.org", "replyTo@example.org", recipient, subject, body, List.of(), Instant.now());
+    }
+
+    private static String readPlainContent(MimeMessage message) {
         return EmailConverter.mimeMessageToEmail(message).getPlainText();
     }
 }
