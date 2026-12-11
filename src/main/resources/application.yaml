@@ -27,6 +27,15 @@ spring:
       pageable:
         one-indexed-parameters: true
         default-page-size: 10
+  mail:
+    properties:
+      # JavaMail waits forever without them, and one hanging connection would stop the outbox
+      "[mail.smtp.connectiontimeout]": 30000
+      "[mail.smtp.timeout]": 30000
+      "[mail.smtp.writetimeout]": 30000
+      "[mail.smtps.connectiontimeout]": 30000
+      "[mail.smtps.timeout]": 30000
+      "[mail.smtps.writetimeout]": 30000
   datasource:
     username: urlaubsverwaltung
     password: urlaubsverwaltung
