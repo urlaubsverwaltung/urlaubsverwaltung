@@ -170,6 +170,31 @@ class PersonTest {
     }
 
     @Test
+    void ensureTakesPartInAbsenceManagementWhenActiveAndInternal() {
+        final Person person = new Person();
+        person.setPermissions(List.of(USER));
+
+        assertThat(person.takesPartInAbsenceManagement()).isTrue();
+    }
+
+    @Test
+    void ensureTakesNoPartInAbsenceManagementWhenExternal() {
+        final Person person = new Person();
+        person.setPermissions(List.of(USER));
+        person.setExternal(true);
+
+        assertThat(person.takesPartInAbsenceManagement()).isFalse();
+    }
+
+    @Test
+    void ensureTakesNoPartInAbsenceManagementWhenInactive() {
+        final Person person = new Person();
+        person.setPermissions(List.of());
+
+        assertThat(person.takesPartInAbsenceManagement()).isFalse();
+    }
+
+    @Test
     void toStringTest() {
         final Person person = new Person("Theo", "Theo", "Theo", "Theo");
         person.setId(10L);

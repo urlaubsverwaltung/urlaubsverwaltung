@@ -190,6 +190,13 @@ public class Person extends AbstractTenantAwareEntity {
         return !isActive();
     }
 
+    /**
+     * @return whether the person takes part in absence management: is active and not external
+     */
+    public boolean takesPartInAbsenceManagement() {
+        return isActive() && !isExternal();
+    }
+
     public boolean isPrivileged() {
         return getPermissions().stream()
             .anyMatch(role -> privilegedRoles().contains(role));

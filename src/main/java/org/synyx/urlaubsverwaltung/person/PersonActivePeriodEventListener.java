@@ -63,7 +63,7 @@ class PersonActivePeriodEventListener {
     private void syncOpenPeriod(PersonId personId, Instant instant) {
 
         final boolean takesPart = personService.getPersonByID(personId.value())
-            .map(PersonActivePeriodEventListener::takesPartInAbsenceManagement)
+            .map(Person::takesPartInAbsenceManagement)
             .orElse(false);
         final boolean hasOpenPeriod = personActivePeriodService.hasOpenPeriod(personId);
 
@@ -72,10 +72,6 @@ class PersonActivePeriodEventListener {
         } else if (!takesPart && hasOpenPeriod) {
             personActivePeriodService.closeOpenPeriod(personId, instant);
         }
-    }
-
-    private static boolean takesPartInAbsenceManagement(Person person) {
-        return person.isActive() && !person.isExternal();
     }
 
     @EventListener
