@@ -48,14 +48,34 @@ class PersonActivePeriodEventListener {
     @EventListener
     @Order(HIGHEST_PRECEDENCE) // the company vacation sync reads the active period
     void on(PersonPermissionsChangedEvent event) {
+        syncOpenPeriod(new PersonId(event.personId()), event.createdAt());
+    }
 
-        final PersonId personId = new PersonId(event.personId());
+    @EventListener
+    @Order(HIGHEST_PRECEDENCE) // the company vacation sync reads the active period
+    void on(PersonExternalChangedEvent event) {
+        syncOpenPeriod(new PersonId(event.personId()), event.createdAt());
+    }
 
-        if (event.revokedPermissions().contains(USER)) {
-            personActivePeriodService.closeOpenPeriod(personId, event.createdAt());
-        } else if (event.grantedPermissions().contains(USER)) {
-            personActivePeriodService.openPeriod(personId, event.createdAt());
+    /**
+     * A person has an open active period while it has {@link Role#USER} and is not external.
+     */
+    private void syncOpenPeriod(PersonId personId, Instant instant) {
+
+        final boolean takesPart = personService.getPersonByID(personId.value())
+            .map(PersonActivePeriodEventListener::takesPartInAbsenceManagement)
+            .orElse(false);
+        final boolean hasOpenPeriod = personActivePeriodService.hasOpenPeriod(personId);
+
+        if (takesPart && !hasOpenPeriod) {
+            personActivePeriodService.openPeriod(personId, instant);
+        } else if (!takesPart && hasOpenPeriod) {
+            personActivePeriodService.closeOpenPeriod(personId, instant);
         }
+    }
+
+    private static boolean takesPartInAbsenceManagement(Person person) {
+        return person.isActive() && !person.isExternal();
     }
 
     @EventListener

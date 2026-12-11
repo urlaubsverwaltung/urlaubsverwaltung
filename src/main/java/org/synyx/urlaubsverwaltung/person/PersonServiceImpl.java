@@ -146,6 +146,7 @@ class PersonServiceImpl implements PersonService {
 
         final Collection<Role> previousPermissions = List.copyOf(person.getPermissions());
         final boolean wasActive = person.isActive();
+        final boolean wasExternal = person.isExternal();
 
         personUpdate.personalData().ifPresent(personalData -> {
             if (!Objects.equals(person.getEmail(), personalData.email())) {
@@ -172,6 +173,10 @@ class PersonServiceImpl implements PersonService {
         applicationEventPublisher.publishEvent(toPersonUpdateEvent(updatedPerson));
 
         publishPermissionsChangedEventIfNecessary(updatedPerson, previousPermissions);
+
+        if (wasExternal != updatedPerson.isExternal()) {
+            applicationEventPublisher.publishEvent(new PersonExternalChangedEvent(updatedPerson.getId(), updatedPerson.isExternal(), Instant.now(clock)));
+        }
 
         return updatedPerson;
     }

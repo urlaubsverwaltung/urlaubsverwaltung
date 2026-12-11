@@ -75,6 +75,8 @@ class PersonServiceImplTest {
     private ArgumentCaptor<PersonDeletedEvent> personDeletedEventArgumentCaptor;
     @Captor
     private ArgumentCaptor<PersonPermissionsChangedEvent> personPermissionsChangedEventArgumentCaptor;
+    @Captor
+    private ArgumentCaptor<PersonExternalChangedEvent> personExternalChangedEventArgumentCaptor;
 
     private final Clock clock = Clock.fixed(Instant.now(), UTC);
 
@@ -632,6 +634,35 @@ class PersonServiceImplTest {
 
         sut.update(new PersonId(1L), PersonUpdate.ofPersonalData("inactive person", "Marlene", "Muster", "muster@example.org"));
         verify(applicationEventPublisher, never()).publishEvent(any(PersonDisabledEvent.class));
+    }
+
+    @Test
+    void ensurePersonExternalChangedEventIsFiredWhenPersonBecomesExternal() {
+
+        final Person person = createPerson("person", USER);
+        person.setId(1L);
+        when(personRepository.findById(1L)).thenReturn(Optional.of(person));
+        when(personRepository.save(person)).thenReturn(person);
+
+        sut.update(new PersonId(1L), PersonUpdate.ofExternal(true));
+
+        verify(applicationEventPublisher).publishEvent(personExternalChangedEventArgumentCaptor.capture());
+        assertThat(personExternalChangedEventArgumentCaptor.getValue())
+            .isEqualTo(new PersonExternalChangedEvent(1L, true, Instant.now(clock)));
+    }
+
+    @Test
+    void ensurePersonExternalChangedEventIsNotFiredWhenExternalStaysTheSame() {
+
+        final Person person = createPerson("person", USER);
+        person.setId(1L);
+        person.setExternal(true);
+        when(personRepository.findById(1L)).thenReturn(Optional.of(person));
+        when(personRepository.save(person)).thenReturn(person);
+
+        sut.update(new PersonId(1L), PersonUpdate.ofExternal(true));
+
+        verify(applicationEventPublisher, never()).publishEvent(any(PersonExternalChangedEvent.class));
     }
 
     @Test
