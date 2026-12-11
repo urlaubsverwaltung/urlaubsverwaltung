@@ -23,7 +23,7 @@ class PersonDTOTest {
         UserSettingsDTO userSettings = new UserSettingsDTO(null, null, null, null, null);
         final Instant createdAt = Instant.parse("2021-01-01T00:00:00Z");
 
-        PersonDTO dto = new PersonDTO(1L, "externalId", "John", "Doe", "john.doe@example.com", true, createdAt, roles, notifications, baseData, accounts, workingTimes, userSettings);
+        PersonDTO dto = new PersonDTO(1L, "externalId", "John", "Doe", "john.doe@example.com", true, false, createdAt, roles, notifications, baseData, accounts, workingTimes, userSettings);
 
         final Person person = dto.toPerson();
 
@@ -34,5 +34,14 @@ class PersonDTOTest {
         assertThat(person.getCreatedAt()).isEqualTo(createdAt);
         assertThat(person.getPermissions()).containsOnly(Role.USER);
         assertThat(person.getNotifications()).containsOnly(MailNotification.NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED);
+        assertThat(person.isExternal()).isFalse();
+    }
+
+    @Test
+    void personDTOKeepsExternal() {
+        final UserSettingsDTO userSettings = new UserSettingsDTO(null, null, null, null, null);
+        final PersonDTO dto = new PersonDTO(1L, "externalId", "John", "Doe", "john.doe@example.com", true, true, Instant.parse("2021-01-01T00:00:00Z"), List.of(RoleDTO.USER), List.of(), null, List.of(), List.of(), userSettings);
+
+        assertThat(dto.toPerson().isExternal()).isTrue();
     }
 }
