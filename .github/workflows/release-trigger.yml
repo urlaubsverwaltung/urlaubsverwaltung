@@ -66,6 +66,7 @@ jobs:
         with:
           name: failed-ui-tests
           path: target/ui-test/**/FAILED-*
+          retention-days: 7
 
   run-a11y-test:
     name: Accessibility Test
@@ -100,6 +101,7 @@ jobs:
         with:
           name: failed-a11y-tests-${{ matrix.browser }}-${{ github.run_attempt }}
           path: target/a11y-test/**/FAILED-*
+          retention-days: 7
 
   create-tag-and-release-notes:
     name: "Create tag and release notes"
