@@ -61,6 +61,7 @@ import static org.springframework.http.HttpStatus.BAD_REQUEST;
 import static org.springframework.util.StringUtils.hasText;
 import static org.synyx.urlaubsverwaltung.overtime.OvertimeType.EXTERNAL;
 import static org.synyx.urlaubsverwaltung.period.DateLimits.isTooFarFromTheCurrentYear;
+import static org.synyx.urlaubsverwaltung.person.Role.APPLICATION_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 
@@ -154,8 +155,23 @@ public class OverviewViewController implements HasLaunchpad, HasPersonSearch {
         @RequestParam(value = "year", required = false) Integer year
     ) {
         final Person signedInUser = personService.getSignedInUser();
+
+        if (signedInUser.isExternal()) {
+            return startPageOfExternalPerson(signedInUser);
+        }
+
         final String yearParam = year == null ? "" : "?year=" + year;
         return format("redirect:/web/person/%d/overview%s", signedInUser.getId(), yearParam);
+    }
+
+    /**
+     * An external person has no overview of its own. It starts with the absences of the company it may report on.
+     */
+    private static String startPageOfExternalPerson(Person signedInUser) {
+        if (signedInUser.hasRole(APPLICATION_REPORT_VIEW)) {
+            return "redirect:/web/application/statistics";
+        }
+        return "person/person-overview-external";
     }
 
     @GetMapping("/web/person/{personId}/overview")

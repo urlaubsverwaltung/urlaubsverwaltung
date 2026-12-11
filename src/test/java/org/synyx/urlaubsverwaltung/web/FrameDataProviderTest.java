@@ -342,6 +342,32 @@ class FrameDataProviderTest {
     }
 
     @Test
+    void postHandleNavigationOfExternalPersonHasNothingOfItsOwn() {
+        mockSettings(true, false, false, false);
+
+        final Person person = new Person();
+        person.setId(10L);
+        person.setPermissions(List.of(USER, APPLICATION_REPORT_VIEW, SICK_NOTE_REPORT_VIEW));
+        person.setExternal(true);
+        person.setEmail("person@example.org");
+        when(personService.getSignedInUser()).thenReturn(person);
+
+        final ModelAndView modelAndView = new ModelAndView();
+        modelAndView.setViewName("someView");
+
+        sut.postHandle(new MockHttpServletRequest(), null, null, modelAndView);
+
+        assertThat(modelAndView.getModelMap().get("navigation"))
+            .isInstanceOfSatisfying(NavigationDto.class, dto -> {
+                assertThat(dto.favorites()).isEmpty();
+                assertThat(dto.basic()).isEmpty();
+                assertThat(dto.company()).extracting(NavigationItemDto::getId)
+                    .containsExactly("company-application-link", "company-sicknote-link");
+                assertThat(dto.settings()).isEmpty();
+            });
+    }
+
+    @Test
     void postHandleNavigationAccessForSickNoteReporting() {
         mockSettings(true, false, false, false);
 

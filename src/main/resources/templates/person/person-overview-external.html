@@ -1,0 +1,20 @@
+<!doctype html>
+<html
+  lang="en"
+  th:lang="${language}"
+  th:class="|theme-${theme}|"
+  th:data-nav-collapsed="${navigationCollapsed ? 'true' : null}"
+  xmlns:th="http://www.thymeleaf.org"
+>
+  <head th:replace="~{_layout::head(title=~{::title})}">
+    <title th:replace="~{fragments/page-title::page-title(#{overview.external.title})}"></title>
+  </head>
+  <body th:replace="~{_layout::body(content=~{::main})}">
+    <main th:fragment="main" class="content-container content--max-w">
+      <h1 th:text="#{overview.external.title}">Willkommen</h1>
+      <p th:text="#{overview.external.without-permission}">
+        Dir ist noch keine Berechtigung zugewiesen. Bitte wende dich an das Office deines Unternehmens.
+      </p>
+    </main>
+  </body>
+</html>
