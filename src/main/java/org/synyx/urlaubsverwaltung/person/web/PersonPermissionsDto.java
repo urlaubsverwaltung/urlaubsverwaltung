@@ -12,6 +12,7 @@ public class PersonPermissionsDto {
     private String gravatarURL;
     private String email;
     private Boolean isInactive;
+    private boolean external;
 
     private List<PersonPermissionsRoleDto> permissions = new ArrayList<>();
 
@@ -67,6 +68,14 @@ public class PersonPermissionsDto {
         return this;
     }
 
+    public boolean isExternal() {
+        return external;
+    }
+
+    public void setExternal(boolean external) {
+        this.external = external;
+    }
+
     public List<PersonPermissionsRoleDto> getPermissions() {
         return permissions;
     }
@@ -84,11 +93,11 @@ public class PersonPermissionsDto {
             return false;
         }
         PersonPermissionsDto that = (PersonPermissionsDto) o;
-        return id.equals(that.id) && permissions.equals(that.permissions);
+        return external == that.external && id.equals(that.id) && permissions.equals(that.permissions);
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(id, permissions);
+        return Objects.hash(id, external, permissions);
     }
 }

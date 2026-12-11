@@ -17,6 +17,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.synyx.urlaubsverwaltung.person.web.PersonPermissionsRoleDto.ABSENCE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.web.PersonPermissionsRoleDto.BOSS;
 import static org.synyx.urlaubsverwaltung.person.web.PersonPermissionsRoleDto.DEPARTMENT_HEAD;
 import static org.synyx.urlaubsverwaltung.person.web.PersonPermissionsRoleDto.INACTIVE;
@@ -104,6 +105,39 @@ class PersonPermissionsDtoValidatorTest {
 
         sut.validatePermissions(personPermissionsDto, errors);
         verify(errors).rejectValue("permissions", "person.form.permissions.error.user");
+    }
+
+    @Test
+    void ensureExternalPersonMayHaveAbsenceReporting() {
+
+        final PersonPermissionsDto personPermissionsDto = new PersonPermissionsDto();
+        personPermissionsDto.setExternal(true);
+        personPermissionsDto.setPermissions(List.of(USER, ABSENCE_REPORT_VIEW));
+
+        sut.validatePermissions(personPermissionsDto, errors);
+        verifyNoInteractions(errors);
+    }
+
+    @Test
+    void ensureExternalPersonMayBeInactive() {
+
+        final PersonPermissionsDto personPermissionsDto = new PersonPermissionsDto();
+        personPermissionsDto.setExternal(true);
+        personPermissionsDto.setPermissions(List.of(INACTIVE));
+
+        sut.validatePermissions(personPermissionsDto, errors);
+        verifyNoInteractions(errors);
+    }
+
+    @Test
+    void ensureExternalPersonMayNotHaveAnyOtherPermission() {
+
+        final PersonPermissionsDto personPermissionsDto = new PersonPermissionsDto();
+        personPermissionsDto.setExternal(true);
+        personPermissionsDto.setPermissions(List.of(USER, ABSENCE_REPORT_VIEW, DEPARTMENT_HEAD));
+
+        sut.validatePermissions(personPermissionsDto, errors);
+        verify(errors).rejectValue("permissions", "person.form.permissions.error.external");
     }
 
     @Test
