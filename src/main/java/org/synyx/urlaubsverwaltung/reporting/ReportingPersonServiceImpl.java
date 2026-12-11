@@ -78,12 +78,13 @@ class ReportingPersonServiceImpl implements ReportingPersonService {
 
     private static Page<Person> toPage(List<Person> persons, PersonPageable personPageable, String query) {
 
+        // the sort of the pageable breaks ties on the requested name by the other name
+        final Pageable pageable = personPageable.toPageable();
         final List<Person> matchingPersons = persons.stream()
             .filter(person -> nameContains(person, query))
-            .sorted(new SortComparator<>(Person.class, personPageable.getSort()))
+            .sorted(new SortComparator<>(Person.class, pageable.getSort()))
             .toList();
 
-        final Pageable pageable = personPageable.toPageable();
         if (pageable.isUnpaged()) {
             return new PageImpl<>(matchingPersons, pageable, matchingPersons.size());
         }
