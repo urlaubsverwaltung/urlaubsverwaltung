@@ -1,0 +1,77 @@
+<!doctype html>
+<html
+  lang="en"
+  th:lang="${language}"
+  th:class="|theme-${theme}|"
+  th:data-nav-collapsed="${navigationCollapsed ? 'true' : null}"
+  xmlns:th="http://www.thymeleaf.org"
+>
+  <head th:replace="~{_layout::head(title=~{::title})}">
+    <title th:replace="~{fragments/page-title::page-title(#{persons.external})}"></title>
+  </head>
+  <body th:replace="~{_layout::body(content=~{::main})}">
+    <main th:fragment="main" class="content-container content--max-w">
+      <div
+        th:replace="~{fragments/section-heading::section-heading(~{::persons-external-heading-body}, ~{::persons-external-heading-actions})}"
+      >
+        <th:block th:ref="persons-external-heading-body">
+          <h1 th:text="#{persons.external}">Externe Personen</h1>
+        </th:block>
+        <th:block th:ref="persons-external-heading-actions">
+          <a th:href="@{/web/person}" class="icon-link flex items-center">
+            <svg th:replace="~{icon/user::svg(className='w-5 h-5 mr-1')}"></svg>
+            <span th:text="#{persons.active}"></span>
+          </a>
+        </th:block>
+      </div>
+
+      <p th:text="#{persons.external.description}">
+        Externe Personen gehören nicht zum Unternehmen und nehmen nicht an der Abwesenheitsverwaltung teil.
+      </p>
+
+      <p th:if="${#lists.isEmpty(personsPagination.page.content)}" class="mt-8" th:text="#{persons.external.none}">
+        Es gibt keine externen Personen.
+      </p>
+
+      <th:block th:if="${not #lists.isEmpty(personsPagination.page.content)}">
+        <div class="mt-8 max-w-full overflow-x-auto">
+          <table class="list-table hoverable-table text-sm" data-test-id="persons-external">
+            <caption class="sr-only" th:text="#{persons.external}"></caption>
+            <thead class="hidden @5xl/main:table-header-group">
+              <tr>
+                <th scope="col"><!-- placeholder to ensure correct number of th --></th>
+                <th scope="col" th:text="#{persons.external.name}"></th>
+                <th scope="col" th:text="#{persons.external.email}"></th>
+                <th scope="col"><!-- placeholder to ensure correct number of th --></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr th:each="person : ${personsPagination.page.content}">
+                <td class="text-center">
+                  <div class="text-blue-50 dark:text-sky-800">
+                    <img
+                      th:replace="~{fragments/avatar::avatar-bordered(url=${person.gravatarUrl + '?d=404&s=40'},niceName=${person.niceName},initials=${person.initials},width='40',height='40',personId=${person.id})}"
+                      alt=""
+                    />
+                  </div>
+                </td>
+                <td>
+                  <a th:href="@{/web/person/{personId} (personId=${person.id})}" th:text="${person.niceName}"></a>
+                </td>
+                <td th:text="${person.email}"></td>
+                <td>
+                  <th:block th:if="${person.inactive}" th:text="#{persons.external.inactive}">kein Zugang</th:block>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="mt-8">
+          <nav
+            th:replace="~{fragments/pagination::pagination(pagination=${personsPagination}, label=#{persons.external}, turboFrame=null, testIdPrefix='persons-external')}"
+          ></nav>
+        </div>
+      </th:block>
+    </main>
+  </body>
+</html>
