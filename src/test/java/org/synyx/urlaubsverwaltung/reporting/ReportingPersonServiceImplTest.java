@@ -236,6 +236,21 @@ class ReportingPersonServiceImplTest {
     }
 
     @Test
+    void personsWithTheSameFirstNameAreSortedByLastName() {
+
+        final Person office = named(1, "Bert", "Schmidt", USER, OFFICE);
+        final Person annaZeller = named(2, "Anna", "Zeller", USER);
+        final Person annaAdler = named(3, "Anna", "Adler", USER);
+        when(personService.getAllPersons()).thenReturn(List.of(office, annaZeller, annaAdler));
+        givenActiveInPeriod(office, annaZeller, annaAdler);
+
+        final PersonPageRequest pageRequest = PersonPageRequest.of(0, 10, Sort.by(PersonSortProperty.FIRST_NAME_KEY));
+        final Page<Person> page = sut.getAbsenceReportingPersons(office, period("2026-03-01", "2026-03-31"), pageRequest, "");
+
+        assertThat(page.getContent()).containsExactly(annaAdler, annaZeller, office);
+    }
+
+    @Test
     void pageOfSickNoteReportingPersonsMatchesQuery() {
 
         final Person office = named(1, "Anna", "Schmidt", USER, OFFICE);
