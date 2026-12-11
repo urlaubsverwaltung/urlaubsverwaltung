@@ -339,10 +339,13 @@
             </tr>
           </thead>
           <tbody>
-            <tr th:each="sickDaysStatistic : ${statisticsPagination.page.content}">
+            <tr
+              th:each="sickDaysStatistic : ${statisticsPagination.page.content}"
+              th:with="hasOverview=${personIdsWithOverview.contains(sickDaysStatistic.personId)}"
+            >
               <td class="text-center text-blue-50 dark:text-sky-800">
                 <img
-                  th:replace="~{fragments/avatar::avatar-bordered(url=${sickDaysStatistic.personAvatarUrl + '?d=404&s=40'},niceName=${sickDaysStatistic.personNiceName},initials=${sickDaysStatistic.personInitials},width='40',height='40',personId=${sickDaysStatistic.personId})}"
+                  th:replace="~{fragments/avatar::avatar-bordered(url=${sickDaysStatistic.personAvatarUrl + '?d=404&s=40'},niceName=${sickDaysStatistic.personNiceName},initials=${sickDaysStatistic.personInitials},width='40',height='40',personId=${hasOverview ? sickDaysStatistic.personId : null})}"
                   alt=""
                 />
               </td>
@@ -355,6 +358,7 @@
                 <a
                   th:text="${sickDaysStatistic.personFirstName}"
                   th:href="@{/web/person/__${sickDaysStatistic.personId}__/overview}"
+                  th:remove="${hasOverview} ? none : tag"
                   class="icon-link"
                   data-turbo="false"
                 ></a>
@@ -363,6 +367,7 @@
                 <a
                   th:text="${sickDaysStatistic.personLastName}"
                   th:href="@{/web/person/__${sickDaysStatistic.personId}__/overview}"
+                  th:remove="${hasOverview} ? none : tag"
                   class="icon-link"
                   data-turbo="false"
                 ></a>
@@ -371,6 +376,7 @@
                 <a
                   th:text="${sickDaysStatistic.personNiceName}"
                   th:href="@{/web/person/__${sickDaysStatistic.personId}__/overview}"
+                  th:remove="${hasOverview} ? none : tag"
                   class="icon-link"
                   data-turbo="false"
                 ></a>
@@ -378,6 +384,7 @@
               <td class="hidden @3xl/main:table-cell">
                 <a
                   th:href="@{/web/person/__${sickDaysStatistic.personId}__/overview#anchorSickNotes}"
+                  th:remove="${hasOverview} ? none : tag"
                   class="icon-link"
                   data-turbo="false"
                 >
@@ -406,6 +413,7 @@
               <td class="hidden @3xl/main:table-cell">
                 <a
                   th:href="@{/web/person/__${sickDaysStatistic.personId}__/overview#anchorSickNotes}"
+                  th:remove="${hasOverview} ? none : tag"
                   class="icon-link"
                   data-turbo="false"
                 >

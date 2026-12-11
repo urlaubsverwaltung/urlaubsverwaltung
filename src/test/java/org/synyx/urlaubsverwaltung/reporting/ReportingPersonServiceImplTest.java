@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -322,6 +323,43 @@ class ReportingPersonServiceImplTest {
         } finally {
             Locale.setDefault(defaultLocale);
         }
+    }
+
+    @Test
+    void personWithAbsenceReportingMayOpenOnlyTheOverviewOfPersonsWhoseDataTheyMayAccess() {
+
+        final Person signedInUser = person(1, USER, ABSENCE_REPORT_VIEW);
+        final Person accessible = person(2, USER);
+        final Person notAccessible = person(3, USER);
+        when(departmentService.isSignedInUserAllowedToAccessPersonData(signedInUser, signedInUser)).thenReturn(true);
+        when(departmentService.isSignedInUserAllowedToAccessPersonData(signedInUser, accessible)).thenReturn(true);
+        when(departmentService.isSignedInUserAllowedToAccessPersonData(signedInUser, notAccessible)).thenReturn(false);
+
+        final Set<Long> ids = sut.getIdsOfPersonsWithOverview(signedInUser, List.of(signedInUser, accessible, notAccessible));
+
+        assertThat(ids).containsExactlyInAnyOrder(1L, 2L);
+    }
+
+    @Test
+    void officeWithAbsenceReportingMayOpenTheOverviewOfEveryReportingPerson() {
+
+        final Person office = person(1, USER, OFFICE, ABSENCE_REPORT_VIEW);
+
+        final Set<Long> ids = sut.getIdsOfPersonsWithOverview(office, List.of(office, person(2, USER), person(3, USER)));
+
+        assertThat(ids).containsExactlyInAnyOrder(1L, 2L, 3L);
+        verifyNoInteractions(departmentService);
+    }
+
+    @Test
+    void departmentHeadWithoutAbsenceReportingMayOpenTheOverviewOfEveryReportingPerson() {
+
+        final Person departmentHead = person(1, USER, DEPARTMENT_HEAD);
+
+        final Set<Long> ids = sut.getIdsOfPersonsWithOverview(departmentHead, List.of(person(2, USER), person(3, USER)));
+
+        assertThat(ids).containsExactlyInAnyOrder(2L, 3L);
+        verifyNoInteractions(departmentService);
     }
 
     private void givenActiveInPeriod(Person... persons) {
