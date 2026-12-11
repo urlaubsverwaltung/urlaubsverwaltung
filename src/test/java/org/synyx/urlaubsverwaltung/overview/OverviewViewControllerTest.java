@@ -45,6 +45,7 @@ import org.synyx.urlaubsverwaltung.overtime.OvertimeId;
 import org.synyx.urlaubsverwaltung.overtime.OvertimePermissionEvaluator;
 import org.synyx.urlaubsverwaltung.overtime.OvertimeService;
 import org.synyx.urlaubsverwaltung.person.Person;
+import org.synyx.urlaubsverwaltung.person.Role;
 import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.UnknownPersonException;
@@ -687,6 +688,31 @@ class OverviewViewControllerTest {
         final ResultActions resultActions = perform(get("/web/overview?year=2017"));
         resultActions.andExpect(status().is3xxRedirection());
         resultActions.andExpect(view().name("redirect:/web/person/1/overview?year=2017"));
+    }
+
+    @Test
+    void showOverviewOfExternalPersonWithAbsenceReportingRedirectsToTheAbsencesOfTheCompany() throws Exception {
+        final Person person = new Person();
+        person.setId(1L);
+        person.setExternal(true);
+        person.setPermissions(List.of(USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW));
+        when(personService.getSignedInUser()).thenReturn(person);
+
+        perform(get("/web/overview"))
+            .andExpect(view().name("redirect:/web/application/statistics"));
+    }
+
+    @Test
+    void showOverviewOfExternalPersonWithoutPermissionShowsHint() throws Exception {
+        final Person person = new Person();
+        person.setId(1L);
+        person.setExternal(true);
+        person.setPermissions(List.of(USER));
+        when(personService.getSignedInUser()).thenReturn(person);
+
+        perform(get("/web/overview"))
+            .andExpect(status().isOk())
+            .andExpect(view().name("person/person-overview-external"));
     }
 
     @Test
