@@ -1,6 +1,6 @@
 package org.synyx.urlaubsverwaltung.mail;
 
-import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -28,9 +28,10 @@ class MailOutboxRepositoryIT extends SingleTenantTestContainersBase {
     @Autowired
     private JdbcTemplate jdbcTemplate;
 
-    @AfterEach
-    void deleteMails() {
-        sut.deleteAll();
+    @BeforeEach
+    void deleteMailsOfOtherTests() {
+        // other test classes leave rows that their job never sends
+        jdbcTemplate.update("delete from mail_outbox");
     }
 
     @Test
@@ -39,11 +40,57 @@ class MailOutboxRepositoryIT extends SingleTenantTestContainersBase {
         final Long first = sut.save(mail("a@example.org", now.minusSeconds(60))).getId();
         final Long second = sut.save(mail("b@example.org", now)).getId();
         sut.save(mail("c@example.org", now.minusSeconds(30)));
-        final MailOutboxEntity notDue = mail("d@example.org", now);
-        notDue.markFailed(now.plusSeconds(300));
-        sut.save(notDue);
+        final Long notDue = sut.save(mail("d@example.org", now)).getId();
+        sut.reschedule(List.of(notDue), now.plusSeconds(300));
 
         assertThat(sut.findDueIds(now, Limit.of(2))).containsExactly(first, second);
+    }
+
+    @Test
+    void loadsMailsWithIdsInOrderWithTheirAttachments() {
+        final List<MailOutboxAttachment> attachments = List.of(new MailOutboxAttachment("a.ics", "A".getBytes(UTF_8)));
+        final Long first = sut.save(new MailOutboxEntity("from", "replyTo", "a@example.org", "subject", "body", attachments, FUTURE)).getId();
+        final Long second = sut.save(mail("b@example.org", FUTURE)).getId();
+        sut.save(mail("c@example.org", FUTURE));
+
+        final List<MailOutboxEntity> loaded = sut.findByIdInOrderByIdAsc(List.of(second, first));
+
+        assertThat(loaded).extracting(MailOutboxEntity::getId).containsExactly(first, second);
+        // loaded outside of a transaction, so the attachments must come with the mails
+        assertThat(loaded.getFirst().getAttachments()).extracting(MailOutboxAttachment::name).containsExactly("a.ics");
+    }
+
+    @Test
+    void reschedulesMailsWithIds() {
+        final Long rescheduled = sut.save(mail("a@example.org", FUTURE)).getId();
+        final Long other = sut.save(mail("b@example.org", FUTURE)).getId();
+
+        sut.reschedule(List.of(rescheduled), FUTURE.plusSeconds(300));
+
+        assertThat(sut.findById(rescheduled).orElseThrow().getSendAfter()).isEqualTo(FUTURE.plusSeconds(300));
+        assertThat(sut.findById(other).orElseThrow().getSendAfter()).isEqualTo(FUTURE);
+    }
+
+    @Test
+    void deletesMailsWithIdsAndTheirAttachments() {
+        final List<MailOutboxAttachment> attachments = List.of(new MailOutboxAttachment("a.ics", "A".getBytes(UTF_8)));
+        final Long deleted = sut.save(new MailOutboxEntity("from", "replyTo", "a@example.org", "subject", "body", attachments, FUTURE)).getId();
+        final Long other = sut.save(mail("b@example.org", FUTURE)).getId();
+
+        sut.deleteAllWithIds(List.of(deleted));
+
+        assertThat(sut.findAll()).extracting(MailOutboxEntity::getId).containsExactly(other);
+        assertThat(jdbcTemplate.queryForObject("select count(*) from mail_outbox_attachment", Integer.class)).isZero();
+    }
+
+    @Test
+    void acceptsEmptyIdsForBulkChanges() {
+        final Long id = sut.save(mail("a@example.org", FUTURE)).getId();
+
+        sut.reschedule(List.of(), FUTURE.plusSeconds(300));
+        sut.deleteAllWithIds(List.of());
+
+        assertThat(sut.findById(id).orElseThrow().getSendAfter()).isEqualTo(FUTURE);
     }
 
     @Test
@@ -58,16 +105,6 @@ class MailOutboxRepositoryIT extends SingleTenantTestContainersBase {
 
         assertThat(loaded.getAttachments()).extracting(MailOutboxAttachment::name).containsExactly("b.csv", "a.ics");
         assertThat(loaded.getAttachments().getFirst().content()).isEqualTo("B".getBytes(UTF_8));
-    }
-
-    @Test
-    void deletingAMailDeletesItsAttachments() {
-        final List<MailOutboxAttachment> attachments = List.of(new MailOutboxAttachment("a.ics", "A".getBytes(UTF_8)));
-        final MailOutboxEntity saved = sut.save(new MailOutboxEntity("from", "replyTo", "a@example.org", "subject", "body", attachments, FUTURE));
-
-        sut.deleteById(saved.getId());
-
-        assertThat(jdbcTemplate.queryForObject("select count(*) from mail_outbox_attachment", Integer.class)).isZero();
     }
 
     private static MailOutboxEntity mail(String recipient, Instant createdAt) {

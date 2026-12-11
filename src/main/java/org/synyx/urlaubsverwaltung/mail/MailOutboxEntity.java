@@ -58,10 +58,6 @@ public class MailOutboxEntity extends AbstractTenantAwareEntity {
         this.sendAfter = createdAt;
     }
 
-    void markFailed(Instant retryAt) {
-        this.sendAfter = retryAt;
-    }
-
     Long getId() {
         return id;
     }
