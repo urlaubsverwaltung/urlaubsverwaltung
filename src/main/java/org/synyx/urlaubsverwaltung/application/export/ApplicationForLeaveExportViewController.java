@@ -63,7 +63,7 @@ class ApplicationForLeaveExportViewController implements HasLaunchpad {
         this.clock = clock;
     }
 
-    @PreAuthorize("hasAnyAuthority('OFFICE', 'BOSS', 'DEPARTMENT_HEAD', 'SECOND_STAGE_AUTHORITY', 'ABSENCE_REPORT_VIEW')")
+    @PreAuthorize("hasAnyAuthority('OFFICE', 'BOSS', 'DEPARTMENT_HEAD', 'SECOND_STAGE_AUTHORITY', 'APPLICATION_REPORT_VIEW')")
     @GetMapping(value = "/export")
     public ResponseEntity<ByteArrayResource> downloadCsvExport(
         @RequestParam(value = "from", defaultValue = "") String from,

@@ -25,11 +25,12 @@ import java.util.Map;
 import java.util.Set;
 
 import static java.util.stream.Collectors.toSet;
-import static org.synyx.urlaubsverwaltung.person.Role.ABSENCE_REPORT_VIEW;
+import static org.synyx.urlaubsverwaltung.person.Role.APPLICATION_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
 import static org.synyx.urlaubsverwaltung.person.Role.DEPARTMENT_HEAD;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.SECOND_STAGE_AUTHORITY;
+import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_REPORT_VIEW;
 
 @Service
 class ReportingPersonServiceImpl implements ReportingPersonService {
@@ -81,8 +82,8 @@ class ReportingPersonServiceImpl implements ReportingPersonService {
     @Override
     public Set<Long> getIdsOfPersonsWithOverview(Person signedInUser, Collection<Person> reportingPersons) {
 
-        // only absence reporting lists persons whose data the user may not access otherwise, see the candidates below
-        if (signedInUser.hasAnyRole(OFFICE, BOSS) || !signedInUser.hasRole(ABSENCE_REPORT_VIEW)) {
+        // only the reporting permissions list persons whose data the user may not access otherwise, see the candidates below
+        if (signedInUser.hasAnyRole(OFFICE, BOSS) || !signedInUser.hasAnyRole(APPLICATION_REPORT_VIEW, SICK_NOTE_REPORT_VIEW)) {
             return reportingPersons.stream().map(Person::getId).collect(toSet());
         }
 
@@ -119,7 +120,7 @@ class ReportingPersonServiceImpl implements ReportingPersonService {
 
     private List<Person> absenceReportingCandidates(Person signedInUser) {
 
-        if (signedInUser.hasAnyRole(OFFICE, BOSS, ABSENCE_REPORT_VIEW)) {
+        if (signedInUser.hasAnyRole(OFFICE, BOSS, APPLICATION_REPORT_VIEW)) {
             return personService.getAllPersons();
         }
 
@@ -128,7 +129,7 @@ class ReportingPersonServiceImpl implements ReportingPersonService {
 
     private List<Person> sickNoteReportingCandidates(Person signedInUser) {
 
-        if (signedInUser.hasRole(ABSENCE_REPORT_VIEW) || sickNotePermissionEvaluator.isAllowedToViewSickNotesOfAllPersons(signedInUser)) {
+        if (signedInUser.hasRole(SICK_NOTE_REPORT_VIEW) || sickNotePermissionEvaluator.isAllowedToViewSickNotesOfAllPersons(signedInUser)) {
             return personService.getAllPersons();
         }
 

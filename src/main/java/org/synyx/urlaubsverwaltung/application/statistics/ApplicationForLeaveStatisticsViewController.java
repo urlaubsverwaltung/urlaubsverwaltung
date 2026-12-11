@@ -48,7 +48,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.stream.IntStream;
 
-import static org.synyx.urlaubsverwaltung.person.Role.ABSENCE_REPORT_VIEW;
+import static org.synyx.urlaubsverwaltung.person.Role.APPLICATION_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
 import static org.synyx.urlaubsverwaltung.person.Role.DEPARTMENT_HEAD;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
@@ -178,7 +178,7 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
         model.addAttribute("personIdsWithOverview", personIdsWithOverview);
         model.addAttribute("showPersonnelNumberColumn", showPersonnelNumberColumn);
         // same roles as the download of the absences, see ApplicationForLeaveExportViewController
-        model.addAttribute("canExportAbsences", signedInUser.hasAnyRole(OFFICE, BOSS, DEPARTMENT_HEAD, SECOND_STAGE_AUTHORITY, ABSENCE_REPORT_VIEW));
+        model.addAttribute("canExportAbsences", signedInUser.hasAnyRole(OFFICE, BOSS, DEPARTMENT_HEAD, SECOND_STAGE_AUTHORITY, APPLICATION_REPORT_VIEW));
         model.addAttribute("vacationTypes", vacationTypeDtos(locale));
 
         final boolean turboFrameRequested = "frame-statistics".equals(turboFrame);

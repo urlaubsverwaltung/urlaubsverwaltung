@@ -190,7 +190,7 @@ class ApplicationForLeaveStatisticsViewControllerTest {
         "BOSS, true",
         "DEPARTMENT_HEAD, true",
         "SECOND_STAGE_AUTHORITY, true",
-        "ABSENCE_REPORT_VIEW, true"
+        "APPLICATION_REPORT_VIEW, true"
     })
     void applicationForLeaveStatisticsOffersTheExportOfAbsencesOnlyToPersonsAllowedToDownloadIt(Role role, boolean canExportAbsences) throws Exception {
 

@@ -22,7 +22,8 @@ public enum Role {
     SICK_NOTE_EDIT,
     SICK_NOTE_CANCEL,
     SICK_NOTE_COMMENT,
-    ABSENCE_REPORT_VIEW;
+    APPLICATION_REPORT_VIEW,
+    SICK_NOTE_REPORT_VIEW;
 
     public static List<Role> privilegedRoles() {
         return List.of(DEPARTMENT_HEAD, SECOND_STAGE_AUTHORITY, BOSS, OFFICE);

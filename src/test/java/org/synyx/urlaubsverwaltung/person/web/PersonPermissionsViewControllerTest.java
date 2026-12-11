@@ -251,7 +251,7 @@ class PersonPermissionsViewControllerTest {
 
         final Person updatedPerson = new Person("username", "Meier", "Nina", "nina@example.org");
         updatedPerson.setId(1L);
-        updatedPerson.setPermissions(List.of(USER, Role.ABSENCE_REPORT_VIEW));
+        updatedPerson.setPermissions(List.of(USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW));
 
         when(personService.getPersonByID(1L)).thenReturn(Optional.of(person));
         when(personService.update(any(), any())).thenReturn(updatedPerson);
@@ -262,7 +262,7 @@ class PersonPermissionsViewControllerTest {
             .param("permissions[1]", "ABSENCE_REPORT_VIEW")
         );
 
-        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER, Role.ABSENCE_REPORT_VIEW)));
+        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW)));
 
         @SuppressWarnings("unchecked") final ArgumentCaptor<List<PersonPermissionsRoleDto>> permissionsCaptor = ArgumentCaptor.forClass(List.class);
         verify(personMailService).sendPersonGainedMorePermissionsNotification(any(), permissionsCaptor.capture());
@@ -274,7 +274,7 @@ class PersonPermissionsViewControllerTest {
 
         final Person person = new Person("username", "Meier", "Nina", "nina@example.org");
         person.setId(1L);
-        person.setPermissions(List.of(USER, Role.ABSENCE_REPORT_VIEW));
+        person.setPermissions(List.of(USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW));
 
         final Person updatedPerson = new Person("username", "Meier", "Nina", "nina@example.org");
         updatedPerson.setId(1L);

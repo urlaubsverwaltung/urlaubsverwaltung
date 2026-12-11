@@ -13,8 +13,9 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.synyx.urlaubsverwaltung.person.MailNotification.NOTIFICATION_EMAIL_APPLICATION_ALLOWED;
-import static org.synyx.urlaubsverwaltung.person.Role.ABSENCE_REPORT_VIEW;
+import static org.synyx.urlaubsverwaltung.person.Role.APPLICATION_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
+import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.USER;
 
 class PersonDTOMapperTest {
@@ -81,7 +82,7 @@ class PersonDTOMapperTest {
 
             final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
             person.setId(1L);
-            person.setPermissions(Set.of(USER, ABSENCE_REPORT_VIEW));
+            person.setPermissions(Set.of(USER, APPLICATION_REPORT_VIEW, SICK_NOTE_REPORT_VIEW));
 
             final PersonDTO dto = PersonDTOMapper.toPersonDTO(person);
 

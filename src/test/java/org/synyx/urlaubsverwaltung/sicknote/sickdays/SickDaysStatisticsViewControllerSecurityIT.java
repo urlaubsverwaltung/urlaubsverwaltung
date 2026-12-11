@@ -41,7 +41,7 @@ class SickDaysStatisticsViewControllerSecurityIT extends SingleTenantTestContain
     private SickDaysStatisticsService sickDaysStatisticsService;
 
     @ParameterizedTest
-    @ValueSource(strings = {"USER"})
+    @ValueSource(strings = {"USER", "APPLICATION_REPORT_VIEW"})
     void ensureNoDownloadForRolesWithoutPermission(final String role) throws Exception {
 
         // resolving the pageable argument reads the signed-in user before the authorization check
@@ -57,7 +57,7 @@ class SickDaysStatisticsViewControllerSecurityIT extends SingleTenantTestContain
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"OFFICE", "SICK_NOTE_VIEW", "DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "ABSENCE_REPORT_VIEW"})
+    @ValueSource(strings = {"OFFICE", "SICK_NOTE_VIEW", "DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "SICK_NOTE_REPORT_VIEW"})
     void ensureDownloadForPermittedRoles(final String role) throws Exception {
 
         final Person person = new Person("user", "Reichenbach", "Marie", "person@example.org");

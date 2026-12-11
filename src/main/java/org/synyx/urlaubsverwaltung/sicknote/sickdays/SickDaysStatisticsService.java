@@ -38,8 +38,8 @@ import static java.util.function.Function.identity;
 import static java.util.stream.Collectors.groupingBy;
 import static java.util.stream.Collectors.toMap;
 import static org.synyx.urlaubsverwaltung.person.PersonPageRequest.PERSON_PREFIX;
-import static org.synyx.urlaubsverwaltung.person.Role.ABSENCE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
+import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.sicknote.sickdays.SickDays.SickDayType.TOTAL;
 import static org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteStatus.ACTIVE;
 import static org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNoteStatus.activeStatuses;
@@ -230,7 +230,7 @@ public class SickDaysStatisticsService {
     }
 
     private List<SickNote> getSickNotes(Person person, List<Person> members, LocalDate from, LocalDate to) {
-        if (person.hasRole(ABSENCE_REPORT_VIEW) || sickNotePermissionEvaluator.isAllowedToViewSickNotesOfOtherPersons(person)) {
+        if (person.hasRole(SICK_NOTE_REPORT_VIEW) || sickNotePermissionEvaluator.isAllowedToViewSickNotesOfOtherPersons(person)) {
             return sickNoteService.getForStatesAndPerson(List.of(ACTIVE), members, from, to);
         }
 

@@ -117,7 +117,7 @@ class PersonServiceExtensionImplTest {
     void updateKeepsPermissionsUnknownToExtensions() {
 
         final Person storedPerson = anyPerson();
-        storedPerson.setPermissions(Set.of(Role.USER, Role.ABSENCE_REPORT_VIEW));
+        storedPerson.setPermissions(Set.of(Role.USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW));
         when(personService.getPersonByID(1L)).thenReturn(Optional.of(storedPerson));
         when(personService.update(any(), any())).thenReturn(storedPerson);
 
@@ -125,7 +125,7 @@ class PersonServiceExtensionImplTest {
 
         verify(personService).update(new PersonId(1L), PersonUpdate
             .ofPersonalData("muster", "Marlene", "Muster", "muster@example.org")
-            .withPermissions(Set.of(Role.USER, Role.ABSENCE_REPORT_VIEW))
+            .withPermissions(Set.of(Role.USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW))
             .withNotifications(Set.of(MailNotification.NOTIFICATION_EMAIL_APPLICATION_ALLOWED)));
         assertThat(updatedPersonDTO.permissions()).containsOnly(RoleDTO.USER);
     }
@@ -134,7 +134,7 @@ class PersonServiceExtensionImplTest {
     void updateDeactivatingPersonRemovesPermissionsUnknownToExtensions() {
 
         final Person storedPerson = anyPerson();
-        storedPerson.setPermissions(Set.of(Role.USER, Role.ABSENCE_REPORT_VIEW));
+        storedPerson.setPermissions(Set.of(Role.USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW));
         when(personService.getPersonByID(1L)).thenReturn(Optional.of(storedPerson));
         when(personService.update(any(), any())).thenReturn(storedPerson);
 
