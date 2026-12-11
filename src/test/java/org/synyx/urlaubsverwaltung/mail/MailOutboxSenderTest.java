@@ -1,35 +1,34 @@
 package org.synyx.urlaubsverwaltung.mail;
 
+import jakarta.mail.MessagingException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
-import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Limit;
-import org.springframework.mail.MailSendException;
-import org.springframework.transaction.support.TransactionOperations;
+import org.springframework.mail.MailAuthenticationException;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
+import java.util.Map;
 
 import static java.time.ZoneOffset.UTC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.doNothing;
-import static org.mockito.Mockito.doThrow;
-import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class MailOutboxSenderTest {
 
     private static final Instant NOW = Instant.parse("2026-12-11T10:00:00Z");
+    private static final Instant RETRY_AT = NOW.plus(Duration.ofMinutes(5));
 
     private MailOutboxSender sut;
 
@@ -40,25 +39,22 @@ class MailOutboxSenderTest {
 
     @BeforeEach
     void setUp() {
-        sut = new MailOutboxSender(mailOutboxRepository, mailSenderService, TransactionOperations.withoutTransaction(), Clock.fixed(NOW, UTC));
+        sut = new MailOutboxSender(mailOutboxRepository, mailSenderService, Clock.fixed(NOW, UTC));
     }
 
     @Test
     void sendsDueMailsAndDeletesThem() {
-        final MailOutboxEntity first = mail(NOW);
-        final MailOutboxEntity second = mail(NOW);
+        final MailOutboxEntity first = mail(1L, NOW);
+        final MailOutboxEntity second = mail(2L, NOW);
         when(mailOutboxRepository.findDueIds(NOW, Limit.of(10))).thenReturn(List.of(1L, 2L));
-        when(mailOutboxRepository.findById(1L)).thenReturn(Optional.of(first));
-        when(mailOutboxRepository.findById(2L)).thenReturn(Optional.of(second));
+        when(mailOutboxRepository.findByIdInOrderByIdAsc(List.of(1L, 2L))).thenReturn(List.of(first, second));
+        when(mailSenderService.send(List.of(first, second))).thenReturn(new MailSenderResult(Map.of(), false));
 
         final MailOutboxSendResult result = sut.sendDue(10);
 
         assertThat(result).isEqualTo(new MailOutboxSendResult(2, false));
-        final InOrder inOrder = inOrder(mailSenderService, mailOutboxRepository);
-        inOrder.verify(mailSenderService).send(first);
-        inOrder.verify(mailOutboxRepository).delete(first);
-        inOrder.verify(mailSenderService).send(second);
-        inOrder.verify(mailOutboxRepository).delete(second);
+        verify(mailOutboxRepository).deleteAllWithIds(List.of(1L, 2L));
+        verify(mailOutboxRepository).reschedule(List.of(), RETRY_AT);
     }
 
     @Test
@@ -68,67 +64,99 @@ class MailOutboxSenderTest {
         final MailOutboxSendResult result = sut.sendDue(3);
 
         assertThat(result).isEqualTo(new MailOutboxSendResult(0, false));
+        verifyNoInteractions(mailSenderService);
     }
 
     @Test
-    void stopsAtFirstFailureAndLeavesTheRestDue() {
-        final MailOutboxEntity first = mail(NOW);
-        final MailOutboxEntity failing = mail(NOW);
-        when(mailOutboxRepository.findDueIds(NOW, Limit.of(10))).thenReturn(List.of(1L, 2L, 3L));
-        when(mailOutboxRepository.findById(1L)).thenReturn(Optional.of(first));
-        when(mailOutboxRepository.findById(2L)).thenReturn(Optional.of(failing));
-        doNothing().when(mailSenderService).send(first);
-        doThrow(new MailSendException("down")).when(mailSenderService).send(failing);
-
-        final MailOutboxSendResult result = sut.sendDue(10);
-
-        assertThat(result).isEqualTo(new MailOutboxSendResult(1, true));
-        verify(mailOutboxRepository, never()).findById(3L);
-        verify(mailOutboxRepository, never()).delete(failing);
-        assertThat(failing.getSendAfter()).isEqualTo(NOW.plus(Duration.ofMinutes(5)));
-    }
-
-    @Test
-    void givesUpOnFailedMailOlderThan24Hours() {
-        final MailOutboxEntity old = mail(NOW.minus(Duration.ofHours(24)).minusSeconds(1));
-        when(mailOutboxRepository.findDueIds(NOW, Limit.of(10))).thenReturn(List.of(1L));
-        when(mailOutboxRepository.findById(1L)).thenReturn(Optional.of(old));
-        doThrow(new MailSendException("550 mailbox unavailable")).when(mailSenderService).send(old);
-
-        final MailOutboxSendResult result = sut.sendDue(10);
-
-        assertThat(result).isEqualTo(new MailOutboxSendResult(0, true));
-        verify(mailOutboxRepository).delete(old);
-    }
-
-    @Test
-    void retriesFailedMailOf24HoursExactly() {
-        final MailOutboxEntity mail = mail(NOW.minus(Duration.ofHours(24)));
-        when(mailOutboxRepository.findDueIds(NOW, Limit.of(10))).thenReturn(List.of(1L));
-        when(mailOutboxRepository.findById(1L)).thenReturn(Optional.of(mail));
-        doThrow(new MailSendException("down")).when(mailSenderService).send(mail);
-
-        final MailOutboxSendResult result = sut.sendDue(10);
-
-        assertThat(result).isEqualTo(new MailOutboxSendResult(0, true));
-        verify(mailOutboxRepository, never()).delete(any());
-        assertThat(mail.getSendAfter()).isEqualTo(NOW.plus(Duration.ofMinutes(5)));
-    }
-
-    @Test
-    void skipsRowDeletedMeanwhile() {
-        final MailOutboxEntity mail = mail(NOW);
+    void retriesTheMailTheServerRejectedAndDeletesTheOthers() {
+        final MailOutboxEntity rejected = mail(1L, NOW);
+        final MailOutboxEntity accepted = mail(2L, NOW);
         when(mailOutboxRepository.findDueIds(NOW, Limit.of(10))).thenReturn(List.of(1L, 2L));
-        when(mailOutboxRepository.findById(1L)).thenReturn(Optional.empty());
-        when(mailOutboxRepository.findById(2L)).thenReturn(Optional.of(mail));
+        when(mailOutboxRepository.findByIdInOrderByIdAsc(List.of(1L, 2L))).thenReturn(List.of(rejected, accepted));
+        when(mailSenderService.send(List.of(rejected, accepted))).thenReturn(rejected(rejected));
 
         final MailOutboxSendResult result = sut.sendDue(10);
 
         assertThat(result).isEqualTo(new MailOutboxSendResult(1, false));
-        verify(mailSenderService).send(mail);
+        verify(mailOutboxRepository).deleteAllWithIds(List.of(2L));
+        verify(mailOutboxRepository).reschedule(List.of(1L), RETRY_AT);
     }
 
-    private static MailOutboxEntity mail(Instant createdAt) {
-        return new MailOutboxEntity("from@example.org", "replyTo@example.org", "hans@dampf.com", "subject", "text", List.of(), createdAt);
+    @Test
+    void givesUpOnRejectedMailOlderThan24Hours() {
+        final MailOutboxEntity old = mail(1L, NOW.minus(Duration.ofHours(24)).minusSeconds(1));
+        when(mailOutboxRepository.findDueIds(NOW, Limit.of(10))).thenReturn(List.of(1L));
+        when(mailOutboxRepository.findByIdInOrderByIdAsc(List.of(1L))).thenReturn(List.of(old));
+        when(mailSenderService.send(List.of(old))).thenReturn(rejected(old));
+
+        final MailOutboxSendResult result = sut.sendDue(10);
+
+        assertThat(result).isEqualTo(new MailOutboxSendResult(0, false));
+        verify(mailOutboxRepository).deleteAllWithIds(List.of(1L));
+        verify(mailOutboxRepository).reschedule(List.of(), RETRY_AT);
+    }
+
+    @Test
+    void retriesRejectedMailOf24HoursExactly() {
+        final MailOutboxEntity mail = mail(1L, NOW.minus(Duration.ofHours(24)));
+        when(mailOutboxRepository.findDueIds(NOW, Limit.of(10))).thenReturn(List.of(1L));
+        when(mailOutboxRepository.findByIdInOrderByIdAsc(List.of(1L))).thenReturn(List.of(mail));
+        when(mailSenderService.send(List.of(mail))).thenReturn(rejected(mail));
+
+        sut.sendDue(10);
+
+        verify(mailOutboxRepository).reschedule(List.of(1L), RETRY_AT);
+        verify(mailOutboxRepository, never()).deleteAllWithIds(List.of(1L));
+    }
+
+    @Test
+    void retriesTheUnsentMailsAndReportsFailureWhenTheConnectionFails() {
+        final MailOutboxEntity sent = mail(1L, NOW);
+        final MailOutboxEntity unsent = mail(2L, NOW);
+        when(mailOutboxRepository.findDueIds(NOW, Limit.of(10))).thenReturn(List.of(1L, 2L));
+        when(mailOutboxRepository.findByIdInOrderByIdAsc(List.of(1L, 2L))).thenReturn(List.of(sent, unsent));
+        when(mailSenderService.send(List.of(sent, unsent))).thenReturn(new MailSenderResult(Map.of(unsent, new MessagingException("connection refused")), true));
+
+        final MailOutboxSendResult result = sut.sendDue(10);
+
+        assertThat(result).isEqualTo(new MailOutboxSendResult(1, true));
+        verify(mailOutboxRepository).deleteAllWithIds(List.of(1L));
+        verify(mailOutboxRepository).reschedule(List.of(2L), RETRY_AT);
+    }
+
+    @Test
+    void retriesAllMailsAndReportsFailureWhenNothingIsKnownAboutTheSentMails() {
+        final MailOutboxEntity mail = mail(1L, NOW);
+        when(mailOutboxRepository.findDueIds(NOW, Limit.of(10))).thenReturn(List.of(1L));
+        when(mailOutboxRepository.findByIdInOrderByIdAsc(List.of(1L))).thenReturn(List.of(mail));
+        when(mailSenderService.send(any())).thenThrow(new MailAuthenticationException("login failed"));
+
+        final MailOutboxSendResult result = sut.sendDue(10);
+
+        assertThat(result).isEqualTo(new MailOutboxSendResult(0, true));
+        verify(mailOutboxRepository).reschedule(List.of(1L), RETRY_AT);
+    }
+
+    @Test
+    void skipsMailDeletedMeanwhile() {
+        final MailOutboxEntity remaining = mail(2L, NOW);
+        when(mailOutboxRepository.findDueIds(NOW, Limit.of(10))).thenReturn(List.of(1L, 2L));
+        when(mailOutboxRepository.findByIdInOrderByIdAsc(List.of(1L, 2L))).thenReturn(List.of(remaining));
+        when(mailSenderService.send(List.of(remaining))).thenReturn(new MailSenderResult(Map.of(), false));
+
+        final MailOutboxSendResult result = sut.sendDue(10);
+
+        assertThat(result).isEqualTo(new MailOutboxSendResult(1, false));
+        verify(mailOutboxRepository).deleteAllWithIds(List.of(2L));
+    }
+
+    private static MailSenderResult rejected(MailOutboxEntity mail) {
+        return new MailSenderResult(Map.of(mail, new MessagingException("550 mailbox unavailable")), false);
+    }
+
+    private static MailOutboxEntity mail(Long id, Instant createdAt) {
+        final MailOutboxEntity mail = new MailOutboxEntity("from@example.org", "replyTo@example.org", "hans@dampf.com", "subject", "text", List.of(), createdAt);
+        ReflectionTestUtils.setField(mail, "id", id);
+        return mail;
     }
 }

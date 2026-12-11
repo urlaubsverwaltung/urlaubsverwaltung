@@ -6,11 +6,15 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.mail.MailException;
 import org.springframework.mail.MailPreparationException;
+import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
+import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 class MailSenderService {
@@ -23,12 +27,39 @@ class MailSenderService {
     }
 
     /**
-     * Sends a mail of the outbox.
+     * Sends the mails of the outbox over one connection to the mail server.
      *
-     * @param mail the rendered mail to one recipient
-     * @throws MailException if the mail cannot be built or the mail server does not accept it
+     * @param mails the rendered mails, one per recipient
+     * @return the mails that could not be built or were not sent, and whether the mail server failed
+     * @throws MailException if no mail was sent and it is unknown which, e.g. when the login failed
      */
-    void send(MailOutboxEntity mail) {
+    MailSenderResult send(List<MailOutboxEntity> mails) {
+        final Map<MailOutboxEntity, Exception> failedMails = new HashMap<>();
+        final Map<MimeMessage, MailOutboxEntity> mailsByMessage = new LinkedHashMap<>();
+        for (MailOutboxEntity mail : mails) {
+            try {
+                mailsByMessage.put(toMimeMessage(mail), mail);
+            } catch (MailPreparationException e) {
+                failedMails.put(mail, e);
+            }
+        }
+
+        if (mailsByMessage.isEmpty()) {
+            return new MailSenderResult(failedMails, false);
+        }
+
+        try {
+            mailSender.send(mailsByMessage.keySet().toArray(MimeMessage[]::new));
+            return new MailSenderResult(failedMails, false);
+        } catch (MailSendException e) {
+            e.getFailedMessages().forEach((message, exception) -> failedMails.put(mailsByMessage.get(message), exception));
+            // with a cause the connection failed, without one the server rejected single mails
+            final boolean serverFailed = e.getCause() != null && !e.getFailedMessages().isEmpty();
+            return new MailSenderResult(failedMails, serverFailed);
+        }
+    }
+
+    private MimeMessage toMimeMessage(MailOutboxEntity mail) {
         final List<MailOutboxAttachment> attachments = mail.getAttachments();
         final MimeMessage mimeMessage = mailSender.createMimeMessage();
         try {
@@ -44,6 +75,6 @@ class MailSenderService {
         } catch (MessagingException e) {
             throw new MailPreparationException(e);
         }
-        mailSender.send(mimeMessage);
+        return mimeMessage;
     }
 }
