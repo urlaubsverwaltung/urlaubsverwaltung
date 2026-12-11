@@ -7,8 +7,8 @@ import de.focus_shift.urlaubsverwaltung.extension.api.companyvacation.DayLength;
 import de.focus_shift.urlaubsverwaltung.extension.api.tenancy.TenantSupplier;
 import org.slf4j.Logger;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.event.TransactionalEventListener;
 import org.synyx.urlaubsverwaltung.companyvacation.CompanyVacationDeletedEvent;
 import org.synyx.urlaubsverwaltung.companyvacation.CompanyVacationPublishedEvent;
 import org.synyx.urlaubsverwaltung.extension.ConditionalOnExtensionsEnabled;
@@ -34,14 +34,15 @@ class CompanyVacationEventHandlerExtension {
         this.applicationEventPublisher = applicationEventPublisher;
     }
 
-    @EventListener
+    // a save of a closure syncs its applications in the same transaction: extensions learn of it only once it is committed
+    @TransactionalEventListener(fallbackExecution = true)
     void on(CompanyVacationPublishedEvent event) {
         final CompanyVacationPublishedEventDto companyVacationPublishedEventDto = toCompanyVacationPublishedEventDto(tenantSupplier.get(), event);
         applicationEventPublisher.publishEvent(companyVacationPublishedEventDto);
         LOG.info("Published CompanyVacationPublishedEventDto for {}", companyVacationPublishedEventDto);
     }
 
-    @EventListener
+    @TransactionalEventListener(fallbackExecution = true)
     void on(CompanyVacationDeletedEvent event) {
         final CompanyVacationDeletedEventDto companyVacationDeletedEventDto = toCompanyVacationDeletedEventDto(tenantSupplier.get(), event);
         applicationEventPublisher.publishEvent(companyVacationDeletedEventDto);

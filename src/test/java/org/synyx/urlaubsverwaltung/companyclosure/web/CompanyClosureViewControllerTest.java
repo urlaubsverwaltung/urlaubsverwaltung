@@ -7,6 +7,9 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.support.SimpleTransactionStatus;
+import org.springframework.transaction.support.TransactionCallback;
+import org.springframework.transaction.support.TransactionOperations;
 import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.validation.BindingResult;
@@ -38,6 +41,7 @@ import java.time.Clock;
 import java.time.LocalDate;
 import java.time.MonthDay;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -56,6 +60,7 @@ import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
@@ -88,6 +93,7 @@ class CompanyClosureViewControllerTest {
     private static final Person SIGNED_IN_USER = new Person("office", "Muster", "Marlene", "muster@example.org");
 
     private CompanyClosureViewController sut;
+    private final RecordingTransaction transaction = new RecordingTransaction();
 
     @Mock
     private CompanyClosureService companyClosureService;
@@ -108,7 +114,7 @@ class CompanyClosureViewControllerTest {
     void setUp() {
         final Clock clock = Clock.fixed(TODAY.atStartOfDay(ZoneId.of("UTC")).toInstant(), ZoneId.of("UTC"));
         sut = new CompanyClosureViewController(companyClosureService, new CompanyClosureFormValidator(companyClosureService, blackoutPeriodService, vacationTypeService, clock),
-            companyClosureApplicationService, personService, vacationTypeService, defaultPersonSuggestionUrlStrategy, personSearchUiFragmentSupplier, messageSource(), clock);
+            companyClosureApplicationService, personService, vacationTypeService, defaultPersonSuggestionUrlStrategy, personSearchUiFragmentSupplier, messageSource(), transaction, clock);
     }
 
     @Test
@@ -502,6 +508,26 @@ class CompanyClosureViewControllerTest {
     }
 
     @Test
+    void updateSavesAndSyncsInOneTransaction() throws Exception {
+        when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
+        final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1), 42L));
+        final CompanyClosureEntry christmasEve = new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions);
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(christmasEve));
+        final List<String> callsInTransaction = new ArrayList<>();
+        doAnswer(invocation -> callsInTransaction.add("update " + transaction.open)).when(companyClosureService).updateCompanyClosure(eq(1L), any(), any(), any(), eq(SIGNED_IN_USER));
+        doAnswer(invocation -> callsInTransaction.add("sync " + transaction.open)).when(companyClosureApplicationService).syncEntry(1L, SIGNED_IN_USER, TODAY);
+
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Weihnachten", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", CHRISTMAS_EVE)
+            .param("dayLength", "FULL")
+            .param("vacationTypeId", "42")
+            .param("validFrom", ""))
+            .andExpect(redirectedUrl("/web/company-closure"));
+
+        assertThat(callsInTransaction).containsExactly("update true", "sync true");
+        assertThat(transaction.executions).isOne();
+    }
+
+    @Test
     void createWithTypeSyncsFromFirstOfJanuary() throws Exception {
         final VacationType<?> holiday = ProvidedVacationType.builder(messageSource()).id(42L).category(HOLIDAY).build();
         when(vacationTypeService.getById(42L)).thenReturn(Optional.of(holiday));
@@ -516,6 +542,7 @@ class CompanyClosureViewControllerTest {
             .andExpect(redirectedUrl("/web/company-closure"));
 
         verify(companyClosureApplicationService).syncEntry(7L, SIGNED_IN_USER, LocalDate.of(2026, JANUARY, 1));
+        assertThat(transaction.executions).isOne();
     }
 
     @Test
@@ -784,5 +811,25 @@ class CompanyClosureViewControllerTest {
 
     private ResultActions perform(MockHttpServletRequestBuilder builder) throws Exception {
         return standaloneSetup(sut).build().perform(builder);
+    }
+
+    /**
+     * Runs the callback like a transaction would and tells whether one is open.
+     */
+    private static final class RecordingTransaction implements TransactionOperations {
+
+        private boolean open;
+        private int executions;
+
+        @Override
+        public <T> T execute(TransactionCallback<T> action) {
+            executions++;
+            open = true;
+            try {
+                return action.doInTransaction(new SimpleTransactionStatus());
+            } finally {
+                open = false;
+            }
+        }
     }
 }
