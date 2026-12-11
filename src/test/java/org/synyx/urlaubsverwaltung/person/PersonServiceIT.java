@@ -112,6 +112,27 @@ class PersonServiceIT extends SingleTenantTestContainersBase {
     }
 
     @Test
+    void ensurePersonLeavesAllDepartmentsWhenBecomingExternal() {
+
+        final Person person = personService.create("person", "Marlene", "Muster", "muster@example.org", List.of(), List.of(USER));
+        final Person colleague = personService.create("colleague", "Fritz", "Muster", "colleague@example.org", List.of(), List.of(USER));
+
+        final Department department = new Department();
+        department.setName("Buchhaltung");
+        department.setMembers(List.of(person, colleague));
+        department.setDepartmentHeads(List.of(person));
+        department.setSecondStageAuthorities(List.of(person));
+        final Department createdDepartment = departmentService.create(department);
+
+        personService.update(person.getIdAsPersonId(), PersonUpdate.ofExternal(true));
+
+        final Department updatedDepartment = departmentService.getDepartmentById(createdDepartment.getId()).orElseThrow();
+        assertThat(updatedDepartment.getMembers()).containsExactly(colleague);
+        assertThat(updatedDepartment.getDepartmentHeads()).isEmpty();
+        assertThat(updatedDepartment.getSecondStageAuthorities()).isEmpty();
+    }
+
+    @Test
     void ensureNewPersonsAreInternal() {
 
         final Person person = personService.create("user", "Marlene", "Muster", "muster@example.org");
