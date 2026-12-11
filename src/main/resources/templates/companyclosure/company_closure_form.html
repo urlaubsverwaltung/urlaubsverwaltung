@@ -54,27 +54,6 @@
           ></p>
 
           <div class="uv-form__group">
-            <p th:if="${companyClosureId == null}" class="uv-form__group-info uv-help-block company-closure-form__info">
-              <svg th:replace="~{icon/info::svg(className='uv-help-block-icon')}"></svg>
-              <span id="period-hint" th:text="#{company-closure.data.period.hint}">
-                Zum Beispiel 27 und 12 bis 30 und 12 für den 27. bis 30. Dezember
-              </span>
-            </p>
-            <div th:if="${companyClosureId == null}" class="uv-form__input-row">
-              <p
-                id="period-label"
-                class="uv-form__label uv-form__label--required"
-                th:text="|#{company-closure.data.period}:|"
-              >
-                Zeitraum
-              </p>
-              <th:block
-                th:replace="~{companyclosure/company_closure_version_fields::period(path='', labelId='period-label', hintId='period-hint', required=true)}"
-              ></th:block>
-            </div>
-          </div>
-
-          <div class="uv-form__group">
             <p class="uv-form__group-info uv-help-block company-closure-form__info">
               <svg th:replace="~{icon/info::svg(className='uv-help-block-icon')}"></svg>
               <span
@@ -113,17 +92,32 @@
                 </details>
               </div>
             </div>
+          </div>
 
-            <div th:if="${companyClosureId == null}" class="uv-form__input-row pt-4">
+          <div class="uv-form__group">
+            <p th:if="${companyClosureId == null}" class="uv-form__group-info uv-help-block company-closure-form__info">
+              <svg th:replace="~{icon/info::svg(className='uv-help-block-icon')}"></svg>
+              <span id="period-hint" th:text="#{company-closure.data.period.hint}">
+                Zum Beispiel 27 und 12 bis 30 und 12 für den 27. bis 30. Dezember
+              </span>
+            </p>
+            <div th:if="${companyClosureId == null}" class="uv-form__input-row">
               <p
-                id="dayLength-label"
+                id="period-label"
                 class="uv-form__label uv-form__label--required"
-                th:text="|#{company-closure.data.dayLength}:|"
+                th:text="|#{company-closure.data.period}:|"
               >
-                Betriebsruhe
+                Schließzeit
               </p>
               <th:block
-                th:replace="~{companyclosure/company_closure_version_fields::day-length(path='', labelId='dayLength-label', required=true)}"
+                th:replace="~{companyclosure/company_closure_version_fields::period(path='', labelId='period-label', hintId='period-hint', required=true)}"
+              ></th:block>
+            </div>
+            <div th:if="${companyClosureId == null}" class="uv-form__input-row pt-4">
+              <!--/* no label of its own: the day length belongs to the closure time above, the empty label keeps the column */-->
+              <p class="uv-form__label"></p>
+              <th:block
+                th:replace="~{companyclosure/company_closure_version_fields::day-length(path='', labelId='period-label', required=true)}"
               ></th:block>
             </div>
             <div th:if="${companyClosureId == null}" class="uv-form__input-row pt-4">
@@ -188,22 +182,15 @@
                 </div>
                 <div class="company-closure-version__period">
                   <p id="newVersion-period-label" class="uv-form__label" th:text="|#{company-closure.data.period}:|">
-                    Zeitraum
+                    Schließzeit
                   </p>
                   <th:block
                     th:replace="~{companyclosure/company_closure_version_fields::period(path='', labelId='newVersion-label newVersion-period-label', hintId=null, required=false)}"
                   ></th:block>
                 </div>
                 <div class="company-closure-version__day-length">
-                  <p
-                    id="newVersion-dayLength-label"
-                    class="uv-form__label"
-                    th:text="|#{company-closure.data.dayLength}:|"
-                  >
-                    Betriebsruhe
-                  </p>
                   <th:block
-                    th:replace="~{companyclosure/company_closure_version_fields::day-length(path='', labelId='newVersion-label newVersion-dayLength-label', required=false)}"
+                    th:replace="~{companyclosure/company_closure_version_fields::day-length(path='', labelId='newVersion-label newVersion-period-label', required=false)}"
                   ></th:block>
                 </div>
                 <div class="company-closure-version__vacation-type">
@@ -249,22 +236,15 @@
                     class="uv-form__label uv-form__label--required"
                     th:text="|#{company-closure.data.period}:|"
                   >
-                    Zeitraum
+                    Schließzeit
                   </p>
                   <th:block
                     th:replace="~{companyclosure/company_closure_version_fields::period(path=${path}, labelId=|${labelId} ${idPrefix}-period-label|, hintId=null, required=true)}"
                   ></th:block>
                 </div>
                 <div class="company-closure-version__day-length">
-                  <p
-                    th:id="|${idPrefix}-dayLength-label|"
-                    class="uv-form__label uv-form__label--required"
-                    th:text="|#{company-closure.data.dayLength}:|"
-                  >
-                    Betriebsruhe
-                  </p>
                   <th:block
-                    th:replace="~{companyclosure/company_closure_version_fields::day-length(path=${path}, labelId=|${labelId} ${idPrefix}-dayLength-label|, required=true)}"
+                    th:replace="~{companyclosure/company_closure_version_fields::day-length(path=${path}, labelId=|${labelId} ${idPrefix}-period-label|, required=true)}"
                   ></th:block>
                 </div>
                 <div class="company-closure-version__vacation-type">

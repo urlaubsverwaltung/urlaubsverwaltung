@@ -283,7 +283,10 @@
 /* a floated legend is an ordinary flex item: it gets the gap and gives the baseline the row label aligns to */
 .company-closure-month-day__bound {
   float: inline-start;
-  font-weight: var(--font-weight-bold);
+  /* the size of the form labels, a legend would inherit the larger text size */
+  font-size: 0.875rem;
+  line-height: 1.375;
+  font-weight: 600;
 }
 
 /* both fields share the width of the input column equally */
