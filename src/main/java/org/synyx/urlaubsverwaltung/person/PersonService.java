@@ -132,6 +132,8 @@ public interface PersonService {
      *
      * <p>
      * Having an {@link Account} means that the {@link Person} should have been active at least one day in the given year.
+     * An external person is left out of the years in which they did not take part in absence management, see
+     * {@link Person#isExternal()}.
      *
      * @param year the year for which to find persons with an account
      * @return list of persons with an account in the specified year
@@ -191,6 +193,15 @@ public interface PersonService {
      * @return paginated inactive persons
      */
     Page<Person> getInactivePersons(PersonPageable pageable, String query);
+
+    /**
+     * Returns the external persons, with or without access, whose name contains the given query.
+     *
+     * @param pageable to request a page
+     * @param query    part of the first or last name, an empty query matches every external person
+     * @return a page of external persons
+     */
+    Page<Person> getExternalPersons(PersonPageable pageable, String query);
 
     /**
      * This method allows to get the signed in user.

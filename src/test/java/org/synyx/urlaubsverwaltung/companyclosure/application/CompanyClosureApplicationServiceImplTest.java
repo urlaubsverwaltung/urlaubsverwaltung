@@ -369,6 +369,16 @@ class CompanyClosureApplicationServiceImplTest {
     }
 
     @Test
+    void syncPersonDoesNothingForAnExternalPerson() {
+        final Person external = person(1L);
+        external.setExternal(true);
+
+        sut.syncPerson(external, JANUARY_FIRST, TODAY, TODAY);
+
+        verifyNoInteractions(companyClosureService, applicationService, applicationInteractionService);
+    }
+
+    @Test
     void personGetsNothingBeforeTheirActivePeriod() {
         final CompanyClosurePeriod summer = new CompanyClosurePeriod(MonthDay.of(AUGUST, 10), MonthDay.of(AUGUST, 14));
         final CompanyClosureEntry summerBreak = new CompanyClosureEntry(1L, locale -> "Sommerpause", Map.of(),

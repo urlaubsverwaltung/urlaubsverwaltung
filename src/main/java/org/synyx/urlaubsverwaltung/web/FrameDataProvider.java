@@ -75,6 +75,7 @@ public class FrameDataProvider implements DataProviderInterface {
             modelAndView.addObject("userInitials", user.getInitials());
             modelAndView.addObject("userLastName", user.getLastName());
             modelAndView.addObject("userId", user.getId());
+            modelAndView.addObject("userExternal", user.isExternal());
             modelAndView.addObject("menuGravatarUrl", gravatarUrl);
             modelAndView.addObject("menuHelpUrl", menuProperties.getHelp().getUrl());
 
@@ -86,10 +87,16 @@ public class FrameDataProvider implements DataProviderInterface {
 
     private NavigationDto createNavigation(HttpServletRequest request, Settings settings, Person user) {
 
-        final List<NavigationItemDto> favoriteItems = navFavoritesGroup(request, settings, user);
-        final List<NavigationItemDto> basicItems = navBasicGroup(request, settings, user);
         final List<NavigationItemDto> companyItems = navCompanyGroup(request, user);
         final List<NavigationItemDto> settingItems = navSettingsGroup(request, settings, user);
+
+        // an external person takes no part in absence management and has nothing of its own
+        if (user.isExternal()) {
+            return new NavigationDto(List.of(), List.of(), companyItems, settingItems);
+        }
+
+        final List<NavigationItemDto> favoriteItems = navFavoritesGroup(request, settings, user);
+        final List<NavigationItemDto> basicItems = navBasicGroup(request, settings, user);
 
         return new NavigationDto(favoriteItems, basicItems, companyItems, settingItems);
     }

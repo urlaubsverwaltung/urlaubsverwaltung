@@ -92,6 +92,11 @@
                     <span th:text="#{persons.inactive}"></span>
                   </a>
                 </li>
+                <li th:if="${showExternalPersons}">
+                  <a th:href="@{/web/person/external}">
+                    <span th:text="#{persons.external}"></span>
+                  </a>
+                </li>
               </ul>
             </nav>
           </div>

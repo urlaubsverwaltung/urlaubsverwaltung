@@ -152,11 +152,11 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     @Override
     @Transactional
     public void syncPerson(Person person, LocalDate createFrom, LocalDate cancelFrom, LocalDate changedUntil) {
-        syncIfActive(person, createFrom, cancelFrom, changedUntil);
+        syncIfTakingPart(person, createFrom, cancelFrom, changedUntil);
     }
 
-    private void syncIfActive(Person person, LocalDate createFrom, LocalDate cancelFrom, LocalDate changedUntil) {
-        if (person.isActive()) {
+    private void syncIfTakingPart(Person person, LocalDate createFrom, LocalDate cancelFrom, LocalDate changedUntil) {
+        if (person.takesPartInAbsenceManagement()) {
             sync(typedEntries(), List.of(person), createFrom, cancelFrom, changedUntil, null, false);
         }
     }
@@ -180,7 +180,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
             companyClosureExceptionRepository.save(exception);
 
             final LocalDate today = LocalDate.now(clock);
-            syncIfActive(application.getPerson(), today, today, today);
+            syncIfTakingPart(application.getPerson(), today, today, today);
         }
     }
 

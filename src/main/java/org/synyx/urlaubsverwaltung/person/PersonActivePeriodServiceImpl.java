@@ -78,6 +78,14 @@ class PersonActivePeriodServiceImpl implements PersonActivePeriodService {
     }
 
     /**
+     * @param personId the ID of the person
+     * @return whether the person has an open active period
+     */
+    boolean hasOpenPeriod(PersonId personId) {
+        return repository.findByPersonIdAndValidToIsNull(personId.value()).isPresent();
+    }
+
+    /**
      * Closes the currently open active period of the given person.
      *
      * @param personId the ID of the person becoming inactive

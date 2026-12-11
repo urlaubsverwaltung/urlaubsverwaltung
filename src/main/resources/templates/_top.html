@@ -61,7 +61,7 @@
                 <svg th:ref="menu-person-icon" th:replace="~{icon/user-circle::svg(className='w-6 h-6')}"></svg>
               </a>
             </li>
-            <li>
+            <li th:if="${not userExternal}">
               <a
                 th:replace="~{::nav-popup-menu-link(href=@{/web/person/{userId}/notifications(userId=${userId})}, icon=~{::menu-notifications-icon}, text=#{nav.notifications.title})}"
               >

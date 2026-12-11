@@ -34,6 +34,8 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.synyx.urlaubsverwaltung.person.MailNotification.NOTIFICATION_EMAIL_APPLICATION_ALLOWED;
+import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.USER;
 
 @SpringBootTest
@@ -84,6 +86,58 @@ class PersonServiceIT extends SingleTenantTestContainersBase {
         final Person updatedPerson = personService.getPersonByID(personId).orElseThrow();
         assertThat(updatedPerson.getCreatedAt()).isEqualTo(createdAt);
         assertThat(updatedPerson.getEmail()).isEqualTo("new-mail@example.org");
+    }
+
+    @Test
+    void ensureExternalPersonsAreNeitherActiveNorInactiveButExternal() {
+
+        final Person employee = personService.create("employee", "Marlene", "Muster", "employee@example.org", List.of(NOTIFICATION_EMAIL_APPLICATION_ALLOWED), List.of(USER, OFFICE));
+        final Person formerEmployee = personService.create("former", "Fritz", "Muster", "former@example.org", List.of(), List.of());
+        final Person external = personService.create("external", "Erika", "Extern", "external@example.org", List.of(NOTIFICATION_EMAIL_APPLICATION_ALLOWED), List.of(USER, OFFICE));
+        personService.update(external.getIdAsPersonId(), PersonUpdate.ofExternal(true));
+        final Person formerExternal = personService.create("former-external", "Ernst", "Extern", "former-external@example.org", List.of(), List.of());
+        personService.update(formerExternal.getIdAsPersonId(), PersonUpdate.ofExternal(true));
+
+        final PersonPageRequest allPages = PersonPageRequest.of(0, 10);
+
+        assertThat(personService.getActivePersons()).containsExactly(employee);
+        assertThat(personService.getActivePersons(allPages, "").getContent()).containsExactly(employee);
+        assertThat(personService.getActivePersonsByRole(OFFICE)).containsExactly(employee);
+        assertThat(personService.getActivePersonsWithNotificationType(NOTIFICATION_EMAIL_APPLICATION_ALLOWED)).containsExactly(employee);
+        assertThat(personService.numberOfActivePersons()).isOne();
+        assertThat(personService.getInactivePersons()).containsExactly(formerEmployee);
+        assertThat(personService.getInactivePersons(allPages, "").getContent()).containsExactly(formerEmployee);
+        assertThat(personService.getExternalPersons(allPages, "").getContent()).containsExactlyInAnyOrder(external, formerExternal);
+        assertThat(personService.getExternalPersons(allPages, "erika").getContent()).containsExactly(external);
+    }
+
+    @Test
+    void ensurePersonLeavesAllDepartmentsWhenBecomingExternal() {
+
+        final Person person = personService.create("person", "Marlene", "Muster", "muster@example.org", List.of(), List.of(USER));
+        final Person colleague = personService.create("colleague", "Fritz", "Muster", "colleague@example.org", List.of(), List.of(USER));
+
+        final Department department = new Department();
+        department.setName("Buchhaltung");
+        department.setMembers(List.of(person, colleague));
+        department.setDepartmentHeads(List.of(person));
+        department.setSecondStageAuthorities(List.of(person));
+        final Department createdDepartment = departmentService.create(department);
+
+        personService.update(person.getIdAsPersonId(), PersonUpdate.ofExternal(true));
+
+        final Department updatedDepartment = departmentService.getDepartmentById(createdDepartment.getId()).orElseThrow();
+        assertThat(updatedDepartment.getMembers()).containsExactly(colleague);
+        assertThat(updatedDepartment.getDepartmentHeads()).isEmpty();
+        assertThat(updatedDepartment.getSecondStageAuthorities()).isEmpty();
+    }
+
+    @Test
+    void ensureNewPersonsAreInternal() {
+
+        final Person person = personService.create("user", "Marlene", "Muster", "muster@example.org");
+
+        assertThat(person.isExternal()).isFalse();
     }
 
     @Test
@@ -165,7 +219,7 @@ class PersonServiceIT extends SingleTenantTestContainersBase {
         assertThat(personRepository.existsById(personId)).isTrue();
         assertThat(personRepository.findByUsernameIgnoreCase("user").get().getPermissions()).containsExactly(USER);
         assertThat(personBasedataService.getBasedataByPersonId(personId).get().personId().value()).isEqualTo(personId);
-        assertThat(personRepository.findByPermissionsContainingAndNotificationsContainingOrderByFirstNameAscLastNameAsc(USER, MailNotification.NOTIFICATION_EMAIL_APPLICATION_ALLOWED)).hasSize(1);
+        assertThat(personRepository.findByPermissionsContainingAndNotificationsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER, MailNotification.NOTIFICATION_EMAIL_APPLICATION_ALLOWED)).hasSize(1);
         assertThat(personRepository.countByPermissionsContainingAndIdNotIn(USER, List.of(personId + 1))).isOne();
         assertThat(applicationService.getApplicationById(applicationWithId.getId())).hasValue(applicationWithId);
         assertThat(applicationCommentService.getCommentsByApplication(applicationWithCommentOfPersonWithId)).hasSize(1);
@@ -184,7 +238,7 @@ class PersonServiceIT extends SingleTenantTestContainersBase {
 
         assertThat(personRepository.existsById(personId)).isFalse();
         assertThat(personRepository.countByPermissionsContainingAndIdNotIn(USER, List.of(personId + 1))).isZero();
-        assertThat(personRepository.findByPermissionsContainingAndNotificationsContainingOrderByFirstNameAscLastNameAsc(USER, MailNotification.NOTIFICATION_EMAIL_APPLICATION_ALLOWED)).isEmpty();
+        assertThat(personRepository.findByPermissionsContainingAndNotificationsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER, MailNotification.NOTIFICATION_EMAIL_APPLICATION_ALLOWED)).isEmpty();
         assertThat(personBasedataService.getBasedataByPersonId(personId)).isEmpty();
         assertThat(applicationService.getApplicationById(applicationWithId.getId())).isEmpty();
         assertThat(applicationCommentService.getCommentsByApplication(applicationWithCommentOfPersonWithId).getFirst().person()).isNull();

@@ -195,6 +195,7 @@ public class PersonsViewController implements HasLaunchpad, HasPersonSearch {
         model.addAttribute("departments", departments);
         model.addAttribute("withoutDepartment", filterWithoutDepartment);
         model.addAttribute("showWithoutDepartmentFilter", isBossOrOffice && !departments.isEmpty());
+        model.addAttribute("showExternalPersons", isBossOrOffice);
         model.addAttribute("sortQuery", sortQuery);
 
         model.addAttribute("currentYear", currentYear);

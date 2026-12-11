@@ -708,6 +708,7 @@ class PersonsViewControllerTest {
 
             perform(get("/web/person"))
                 .andExpect(model().attribute("showWithoutDepartmentFilter", true))
+                .andExpect(model().attribute("showExternalPersons", true))
                 .andExpect(model().attribute("withoutDepartment", false));
         }
 
@@ -735,7 +736,8 @@ class PersonsViewControllerTest {
             when(departmentService.getManagedDepartmentsOfDepartmentHead(signedInUser)).thenReturn(List.of(department));
 
             perform(get("/web/person"))
-                .andExpect(model().attribute("showWithoutDepartmentFilter", false));
+                .andExpect(model().attribute("showWithoutDepartmentFilter", false))
+                .andExpect(model().attribute("showExternalPersons", false));
         }
     }
 

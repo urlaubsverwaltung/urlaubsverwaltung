@@ -55,6 +55,12 @@ public class Person extends AbstractTenantAwareEntity {
     @Column(nullable = false)
     private Instant createdAt;
 
+    /**
+     * An external person does not belong to the company and takes no part in absence management.
+     */
+    @Column(nullable = false)
+    private boolean external;
+
     @ElementCollection(fetch = EAGER)
     @Enumerated(STRING)
     @BatchSize(size = 500)
@@ -152,6 +158,14 @@ public class Person extends AbstractTenantAwareEntity {
         this.permissions = permissions == null ? new ArrayList<>() : new ArrayList<>(permissions);
     }
 
+    public boolean isExternal() {
+        return external;
+    }
+
+    public void setExternal(boolean external) {
+        this.external = external;
+    }
+
     public Collection<Role> getPermissions() {
         if (permissions == null) {
             return emptyList();
@@ -174,6 +188,13 @@ public class Person extends AbstractTenantAwareEntity {
 
     public boolean isInactive() {
         return !isActive();
+    }
+
+    /**
+     * @return whether the person takes part in absence management: is active and not external
+     */
+    public boolean takesPartInAbsenceManagement() {
+        return isActive() && !isExternal();
     }
 
     public boolean isPrivileged() {

@@ -9,6 +9,7 @@
       "lastName": "Müller",
       "email": "user@focus-shift.de",
       "active": true,
+      "external": false,
       "createdAt": "2020-01-01T00:00:00Z",
       "permissions": [
         "USER"
@@ -98,6 +99,7 @@
       "lastName": "Krüger",
       "email": "departmentHead@focus-shift.de",
       "active": true,
+      "external": false,
       "createdAt": "2020-01-01T00:00:00Z",
       "permissions": [
         "USER",
@@ -201,6 +203,7 @@
       "lastName": "Huber",
       "email": "secondStageAuthority@focus-shift.de",
       "active": true,
+      "external": false,
       "createdAt": "2020-01-01T00:00:00Z",
       "permissions": [
         "USER",
@@ -304,6 +307,7 @@
       "lastName": "Scherer",
       "email": "boss@focus-shift.de",
       "active": true,
+      "external": false,
       "createdAt": "2020-01-01T00:00:00Z",
       "permissions": [
         "USER",
@@ -394,6 +398,7 @@
       "lastName": "Muster",
       "email": "office@focus-shift.de",
       "active": true,
+      "external": false,
       "createdAt": "2020-01-01T00:00:00Z",
       "permissions": [
         "USER",
@@ -484,6 +489,7 @@
       "lastName": "Roth",
       "email": "admin@focus-shift.de",
       "active": true,
+      "external": false,
       "createdAt": "2020-01-01T00:00:00Z",
       "permissions": [
         "USER"
@@ -554,6 +560,7 @@
       "lastName": "Dampf",
       "email": "dampf@focus-shift.de",
       "active": true,
+      "external": false,
       "createdAt": "2020-01-01T00:00:00Z",
       "permissions": [
         "USER"
@@ -643,6 +650,7 @@
       "lastName": "Baier",
       "email": "baier@focus-shift.de",
       "active": true,
+      "external": false,
       "createdAt": "2020-01-01T00:00:00Z",
       "permissions": [
         "USER"
@@ -732,6 +740,7 @@
       "lastName": "Schneider",
       "email": "schneider@focus-shift.de",
       "active": true,
+      "external": false,
       "createdAt": "2020-01-01T00:00:00Z",
       "permissions": [
         "USER"
@@ -821,6 +830,7 @@
       "lastName": "Händel",
       "email": "haendel@focus-shift.de",
       "active": true,
+      "external": false,
       "createdAt": "2020-01-01T00:00:00Z",
       "permissions": [
         "USER"
@@ -910,6 +920,7 @@
       "lastName": "Schmidt",
       "email": "schmidt@focus-shift.de",
       "active": true,
+      "external": false,
       "createdAt": "2020-01-01T00:00:00Z",
       "permissions": [
         "USER"
@@ -999,6 +1010,7 @@
       "lastName": "Dieter",
       "email": "hdieter@focus-shift.de",
       "active": true,
+      "external": false,
       "createdAt": "2020-01-01T00:00:00Z",
       "permissions": [
         "USER"
@@ -1088,6 +1100,7 @@
       "lastName": "Aktiv",
       "email": "hdieter-active@focus-shift.de",
       "active": true,
+      "external": false,
       "createdAt": "2020-01-01T00:00:00Z",
       "permissions": [
         "USER"
@@ -1177,6 +1190,7 @@
       "lastName": "Inaktiv",
       "email": "hdieter-inactive@focus-shift.de",
       "active": true,
+      "external": false,
       "createdAt": "2020-01-01T00:00:00Z",
       "permissions": [
         "USER"

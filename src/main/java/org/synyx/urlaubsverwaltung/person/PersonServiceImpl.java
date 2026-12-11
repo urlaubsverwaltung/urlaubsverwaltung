@@ -14,6 +14,7 @@ import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeWriteService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.Year;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -146,6 +147,7 @@ class PersonServiceImpl implements PersonService {
 
         final Collection<Role> previousPermissions = List.copyOf(person.getPermissions());
         final boolean wasActive = person.isActive();
+        final boolean wasExternal = person.isExternal();
 
         personUpdate.personalData().ifPresent(personalData -> {
             if (!Objects.equals(person.getEmail(), personalData.email())) {
@@ -160,6 +162,7 @@ class PersonServiceImpl implements PersonService {
         personUpdate.emailVerification().ifPresent(emailVerification -> person.setEmailVerified(emailVerification.verified()));
         personUpdate.permissions().ifPresent(person::setPermissions);
         personUpdate.notifications().ifPresent(person::setNotifications);
+        personUpdate.external().ifPresent(person::setExternal);
 
         final Person updatedPerson = personRepository.save(person);
         LOG.info("Updated person: {}", updatedPerson);
@@ -171,6 +174,10 @@ class PersonServiceImpl implements PersonService {
         applicationEventPublisher.publishEvent(toPersonUpdateEvent(updatedPerson));
 
         publishPermissionsChangedEventIfNecessary(updatedPerson, previousPermissions);
+
+        if (wasExternal != updatedPerson.isExternal()) {
+            applicationEventPublisher.publishEvent(new PersonExternalChangedEvent(updatedPerson.getId(), updatedPerson.isExternal(), Instant.now(clock)));
+        }
 
         return updatedPerson;
     }
@@ -210,12 +217,12 @@ class PersonServiceImpl implements PersonService {
 
     @Override
     public List<Person> getActivePersons() {
-        return personRepository.findByPermissionsContainingOrderByFirstNameAscLastNameAsc(USER);
+        return personRepository.findByPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER);
     }
 
     @Override
     public List<Person> getInactivePersons() {
-        return personRepository.findByPermissionsNotContainingOrderByFirstNameAscLastNameAsc(USER);
+        return personRepository.findByPermissionsNotContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER);
     }
 
     @Override
@@ -230,7 +237,11 @@ class PersonServiceImpl implements PersonService {
 
     @Override
     public List<Person> getAllPersonsHavingAccountInYear(Year year) {
-        return personRepository.findAllWithAccountByYear(year.getValue());
+        // an external person still counts for the years in which they took part in absence management
+        final ZoneId zone = clock.getZone();
+        final Instant yearStart = year.atDay(1).atStartOfDay(zone).toInstant();
+        final Instant yearEnd = year.plusYears(1).atDay(1).atStartOfDay(zone).toInstant();
+        return personRepository.findAllWithAccountByYear(year.getValue(), yearStart, yearEnd);
     }
 
     @Override
@@ -240,17 +251,22 @@ class PersonServiceImpl implements PersonService {
 
     @Override
     public List<Person> getActivePersonsByRole(final Role role) {
-        return personRepository.findByPermissionsContainingAndPermissionsContainingOrderByFirstNameAscLastNameAsc(role, USER);
+        return personRepository.findByPermissionsContainingAndPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(role, USER);
     }
 
     @Override
     public List<Person> getActivePersonsWithNotificationType(final MailNotification notification) {
-        return personRepository.findByPermissionsContainingAndNotificationsContainingOrderByFirstNameAscLastNameAsc(USER, notification);
+        return personRepository.findByPermissionsContainingAndNotificationsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER, notification);
     }
 
     @Override
     public Page<Person> getInactivePersons(PersonPageable pageable, String query) {
         return personRepository.findByPermissionsNotContainingAndByNiceNameContainingIgnoreCase(USER, query, pageable.toPageable());
+    }
+
+    @Override
+    public Page<Person> getExternalPersons(PersonPageable pageable, String query) {
+        return personRepository.findByExternalTrueAndNiceNameContainingIgnoreCase(query, pageable.toPageable());
     }
 
     @Override
@@ -299,7 +315,7 @@ class PersonServiceImpl implements PersonService {
 
     @Override
     public int numberOfActivePersons() {
-        return personRepository.countByPermissionsContaining(USER);
+        return personRepository.countByPermissionsContainingAndExternalFalse(USER);
     }
 
     @Override

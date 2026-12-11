@@ -17,12 +17,15 @@ import org.synyx.urlaubsverwaltung.account.Account;
 import org.synyx.urlaubsverwaltung.account.AccountInteractionService;
 import org.synyx.urlaubsverwaltung.account.AccountService;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Year;
 import java.util.List;
 
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
+import static java.time.ZoneOffset.UTC;
+import static java.time.temporal.ChronoUnit.DAYS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.synyx.urlaubsverwaltung.person.MailNotification.NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
@@ -40,6 +43,8 @@ class PersonRepositoryIT extends SingleTenantTestContainersBase {
     @Autowired
     private AccountService accountService;
     @Autowired
+    private PersonActivePeriodRepository personActivePeriodRepository;
+    @Autowired
     private AccountInteractionService accountInteractionService;
     @Autowired
     private EntityManager entityManager;
@@ -53,7 +58,7 @@ class PersonRepositoryIT extends SingleTenantTestContainersBase {
         personService.create("peter", "Peter", "Muster", "peter@example.org", List.of(), List.of(USER, OFFICE));
         personService.create("bettina", "bettina", "Muster", "bettina@example.org", List.of(), List.of(USER));
 
-        final int countOfActivePersons = sut.countByPermissionsContaining(USER);
+        final int countOfActivePersons = sut.countByPermissionsContainingAndExternalFalse(USER);
         assertThat(countOfActivePersons).isEqualTo(2);
     }
 
@@ -77,7 +82,7 @@ class PersonRepositoryIT extends SingleTenantTestContainersBase {
         final Person peter = personService.create("peter", "Peter", "Muster", "peter@example.org", List.of(), List.of(OFFICE));
         personService.create("bettina", "bettina", "Muster", "bettina@example.org", List.of(), List.of(USER));
 
-        final List<Person> inactivePersons = sut.findByPermissionsNotContainingOrderByFirstNameAscLastNameAsc(USER);
+        final List<Person> inactivePersons = sut.findByPermissionsNotContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER);
         assertThat(inactivePersons).containsExactly(marlene, peter);
     }
 
@@ -88,7 +93,7 @@ class PersonRepositoryIT extends SingleTenantTestContainersBase {
         final Person peter = personService.create("peter", "Peter", "Muster", "peter@example.org", List.of(), List.of());
         final Person bettina = personService.create("bettina", "bettina", "Muster", "bettina@example.org", List.of(), List.of());
 
-        final List<Person> inactivePersons = sut.findByPermissionsNotContainingOrderByFirstNameAscLastNameAsc(USER);
+        final List<Person> inactivePersons = sut.findByPermissionsNotContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER);
         assertThat(inactivePersons).containsExactly(bettina, peter, xenia);
     }
 
@@ -99,7 +104,7 @@ class PersonRepositoryIT extends SingleTenantTestContainersBase {
         final Person bettina = personService.create("bettina", "bettina", "Muster", "bettina@example.org", List.of(), List.of(USER));
         final Person peter = personService.create("peter", "Peter", "Muster", "peter@example.org", List.of(), List.of(USER, OFFICE));
 
-        final List<Person> activePersons = sut.findByPermissionsContainingOrderByFirstNameAscLastNameAsc(USER);
+        final List<Person> activePersons = sut.findByPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER);
         assertThat(activePersons).containsExactly(bettina, peter);
     }
 
@@ -110,7 +115,7 @@ class PersonRepositoryIT extends SingleTenantTestContainersBase {
         final Person peter = personService.create("peter", "Peter", "Muster", "peter@example.org", List.of(), List.of(USER));
         final Person bettina = personService.create("bettina", "bettina", "Muster", "bettina@example.org", List.of(), List.of(USER));
 
-        final List<Person> personsWithUserRole = sut.findByPermissionsContainingOrderByFirstNameAscLastNameAsc(USER);
+        final List<Person> personsWithUserRole = sut.findByPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER);
         assertThat(personsWithUserRole).containsExactly(bettina, peter, xenia);
     }
 
@@ -121,7 +126,7 @@ class PersonRepositoryIT extends SingleTenantTestContainersBase {
         personService.create("bettina", "bettina", "Muster", "bettina@example.org", List.of(), List.of(USER));
         final Person peter = personService.create("peter", "Peter", "Muster", "peter@example.org", List.of(), List.of(USER, OFFICE));
 
-        final List<Person> personsWithOfficeRole = sut.findByPermissionsContainingAndPermissionsContainingOrderByFirstNameAscLastNameAsc(OFFICE, USER);
+        final List<Person> personsWithOfficeRole = sut.findByPermissionsContainingAndPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(OFFICE, USER);
         assertThat(personsWithOfficeRole).containsExactly(peter);
     }
 
@@ -132,7 +137,7 @@ class PersonRepositoryIT extends SingleTenantTestContainersBase {
         final Person peter = personService.create("peter", "Peter", "Muster", "peter@example.org", List.of(), List.of(USER, OFFICE));
         final Person bettina = personService.create("bettina", "bettina", "Muster", "bettina@example.org", List.of(), List.of(USER, OFFICE));
 
-        final List<Person> personsWithOfficeRole = sut.findByPermissionsContainingAndPermissionsContainingOrderByFirstNameAscLastNameAsc(OFFICE, USER);
+        final List<Person> personsWithOfficeRole = sut.findByPermissionsContainingAndPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(OFFICE, USER);
         assertThat(personsWithOfficeRole).containsExactly(bettina, peter, xenia);
     }
 
@@ -143,7 +148,7 @@ class PersonRepositoryIT extends SingleTenantTestContainersBase {
         personService.create("bettina", "bettina", "Muster", "bettina@example.org", List.of(), List.of(USER));
         final Person peter = personService.create("peter", "Peter", "Muster", "peter@example.org", List.of(NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED), List.of(USER, OFFICE));
 
-        final List<Person> personsWithNotification = sut.findByPermissionsContainingAndNotificationsContainingOrderByFirstNameAscLastNameAsc(USER, NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED);
+        final List<Person> personsWithNotification = sut.findByPermissionsContainingAndNotificationsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER, NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED);
         assertThat(personsWithNotification).containsExactly(peter);
     }
 
@@ -154,7 +159,7 @@ class PersonRepositoryIT extends SingleTenantTestContainersBase {
         final Person peter = personService.create("peter", "Peter", "Muster", "peter@example.org", List.of(NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED), List.of(USER));
         final Person bettina = personService.create("bettina", "bettina", "Muster", "bettina@example.org", List.of(NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED), List.of(USER));
 
-        final List<Person> personsWithNotification = sut.findByPermissionsContainingAndNotificationsContainingOrderByFirstNameAscLastNameAsc(USER, NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED);
+        final List<Person> personsWithNotification = sut.findByPermissionsContainingAndNotificationsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER, NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED);
         assertThat(personsWithNotification).containsExactly(bettina, peter, xenia);
     }
 
@@ -284,8 +289,31 @@ class PersonRepositoryIT extends SingleTenantTestContainersBase {
         previousYearAccount.setValidTo(LocalDate.of(currentYear.minusYears(1).getValue(), DECEMBER, 31));
         accountService.save(previousYearAccount);
 
-        assertThat(sut.findAllWithAccountByYear(currentYear.getValue())).hasSize(3);
-        assertThat(sut.findAllWithAccountByYear(currentYear.minusYears(1).getValue())).hasSize(1);
+        final Person external = personService.create("erika", "Erika", "Extern", "erika@example.org", List.of(), List.of(USER));
+        final Account externalPreviousYearAccount = new Account();
+        externalPreviousYearAccount.setPerson(external);
+        externalPreviousYearAccount.setValidFrom(LocalDate.of(currentYear.minusYears(1).getValue(), JANUARY, 1));
+        externalPreviousYearAccount.setValidTo(LocalDate.of(currentYear.minusYears(1).getValue(), DECEMBER, 31));
+        accountService.save(externalPreviousYearAccount);
+        personService.update(external.getIdAsPersonId(), PersonUpdate.ofExternal(true));
+
+        // the external person took part in absence management in the previous year only
+        personActivePeriodRepository.deleteAll(personActivePeriodRepository.findAllByPersonIdOrderByValidFromAsc(external.getId()));
+        final PersonActivePeriodEntity previousYearPeriod = new PersonActivePeriodEntity();
+        previousYearPeriod.setPersonId(external.getId());
+        previousYearPeriod.setValidFrom(yearStart(currentYear.minusYears(1)));
+        previousYearPeriod.setValidTo(yearStart(currentYear.minusYears(1)).plus(30, DAYS));
+        personActivePeriodRepository.save(previousYearPeriod);
+
+        assertThat(sut.findAllWithAccountByYear(currentYear.getValue(), yearStart(currentYear), yearStart(currentYear.plusYears(1))))
+            .hasSize(3)
+            .doesNotContain(external);
+        assertThat(sut.findAllWithAccountByYear(currentYear.minusYears(1).getValue(), yearStart(currentYear.minusYears(1)), yearStart(currentYear)))
+            .containsExactlyInAnyOrder(person, external);
+    }
+
+    private static Instant yearStart(Year year) {
+        return year.atDay(1).atStartOfDay(UTC).toInstant();
     }
 }
 

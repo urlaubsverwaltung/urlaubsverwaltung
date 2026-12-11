@@ -75,6 +75,8 @@ class PersonServiceImplTest {
     private ArgumentCaptor<PersonDeletedEvent> personDeletedEventArgumentCaptor;
     @Captor
     private ArgumentCaptor<PersonPermissionsChangedEvent> personPermissionsChangedEventArgumentCaptor;
+    @Captor
+    private ArgumentCaptor<PersonExternalChangedEvent> personExternalChangedEventArgumentCaptor;
 
     private final Clock clock = Clock.fixed(Instant.now(), UTC);
 
@@ -391,7 +393,9 @@ class PersonServiceImplTest {
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
         person.setId(1L);
 
-        when(personRepository.findAllWithAccountByYear(2025)).thenReturn(List.of(person));
+        final Instant yearStart = Instant.parse("2025-01-01T00:00:00Z");
+        final Instant yearEnd = Instant.parse("2026-01-01T00:00:00Z");
+        when(personRepository.findAllWithAccountByYear(2025, yearStart, yearEnd)).thenReturn(List.of(person));
 
         final List<Person> actual = sut.getAllPersonsHavingAccountInYear(Year.of(2025));
         assertThat(actual).containsExactly(person);
@@ -409,7 +413,7 @@ class PersonServiceImplTest {
         final Person office = new Person("muster", "Muster", "Marlene", "muster@example.org");
         office.setPermissions(asList(USER, BOSS, OFFICE));
 
-        when(personRepository.findByPermissionsContainingOrderByFirstNameAscLastNameAsc(USER)).thenReturn(List.of(user, boss, office));
+        when(personRepository.findByPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER)).thenReturn(List.of(user, boss, office));
 
         final List<Person> activePersons = sut.getActivePersons();
         assertThat(activePersons)
@@ -440,7 +444,7 @@ class PersonServiceImplTest {
         final Person user = new Person("muster", "Muster", "Marlene", "muster@example.org");
         user.setPermissions(List.of());
 
-        when(personRepository.findByPermissionsNotContainingOrderByFirstNameAscLastNameAsc(USER)).thenReturn(List.of(user));
+        when(personRepository.findByPermissionsNotContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER)).thenReturn(List.of(user));
 
         final List<Person> activePersons = sut.getInactivePersons();
         assertThat(activePersons)
@@ -471,7 +475,7 @@ class PersonServiceImplTest {
         final Person bossOffice = new Person("muster", "Muster", "Marlene", "muster@example.org");
         bossOffice.setPermissions(asList(USER, BOSS, OFFICE));
 
-        when(personRepository.findByPermissionsContainingAndPermissionsContainingOrderByFirstNameAscLastNameAsc(BOSS, USER)).thenReturn(asList(boss, bossOffice));
+        when(personRepository.findByPermissionsContainingAndPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(BOSS, USER)).thenReturn(asList(boss, bossOffice));
 
         final List<Person> filteredList = sut.getActivePersonsByRole(BOSS);
         assertThat(filteredList)
@@ -491,7 +495,7 @@ class PersonServiceImplTest {
         office.setPermissions(asList(USER, BOSS, OFFICE));
         office.setNotifications(asList(NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED, NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED));
 
-        when(personRepository.findByPermissionsContainingAndNotificationsContainingOrderByFirstNameAscLastNameAsc(USER, NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED)).thenReturn(List.of(boss, office));
+        when(personRepository.findByPermissionsContainingAndNotificationsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(USER, NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED)).thenReturn(List.of(boss, office));
 
         final List<Person> filteredList = sut.getActivePersonsWithNotificationType(NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED);
         assertThat(filteredList)
@@ -530,7 +534,7 @@ class PersonServiceImplTest {
     @Test
     void ensureCanAppointPersonAsOfficeUser() {
 
-        when(personRepository.findByPermissionsContainingAndPermissionsContainingOrderByFirstNameAscLastNameAsc(OFFICE, USER)).thenReturn(emptyList());
+        when(personRepository.findByPermissionsContainingAndPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(OFFICE, USER)).thenReturn(emptyList());
         when(personRepository.save(any())).then(returnsFirstArg());
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
@@ -548,7 +552,7 @@ class PersonServiceImplTest {
     @Test
     void ensureAppointPersonAsOfficeUserPublishesPermissionsChangedEvent() {
 
-        when(personRepository.findByPermissionsContainingAndPermissionsContainingOrderByFirstNameAscLastNameAsc(OFFICE, USER)).thenReturn(emptyList());
+        when(personRepository.findByPermissionsContainingAndPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(OFFICE, USER)).thenReturn(emptyList());
         when(personRepository.save(any())).then(returnsFirstArg());
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
@@ -572,7 +576,7 @@ class PersonServiceImplTest {
 
         final Person officePerson = new Person();
         officePerson.setPermissions(List.of(OFFICE));
-        when(personRepository.findByPermissionsContainingAndPermissionsContainingOrderByFirstNameAscLastNameAsc(OFFICE, USER)).thenReturn(List.of(officePerson));
+        when(personRepository.findByPermissionsContainingAndPermissionsContainingAndExternalFalseOrderByFirstNameAscLastNameAsc(OFFICE, USER)).thenReturn(List.of(officePerson));
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
         person.setId(1L);
@@ -635,6 +639,35 @@ class PersonServiceImplTest {
     }
 
     @Test
+    void ensurePersonExternalChangedEventIsFiredWhenPersonBecomesExternal() {
+
+        final Person person = createPerson("person", USER);
+        person.setId(1L);
+        when(personRepository.findById(1L)).thenReturn(Optional.of(person));
+        when(personRepository.save(person)).thenReturn(person);
+
+        sut.update(new PersonId(1L), PersonUpdate.ofExternal(true));
+
+        verify(applicationEventPublisher).publishEvent(personExternalChangedEventArgumentCaptor.capture());
+        assertThat(personExternalChangedEventArgumentCaptor.getValue())
+            .isEqualTo(new PersonExternalChangedEvent(1L, true, Instant.now(clock)));
+    }
+
+    @Test
+    void ensurePersonExternalChangedEventIsNotFiredWhenExternalStaysTheSame() {
+
+        final Person person = createPerson("person", USER);
+        person.setId(1L);
+        person.setExternal(true);
+        when(personRepository.findById(1L)).thenReturn(Optional.of(person));
+        when(personRepository.save(person)).thenReturn(person);
+
+        sut.update(new PersonId(1L), PersonUpdate.ofExternal(true));
+
+        verify(applicationEventPublisher, never()).publishEvent(any(PersonExternalChangedEvent.class));
+    }
+
+    @Test
     void ensurePersonDisabledEventIsNotFiredAfterPersonUpdateAndRoleUser() {
 
         final Person inactivePerson = createPerson("inactive person", USER);
@@ -683,7 +716,7 @@ class PersonServiceImplTest {
     @Test
     void numberOfActivePersons() {
 
-        when(personRepository.countByPermissionsContaining(USER)).thenReturn(2);
+        when(personRepository.countByPermissionsContainingAndExternalFalse(USER)).thenReturn(2);
 
         final int numberOfActivePersons = sut.numberOfActivePersons();
         assertThat(numberOfActivePersons).isEqualTo(2);
