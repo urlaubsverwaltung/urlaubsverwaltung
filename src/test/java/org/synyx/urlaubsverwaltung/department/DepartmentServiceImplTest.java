@@ -298,43 +298,6 @@ class DepartmentServiceImplTest {
         }
 
         @Test
-        void ensureGetMembersOfLedDepartmentsForBossWhoIsDepartmentHeadContainsOnlyTheMembersOfTheLedDepartment() {
-
-            final PersonId bossId = new PersonId(1L);
-            final Person boss = new Person();
-            boss.setId(bossId.value());
-            boss.setPermissions(List.of(USER, BOSS, DEPARTMENT_HEAD));
-
-            final PersonId memberOfLedDepartmentId = new PersonId(2L);
-            final Person memberOfLedDepartment = new Person();
-            memberOfLedDepartment.setId(memberOfLedDepartmentId.value());
-
-            final PersonId memberOfAnotherDepartmentId = new PersonId(3L);
-
-            final Year lastYear = Year.now(clock).minusYears(1);
-            final Instant joinedLastYear = lastYear.atDay(42).atStartOfDay().toInstant(UTC);
-
-            when(departmentMembershipService.getActiveMembershipsOfYear(lastYear))
-                .thenReturn(Map.of(
-                    bossId, List.of(
-                        new DepartmentMembership(bossId, 1L, DepartmentMembershipKind.DEPARTMENT_HEAD, joinedLastYear)
-                    ),
-                    memberOfLedDepartmentId, List.of(
-                        new DepartmentMembership(memberOfLedDepartmentId, 1L, DepartmentMembershipKind.MEMBER, joinedLastYear)
-                    ),
-                    memberOfAnotherDepartmentId, List.of(
-                        new DepartmentMembership(memberOfAnotherDepartmentId, 2L, DepartmentMembershipKind.MEMBER, joinedLastYear)
-                    )
-                ));
-
-            when(personService.getAllPersonsByIds(Set.of(memberOfLedDepartmentId)))
-                .thenReturn(List.of(memberOfLedDepartment));
-
-            final List<Person> actual = sut.getMembersOfLedDepartments(boss, lastYear);
-            assertThat(actual).containsExactly(memberOfLedDepartment);
-        }
-
-        @Test
         void ensureGetManagedMembersOfPersonYearIsEmptyWhenTheManagementMembershipHasEnded() {
 
             final PersonId departmentHeadId = new PersonId(1L);
@@ -729,6 +692,37 @@ class DepartmentServiceImplTest {
 
         final Page<Person> actual = sut.getManagedActiveMembersOfPerson(person, defaultPersonPageable(), "");
         assertThat(actual.getContent()).containsExactly(jane, max);
+    }
+
+    @Test
+    void ensureGetMembersOfLedDepartmentsForBossWhoIsDepartmentHeadContainsTodaysMembersOfTheLedDepartment() {
+
+        final PersonId bossId = new PersonId(1L);
+        final Person boss = new Person();
+        boss.setId(bossId.value());
+        boss.setPermissions(List.of(USER, BOSS, DEPARTMENT_HEAD));
+
+        final PersonId memberId = new PersonId(2L);
+        final Person member = new Person();
+        member.setId(memberId.value());
+        member.setPermissions(List.of(USER));
+
+        final PersonId inactiveMemberId = new PersonId(3L);
+        final Person inactiveMember = new Person();
+        inactiveMember.setId(inactiveMemberId.value());
+        inactiveMember.setPermissions(List.of());
+
+        final DepartmentMembership bossMembership = new DepartmentMembership(bossId, 1L, DepartmentMembershipKind.DEPARTMENT_HEAD, Instant.now(clock));
+        final DepartmentMembership memberMembership = new DepartmentMembership(memberId, 1L, DepartmentMembershipKind.MEMBER, Instant.now(clock));
+        final DepartmentMembership inactiveMemberMembership = new DepartmentMembership(inactiveMemberId, 1L, DepartmentMembershipKind.MEMBER, Instant.now(clock));
+        final DepartmentStaff staff = new DepartmentStaff(1L, List.of(memberMembership, inactiveMemberMembership), List.of(bossMembership), List.of());
+
+        when(departmentMembershipService.getActiveMemberships(bossId)).thenReturn(List.of(bossMembership));
+        when(departmentMembershipService.getDepartmentStaff(Set.of(1L))).thenReturn(Map.of(1L, staff));
+        when(personService.getAllPersonsByIds(Set.of(memberId, inactiveMemberId))).thenReturn(List.of(member, inactiveMember));
+
+        final List<Person> actual = sut.getMembersOfLedDepartments(boss);
+        assertThat(actual).containsExactlyInAnyOrder(member, inactiveMember);
     }
 
     @Test

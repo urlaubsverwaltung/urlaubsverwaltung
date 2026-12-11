@@ -24,7 +24,6 @@ import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNotePermissionEvaluator
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
-import java.time.Year;
 import java.time.ZoneId;
 import java.util.Collection;
 import java.util.HashMap;
@@ -110,7 +109,7 @@ class ReportingPersonServiceImplTest {
         final Person departmentHead = person(1, USER, DEPARTMENT_HEAD);
         final Person member = person(2, USER);
         final Person joinedLater = person(3, USER);
-        when(departmentService.getMembersOfLedDepartments(departmentHead, Year.of(2026))).thenReturn(List.of(member, joinedLater));
+        when(departmentService.getMembersOfLedDepartments(departmentHead)).thenReturn(List.of(member, joinedLater));
         when(personActivePeriodService.getActivePeriodsOverlapping(any(), any(), any())).thenReturn(Map.of(
             member.getIdAsPersonId(), List.of(activeSince(member, "2020-01-01T00:00:00Z")),
             joinedLater.getIdAsPersonId(), List.of()
@@ -145,21 +144,6 @@ class ReportingPersonServiceImplTest {
 
         assertThat(persons).containsExactlyInAnyOrder(officeAndDepartmentHead, other);
         verifyNoInteractions(departmentService);
-    }
-
-    @Test
-    void secondStageAuthorityGetsManagedMembersOfEveryYearOfAPeriodAcrossTheTurnOfTheYear() {
-
-        final Person secondStageAuthority = person(1, USER, SECOND_STAGE_AUTHORITY);
-        final Person leftInDecember = person(2);
-        final Person joinedInJanuary = person(3, USER);
-        when(departmentService.getMembersOfLedDepartments(secondStageAuthority, Year.of(2025))).thenReturn(List.of(leftInDecember));
-        when(departmentService.getMembersOfLedDepartments(secondStageAuthority, Year.of(2026))).thenReturn(List.of(leftInDecember, joinedInJanuary));
-        givenActiveInPeriod(leftInDecember, joinedInJanuary);
-
-        final List<Person> persons = sut.getAbsenceReportingPersons(secondStageAuthority, period("2025-12-01", "2026-01-31"));
-
-        assertThat(persons).containsExactly(leftInDecember, joinedInJanuary);
     }
 
     @Test
@@ -209,7 +193,7 @@ class ReportingPersonServiceImplTest {
         final Person departmentHead = person(1, USER, DEPARTMENT_HEAD);
         final Person member = person(2, USER);
         when(sickNotePermissionEvaluator.isAllowedToViewSickNotesOfAllPersons(departmentHead)).thenReturn(false);
-        when(departmentService.getMembersOfLedDepartments(departmentHead, Year.of(2026))).thenReturn(List.of(member));
+        when(departmentService.getMembersOfLedDepartments(departmentHead)).thenReturn(List.of(member));
         givenActiveInPeriod(member);
 
         final List<Person> persons = sut.getSickNoteReportingPersons(departmentHead, period("2026-03-01", "2026-03-31"));

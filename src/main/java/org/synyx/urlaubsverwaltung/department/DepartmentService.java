@@ -187,14 +187,13 @@ public interface DepartmentService {
     List<Person> getManagedMembersOfPerson(Person person, Year year);
 
     /**
-     * Like {@link #getManagedMembersOfPerson(Person, Year)}, but only the members of the departments the given person
-     * leads as department head or second stage authority - also when the person is office or boss.
+     * Today's members of the departments the given person leads today as department head or second stage authority -
+     * also when the person is office or boss. Contains inactive members, too.
      *
      * @param person person to get the members of the led departments for
-     * @param year   to restrict the result set
-     * @return the members of the departments the person led in the given year and still leads
+     * @return today's members of the departments the person leads today
      */
-    List<Person> getMembersOfLedDepartments(Person person, Year year);
+    List<Person> getMembersOfLedDepartments(Person person);
 
     /**
      * Check the role of the given person and return a {@link Page} of all managed and active {@link Person}s for the

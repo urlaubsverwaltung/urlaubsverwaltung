@@ -82,6 +82,23 @@ class ReportingPersonServiceIT extends SingleTenantTestContainersBase {
             .doesNotContain(memberOfAnotherDepartment);
     }
 
+    @Test
+    void departmentHeadGetsTodaysMembersOfTheirDepartmentAlsoForAYearBeforeTheyJoined() {
+
+        final Person departmentHead = personService.create("head", "Department", "Head", "head@example.org", List.of(), List.of(USER, DEPARTMENT_HEAD));
+        final Person member = personService.create("member", "Member", "SinceToday", "member@example.org");
+
+        givenDepartment("Founded today", List.of(member), List.of(departmentHead));
+        givenActivePeriod(member, "2020-01-01T00:00:00Z", null);
+
+        final Year lastYear = Year.now().minusYears(1);
+        final DateRange period = new DateRange(lastYear.atDay(1), lastYear.atMonth(12).atEndOfMonth());
+
+        final List<Person> persons = sut.getAbsenceReportingPersons(departmentHead, period);
+
+        assertThat(persons).containsExactly(member);
+    }
+
     private void givenDepartment(String name, List<Person> members, List<Person> departmentHeads) {
         final Department department = new Department();
         department.setName(name);

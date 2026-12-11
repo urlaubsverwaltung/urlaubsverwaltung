@@ -78,16 +78,6 @@ class DepartmentServiceImpl implements DepartmentService {
 
     @Override
     public List<Person> getManagedMembersOfPerson(Person person, Year year) {
-        // office or boss is allowed to manage all other persons
-        return membersOfYear(person, year, person.hasRole(OFFICE) || person.hasRole(BOSS));
-    }
-
-    @Override
-    public List<Person> getMembersOfLedDepartments(Person person, Year year) {
-        return membersOfYear(person, year, false);
-    }
-
-    private List<Person> membersOfYear(Person person, Year year, boolean allDepartments) {
 
         final Map<PersonId, List<DepartmentMembership>> activeMembershipsOfYear = departmentMembershipService.getActiveMembershipsOfYear(year);
         final Set<DepartmentMembership> onlyMembers = extractCurrentMemberMemberships(activeMembershipsOfYear);
@@ -98,7 +88,8 @@ class DepartmentServiceImpl implements DepartmentService {
 
         final Set<PersonId> managedPersonIds;
 
-        if (allDepartments) {
+        if (person.hasRole(OFFICE) || person.hasRole(BOSS)) {
+            // office or boss is allowed to manage all other persons
             managedPersonIds = onlyMembers.stream().map(DepartmentMembership::personId).collect(toSet());
         } else {
             // otherwise we have to collect the departments the person led in the given year and still leads - somebody
@@ -136,6 +127,11 @@ class DepartmentServiceImpl implements DepartmentService {
     @Override
     public Page<Person> getManagedActiveMembersOfPerson(Person person, PersonPageable pageable, String query) {
         return managedMembersOfPerson(person, pageable, query, Person::isActive);
+    }
+
+    @Override
+    public List<Person> getMembersOfLedDepartments(Person person) {
+        return membershipsToPersons(getManagedMemberMembershipsOfPerson(person));
     }
 
     @Override

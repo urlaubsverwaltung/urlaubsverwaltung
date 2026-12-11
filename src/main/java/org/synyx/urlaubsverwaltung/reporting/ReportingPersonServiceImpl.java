@@ -17,12 +17,10 @@ import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNotePermissionEvaluator
 
 import java.time.Clock;
 import java.time.Instant;
-import java.time.Year;
 import java.time.ZoneId;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.stream.Stream;
 
 import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
 import static org.synyx.urlaubsverwaltung.person.Role.DEPARTMENT_HEAD;
@@ -54,13 +52,13 @@ class ReportingPersonServiceImpl implements ReportingPersonService {
 
     @Override
     public List<Person> getAbsenceReportingPersons(Person signedInUser, DateRange period) {
-        final List<Person> candidates = absenceReportingCandidates(signedInUser, period);
+        final List<Person> candidates = absenceReportingCandidates(signedInUser);
         return activeIn(candidates, period);
     }
 
     @Override
     public List<Person> getSickNoteReportingPersons(Person signedInUser, DateRange period) {
-        final List<Person> candidates = sickNoteReportingCandidates(signedInUser, period);
+        final List<Person> candidates = sickNoteReportingCandidates(signedInUser);
         return activeIn(candidates, period);
     }
 
@@ -101,45 +99,36 @@ class ReportingPersonServiceImpl implements ReportingPersonService {
         return person.getNiceName().toLowerCase(Locale.ROOT).contains(query.toLowerCase(Locale.ROOT));
     }
 
-    private List<Person> absenceReportingCandidates(Person signedInUser, DateRange period) {
+    private List<Person> absenceReportingCandidates(Person signedInUser) {
 
         if (signedInUser.hasAnyRole(OFFICE, BOSS)) {
             return personService.getAllPersons();
         }
 
-        return managedMembersIfAny(signedInUser, period);
+        return managedMembersIfAny(signedInUser);
     }
 
-    private List<Person> sickNoteReportingCandidates(Person signedInUser, DateRange period) {
+    private List<Person> sickNoteReportingCandidates(Person signedInUser) {
 
         if (sickNotePermissionEvaluator.isAllowedToViewSickNotesOfAllPersons(signedInUser)) {
             return personService.getAllPersons();
         }
 
-        return managedMembersIfAny(signedInUser, period);
+        return managedMembersIfAny(signedInUser);
     }
 
-    private List<Person> managedMembersIfAny(Person signedInUser, DateRange period) {
+    private List<Person> managedMembersIfAny(Person signedInUser) {
 
         if (signedInUser.hasAnyRole(DEPARTMENT_HEAD, SECOND_STAGE_AUTHORITY)) {
-            return managedMembers(signedInUser, period);
+            return managedMembers(signedInUser);
         }
 
         return List.of();
     }
 
-    private List<Person> managedMembers(Person signedInUser, DateRange period) {
-        return yearsOf(period)
-            .map(year -> departmentService.getMembersOfLedDepartments(signedInUser, year))
-            .flatMap(List::stream)
-            .distinct()
-            .toList();
-    }
-
-    private static Stream<Year> yearsOf(DateRange period) {
-        final Year firstYear = Year.from(period.startDate());
-        final Year lastYear = Year.from(period.endDate());
-        return Stream.iterate(firstYear, year -> !year.isAfter(lastYear), year -> year.plusYears(1));
+    private List<Person> managedMembers(Person signedInUser) {
+        // the members of today, also for a period in the past
+        return departmentService.getMembersOfLedDepartments(signedInUser);
     }
 
     private List<Person> activeIn(List<Person> candidates, DateRange period) {
