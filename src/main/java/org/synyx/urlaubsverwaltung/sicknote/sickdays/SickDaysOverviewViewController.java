@@ -146,11 +146,10 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
         }
 
         final PageImpl<SickDaysOverviewDto> statisticsPage = new PageImpl<>(sickDaysOverviewDtos, pageable, sickDaysStatisticsPage.getTotalElements());
-        final List<QueryParam> pageLinkParameters = new ArrayList<>(List.of(
-            new QueryParam("from", from),
-            new QueryParam("to", to),
-            new QueryParam(SEARCH_PARAM, query)
-        ));
+        final List<QueryParam> pageLinkParameters = new ArrayList<>();
+        pageLinkParameters.add(new QueryParam("from", from));
+        pageLinkParameters.add(new QueryParam("to", to));
+        pageLinkParameters.add(new QueryParam(SEARCH_PARAM, query));
         if (bem) {
             pageLinkParameters.add(new QueryParam("bem", "true"));
         }
@@ -158,7 +157,7 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
 
         model.addAttribute("statisticsPagination", new PaginationDto<>(statisticsPage, pageLinkPrefix, dataWebProperties.getPageable()));
         model.addAttribute("paginationPageNumbers", IntStream.range(0, sickDaysStatisticsPage.getTotalPages()).boxed().toList());
-        model.addAttribute("sortQuery", pageable.getSort().stream().map(order -> order.getProperty() + "," + order.getDirection()).collect(joining("&")));
+        model.addAttribute("sortQuery", pageable.getSort().stream().map(SickDaysOverviewViewController::sortQueryOf).collect(joining("&")));
 
         final HtmlSelectDto sortSelectDto = sortSelectDto(pageable.getSort());
         model.addAttribute("sortSelect", sortSelectDto);
@@ -203,6 +202,10 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
             return "sicknotes.daysOverview.bem.periodNotTheLastTwelveMonths";
         }
         return null;
+    }
+
+    private static String sortQueryOf(Sort.Order order) {
+        return order.getProperty() + "," + order.getDirection();
     }
 
     private static HtmlSelectDto sortSelectDto(Sort originalPersonSort) {

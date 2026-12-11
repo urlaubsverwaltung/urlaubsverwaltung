@@ -122,10 +122,11 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
         Model model, Locale locale
     ) {
         final FilterPeriod period = toFilterPeriod(from, to, locale);
-        final String pageLinkPrefix = buildPageLinkPrefix(pageable, List.of(
+        final List<QueryParam> pageLinkParameters = List.of(
             new QueryParam("from", period.getStartDateIsoValue()),
             new QueryParam("to", period.getEndDateIsoValue())
-        ));
+        );
+        final String pageLinkPrefix = buildPageLinkPrefix(pageable, pageLinkParameters);
 
         final HtmlSelectDto sortSelectDto = sortSelectDto(pageable.getSort());
         model.addAttribute("sortSelect", sortSelectDto);
@@ -161,7 +162,7 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
 
         model.addAttribute("statisticsPagination", statisticsPagination);
         model.addAttribute("paginationPageNumbers", IntStream.range(0, personsPage.getTotalPages()).boxed().toList());
-        model.addAttribute("sortQuery", pageable.getSort().stream().map(order -> order.getProperty() + "," + order.getDirection()).collect(joining("&")));
+        model.addAttribute("sortQuery", pageable.getSort().stream().map(ApplicationForLeaveStatisticsViewController::sortQueryOf).collect(joining("&")));
         model.addAttribute("period", period);
         model.addAttribute("from", period.startDate());
         model.addAttribute("to", period.endDate());
@@ -241,6 +242,10 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
         final LocalDate startDate = dateFormatAware.parse(startDateString, locale).orElse(firstDayOfYear);
         final LocalDate endDate = dateFormatAware.parse(endDateString, locale).orElseGet(() -> firstDayOfYear.with(lastDayOfYear()));
         return new FilterPeriod(startDate, endDate);
+    }
+
+    private static String sortQueryOf(Sort.Order order) {
+        return order.getProperty() + "," + order.getDirection();
     }
 
     private static HtmlSelectDto sortSelectDto(Sort originalPersonSort) {
