@@ -49,7 +49,8 @@ interface PersonRepository extends JpaRepository<Person, Long> {
     @Query("SELECT DISTINCT p FROM Person p " +
         "JOIN account a ON p.id = a.person.id " +
         "AND a.validFrom <= make_date(:year, 12, 31) " +
-        "AND a.validTo >= make_date(:year, 1, 1)")
+        "AND a.validTo >= make_date(:year, 1, 1) " +
+        "WHERE p.external = false")
     List<Person> findAllWithAccountByYear(int year);
 
     List<Person> findAllByIdIsInOrderByFirstNameAscLastNameAsc(Collection<Long> personIds);

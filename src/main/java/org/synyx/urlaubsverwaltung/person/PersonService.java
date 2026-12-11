@@ -132,6 +132,7 @@ public interface PersonService {
      *
      * <p>
      * Having an {@link Account} means that the {@link Person} should have been active at least one day in the given year.
+     * External persons are left out, see {@link Person#isExternal()}.
      *
      * @param year the year for which to find persons with an account
      * @return list of persons with an account in the specified year

@@ -156,7 +156,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     }
 
     private void syncIfActive(Person person, LocalDate createFrom, LocalDate cancelFrom, LocalDate changedUntil) {
-        if (person.isActive()) {
+        if (person.isActive() && !person.isExternal()) {
             sync(typedEntries(), List.of(person), createFrom, cancelFrom, changedUntil, null, false);
         }
     }

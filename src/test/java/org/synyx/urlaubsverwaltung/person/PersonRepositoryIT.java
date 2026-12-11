@@ -284,6 +284,9 @@ class PersonRepositoryIT extends SingleTenantTestContainersBase {
         previousYearAccount.setValidTo(LocalDate.of(currentYear.minusYears(1).getValue(), DECEMBER, 31));
         accountService.save(previousYearAccount);
 
+        final Person external = personService.create("erika", "Erika", "Extern", "erika@example.org", List.of(), List.of(USER));
+        personService.update(external.getIdAsPersonId(), PersonUpdate.ofExternal(true));
+
         assertThat(sut.findAllWithAccountByYear(currentYear.getValue())).hasSize(3);
         assertThat(sut.findAllWithAccountByYear(currentYear.minusYears(1).getValue())).hasSize(1);
     }
