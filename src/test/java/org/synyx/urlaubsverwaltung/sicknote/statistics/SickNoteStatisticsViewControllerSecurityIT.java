@@ -40,7 +40,7 @@ class SickNoteStatisticsViewControllerSecurityIT extends SingleTenantTestContain
     private PersonService personService;
 
     @ParameterizedTest
-    @ValueSource(strings = {"USER"})
+    @ValueSource(strings = {"USER", "APPLICATION_REPORT_VIEW"})
     void ensureNoAccessForRolesWithoutPermission(final String role) throws Exception {
 
         perform(get("/web/sicknote/statistics")
@@ -51,7 +51,7 @@ class SickNoteStatisticsViewControllerSecurityIT extends SingleTenantTestContain
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"OFFICE", "SICK_NOTE_VIEW", "DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "ABSENCE_REPORT_VIEW"})
+    @ValueSource(strings = {"OFFICE", "SICK_NOTE_VIEW", "DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "SICK_NOTE_REPORT_VIEW"})
     void ensureAccessForPermittedRoles(final String role) throws Exception {
 
         final Person person = new Person("user", "Reichenbach", "Marie", "person@example.org");

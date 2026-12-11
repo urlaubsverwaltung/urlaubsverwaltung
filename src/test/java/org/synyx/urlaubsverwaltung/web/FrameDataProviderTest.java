@@ -28,12 +28,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
+import static org.synyx.urlaubsverwaltung.person.Role.APPLICATION_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
 import static org.synyx.urlaubsverwaltung.person.Role.DEPARTMENT_HEAD;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.SECOND_STAGE_AUTHORITY;
-import static org.synyx.urlaubsverwaltung.person.Role.ABSENCE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_ADD;
+import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.USER;
 
@@ -317,12 +318,12 @@ class FrameDataProviderTest {
     }
 
     @Test
-    void postHandleNavigationAccessForAbsenceReporting() {
+    void postHandleNavigationAccessForApplicationReporting() {
         mockSettings(true, false, false, false);
 
         final Person person = new Person();
         person.setId(10L);
-        person.setPermissions(List.of(USER, ABSENCE_REPORT_VIEW));
+        person.setPermissions(List.of(USER, APPLICATION_REPORT_VIEW));
         person.setEmail("person@example.org");
         when(personService.getSignedInUser()).thenReturn(person);
 
@@ -334,7 +335,30 @@ class FrameDataProviderTest {
         assertThat(modelAndView.getModelMap().get("navigation"))
             .isInstanceOfSatisfying(NavigationDto.class, dto -> {
                 assertThat(dto.company()).containsExactly(
-                    companyApplicationsLink(),
+                    companyApplicationsLink()
+                );
+                assertThat(dto.settings()).isEmpty();
+            });
+    }
+
+    @Test
+    void postHandleNavigationAccessForSickNoteReporting() {
+        mockSettings(true, false, false, false);
+
+        final Person person = new Person();
+        person.setId(10L);
+        person.setPermissions(List.of(USER, SICK_NOTE_REPORT_VIEW));
+        person.setEmail("person@example.org");
+        when(personService.getSignedInUser()).thenReturn(person);
+
+        final ModelAndView modelAndView = new ModelAndView();
+        modelAndView.setViewName("someView");
+
+        sut.postHandle(new MockHttpServletRequest(), null, null, modelAndView);
+
+        assertThat(modelAndView.getModelMap().get("navigation"))
+            .isInstanceOfSatisfying(NavigationDto.class, dto -> {
+                assertThat(dto.company()).containsExactly(
                     companySickNoteLink()
                 );
                 assertThat(dto.settings()).isEmpty();

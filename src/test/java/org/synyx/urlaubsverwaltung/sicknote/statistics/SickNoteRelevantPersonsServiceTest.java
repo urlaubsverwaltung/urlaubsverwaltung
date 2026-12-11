@@ -22,7 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_VIEW;
-import static org.synyx.urlaubsverwaltung.person.Role.ABSENCE_REPORT_VIEW;
+import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.USER;
 
 @ExtendWith(MockitoExtension.class)
@@ -74,9 +74,9 @@ class SickNoteRelevantPersonsServiceTest {
     }
 
     @Test
-    void personWithAbsenceReportingGetsTheSickNoteReportingPersonsOfThePeriod() {
+    void personWithSickNoteReportingGetsTheSickNoteReportingPersonsOfThePeriod() {
 
-        final Person person = person(1L, USER, ABSENCE_REPORT_VIEW);
+        final Person person = person(1L, USER, SICK_NOTE_REPORT_VIEW);
 
         final Person leftInDecember = person(2L);
         when(reportingPersonService.getSickNoteReportingPersons(person, new DateRange(FROM, TO))).thenReturn(List.of(leftInDecember));

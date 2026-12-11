@@ -41,7 +41,7 @@ class ApplicationForLeaveExportViewControllerSecurityIT extends SingleTenantTest
     private ApplicationForLeaveExportService applicationForLeaveExportService;
 
     @ParameterizedTest
-    @ValueSource(strings = {"USER"})
+    @ValueSource(strings = {"USER", "SICK_NOTE_REPORT_VIEW"})
     void ensureNoDownloadForRolesWithoutPermission(final String role) throws Exception {
 
         // resolving the pageable argument reads the signed-in user before the authorization check
@@ -57,7 +57,7 @@ class ApplicationForLeaveExportViewControllerSecurityIT extends SingleTenantTest
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"OFFICE", "BOSS", "DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "ABSENCE_REPORT_VIEW"})
+    @ValueSource(strings = {"OFFICE", "BOSS", "DEPARTMENT_HEAD", "SECOND_STAGE_AUTHORITY", "APPLICATION_REPORT_VIEW"})
     void ensureDownloadForPermittedRoles(final String role) throws Exception {
 
         final Person person = new Person("user", "Reichenbach", "Marie", "person@example.org");

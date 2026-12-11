@@ -48,7 +48,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
 import static org.synyx.urlaubsverwaltung.person.Role.DEPARTMENT_HEAD;
-import static org.synyx.urlaubsverwaltung.person.Role.ABSENCE_REPORT_VIEW;
+import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.SECOND_STAGE_AUTHORITY;
 import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_VIEW;
@@ -245,14 +245,14 @@ class SickDaysStatisticsServiceTest {
     }
 
     @Test
-    void ensureCreatesSickNoteDetailedStatisticsWithAbsenceReporting() {
+    void ensureCreatesSickNoteDetailedStatisticsWithSickNoteReporting() {
 
         final LocalDate startDate = LocalDate.parse("2022-01-01");
         final LocalDate endDate = LocalDate.parse("2022-12-31");
 
         final Person reporter = new Person();
         reporter.setId(41L);
-        reporter.setPermissions(List.of(USER, ABSENCE_REPORT_VIEW));
+        reporter.setPermissions(List.of(USER, SICK_NOTE_REPORT_VIEW));
 
         final Person member = new Person();
         member.setId(42L);

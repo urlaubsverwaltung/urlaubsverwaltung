@@ -100,7 +100,7 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
         return personSearchUiFragmentSupplier;
     }
 
-    @PreAuthorize("hasAnyAuthority('OFFICE', 'SICK_NOTE_VIEW', 'DEPARTMENT_HEAD', 'SECOND_STAGE_AUTHORITY', 'ABSENCE_REPORT_VIEW')")
+    @PreAuthorize("hasAnyAuthority('OFFICE', 'SICK_NOTE_VIEW', 'DEPARTMENT_HEAD', 'SECOND_STAGE_AUTHORITY', 'SICK_NOTE_REPORT_VIEW')")
     @GetMapping("/sickdays")
     public String periodsSickNotes(
         @RequestParam(value = "from", defaultValue = "") String from,

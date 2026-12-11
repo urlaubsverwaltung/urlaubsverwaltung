@@ -22,7 +22,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.synyx.urlaubsverwaltung.person.Role.ABSENCE_REPORT_VIEW;
+import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.USER;
 
 /**
@@ -47,7 +47,7 @@ class SickDaysOverviewPersonLinksIT extends SingleTenantTestContainersBase {
     @Test
     void linksThePersonWhoseOverviewTheSignedInUserMayOpen() throws Exception {
 
-        final Person signedInUser = givenSignedInUserWithAbsenceReporting();
+        final Person signedInUser = givenSignedInUserWithSickNoteReporting();
         final Person listedPerson = givenListedPerson();
         when(reportingPersonService.getIdsOfPersonsWithOverview(signedInUser, List.of(listedPerson))).thenReturn(Set.of(2L));
 
@@ -59,7 +59,7 @@ class SickDaysOverviewPersonLinksIT extends SingleTenantTestContainersBase {
     @Test
     void showsThePersonWithoutLinkWhenTheSignedInUserMayNotOpenTheOverview() throws Exception {
 
-        final Person signedInUser = givenSignedInUserWithAbsenceReporting();
+        final Person signedInUser = givenSignedInUserWithSickNoteReporting();
         final Person listedPerson = givenListedPerson();
         when(reportingPersonService.getIdsOfPersonsWithOverview(signedInUser, List.of(listedPerson))).thenReturn(Set.of());
 
@@ -68,10 +68,10 @@ class SickDaysOverviewPersonLinksIT extends SingleTenantTestContainersBase {
         assertThat(html).doesNotContain(OVERVIEW_OF_LISTED_PERSON).contains("Marlene");
     }
 
-    private Person givenSignedInUserWithAbsenceReporting() {
+    private Person givenSignedInUserWithSickNoteReporting() {
         final Person signedInUser = new Person("reporting", "Reporting", "Rita", "reporting@example.org");
         signedInUser.setId(1L);
-        signedInUser.setPermissions(List.of(USER, ABSENCE_REPORT_VIEW));
+        signedInUser.setPermissions(List.of(USER, SICK_NOTE_REPORT_VIEW));
         when(personService.getSignedInUser()).thenReturn(signedInUser);
         return signedInUser;
     }
@@ -88,7 +88,7 @@ class SickDaysOverviewPersonLinksIT extends SingleTenantTestContainersBase {
     private String renderPage() throws Exception {
         return MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build()
             .perform(get("/web/sickdays")
-                .with(oidcLogin().authorities(new SimpleGrantedAuthority("USER"), new SimpleGrantedAuthority("ABSENCE_REPORT_VIEW"))))
+                .with(oidcLogin().authorities(new SimpleGrantedAuthority("USER"), new SimpleGrantedAuthority("SICK_NOTE_REPORT_VIEW"))))
             .andReturn()
             .getResponse()
             .getContentAsString();
