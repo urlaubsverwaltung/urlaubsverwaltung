@@ -13,6 +13,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
 import org.synyx.urlaubsverwaltung.person.PersonService;
+import org.synyx.urlaubsverwaltung.search.HasPersonSearch;
+import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
+import org.synyx.urlaubsverwaltung.search.PersonSuggestionUrlStrategy;
 import org.synyx.urlaubsverwaltung.web.html.PaginationDto;
 
 import static org.synyx.urlaubsverwaltung.security.SecurityRules.IS_BOSS_OR_OFFICE;
@@ -23,14 +26,27 @@ import static org.synyx.urlaubsverwaltung.web.html.PaginationPageLinkBuilder.bui
  */
 @Controller
 @RequestMapping("/web")
-public class PersonsExternalViewController implements HasLaunchpad {
+public class PersonsExternalViewController implements HasLaunchpad, HasPersonSearch {
 
     private final PersonService personService;
     private final DataWebProperties dataWebProperties;
+    private final PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier;
 
-    PersonsExternalViewController(PersonService personService, DataWebProperties dataWebProperties) {
+    PersonsExternalViewController(PersonService personService, DataWebProperties dataWebProperties,
+                                  PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier) {
         this.personService = personService;
         this.dataWebProperties = dataWebProperties;
+        this.personSearchUiFragmentSupplier = personSearchUiFragmentSupplier;
+    }
+
+    @Override
+    public PersonSuggestionUrlStrategy personSuggestionUrlStrategy() {
+        return (suggestion, context) -> "/web/person/%s".formatted(suggestion.getId());
+    }
+
+    @Override
+    public PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier() {
+        return personSearchUiFragmentSupplier;
     }
 
     @PreAuthorize(IS_BOSS_OR_OFFICE)
