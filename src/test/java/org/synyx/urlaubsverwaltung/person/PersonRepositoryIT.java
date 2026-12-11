@@ -17,12 +17,15 @@ import org.synyx.urlaubsverwaltung.account.Account;
 import org.synyx.urlaubsverwaltung.account.AccountInteractionService;
 import org.synyx.urlaubsverwaltung.account.AccountService;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Year;
 import java.util.List;
 
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
+import static java.time.ZoneOffset.UTC;
+import static java.time.temporal.ChronoUnit.DAYS;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.synyx.urlaubsverwaltung.person.MailNotification.NOTIFICATION_EMAIL_APPLICATION_MANAGEMENT_APPLIED;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
@@ -39,6 +42,8 @@ class PersonRepositoryIT extends SingleTenantTestContainersBase {
     private PersonService personService;
     @Autowired
     private AccountService accountService;
+    @Autowired
+    private PersonActivePeriodRepository personActivePeriodRepository;
     @Autowired
     private AccountInteractionService accountInteractionService;
     @Autowired
@@ -284,8 +289,31 @@ class PersonRepositoryIT extends SingleTenantTestContainersBase {
         previousYearAccount.setValidTo(LocalDate.of(currentYear.minusYears(1).getValue(), DECEMBER, 31));
         accountService.save(previousYearAccount);
 
-        assertThat(sut.findAllWithAccountByYear(currentYear.getValue())).hasSize(3);
-        assertThat(sut.findAllWithAccountByYear(currentYear.minusYears(1).getValue())).hasSize(1);
+        final Person external = personService.create("erika", "Erika", "Extern", "erika@example.org", List.of(), List.of(USER));
+        final Account externalPreviousYearAccount = new Account();
+        externalPreviousYearAccount.setPerson(external);
+        externalPreviousYearAccount.setValidFrom(LocalDate.of(currentYear.minusYears(1).getValue(), JANUARY, 1));
+        externalPreviousYearAccount.setValidTo(LocalDate.of(currentYear.minusYears(1).getValue(), DECEMBER, 31));
+        accountService.save(externalPreviousYearAccount);
+        personService.update(external.getIdAsPersonId(), PersonUpdate.ofExternal(true));
+
+        // the external person took part in absence management in the previous year only
+        personActivePeriodRepository.deleteAll(personActivePeriodRepository.findAllByPersonIdOrderByValidFromAsc(external.getId()));
+        final PersonActivePeriodEntity previousYearPeriod = new PersonActivePeriodEntity();
+        previousYearPeriod.setPersonId(external.getId());
+        previousYearPeriod.setValidFrom(yearStart(currentYear.minusYears(1)));
+        previousYearPeriod.setValidTo(yearStart(currentYear.minusYears(1)).plus(30, DAYS));
+        personActivePeriodRepository.save(previousYearPeriod);
+
+        assertThat(sut.findAllWithAccountByYear(currentYear.getValue(), yearStart(currentYear), yearStart(currentYear.plusYears(1))))
+            .hasSize(3)
+            .doesNotContain(external);
+        assertThat(sut.findAllWithAccountByYear(currentYear.minusYears(1).getValue(), yearStart(currentYear.minusYears(1)), yearStart(currentYear)))
+            .containsExactlyInAnyOrder(person, external);
+    }
+
+    private static Instant yearStart(Year year) {
+        return year.atDay(1).atStartOfDay(UTC).toInstant();
     }
 }
 

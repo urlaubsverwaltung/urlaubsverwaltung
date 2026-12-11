@@ -393,7 +393,9 @@ class PersonServiceImplTest {
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
         person.setId(1L);
 
-        when(personRepository.findAllWithAccountByYear(2025)).thenReturn(List.of(person));
+        final Instant yearStart = Instant.parse("2025-01-01T00:00:00Z");
+        final Instant yearEnd = Instant.parse("2026-01-01T00:00:00Z");
+        when(personRepository.findAllWithAccountByYear(2025, yearStart, yearEnd)).thenReturn(List.of(person));
 
         final List<Person> actual = sut.getAllPersonsHavingAccountInYear(Year.of(2025));
         assertThat(actual).containsExactly(person);

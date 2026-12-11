@@ -14,6 +14,7 @@ import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeWriteService;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.Year;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.HashSet;
@@ -236,7 +237,11 @@ class PersonServiceImpl implements PersonService {
 
     @Override
     public List<Person> getAllPersonsHavingAccountInYear(Year year) {
-        return personRepository.findAllWithAccountByYear(year.getValue());
+        // an external person still counts for the years in which they took part in absence management
+        final ZoneId zone = clock.getZone();
+        final Instant yearStart = year.atDay(1).atStartOfDay(zone).toInstant();
+        final Instant yearEnd = year.plusYears(1).atDay(1).atStartOfDay(zone).toInstant();
+        return personRepository.findAllWithAccountByYear(year.getValue(), yearStart, yearEnd);
     }
 
     @Override

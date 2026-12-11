@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.time.Instant;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -49,8 +50,11 @@ interface PersonRepository extends JpaRepository<Person, Long> {
     @Query("SELECT DISTINCT p FROM Person p " +
         "JOIN account a ON p.id = a.person.id " +
         "AND a.validFrom <= make_date(:year, 12, 31) " +
-        "AND a.validTo >= make_date(:year, 1, 1)")
-    List<Person> findAllWithAccountByYear(int year);
+        "AND a.validTo >= make_date(:year, 1, 1) " +
+        "WHERE p.external = false " +
+        "OR EXISTS (SELECT ap FROM person_active_period ap WHERE ap.personId = p.id " +
+        "AND ap.validFrom < :yearEnd AND (ap.validTo IS NULL OR ap.validTo > :yearStart))")
+    List<Person> findAllWithAccountByYear(int year, Instant yearStart, Instant yearEnd);
 
     List<Person> findAllByIdIsInOrderByFirstNameAscLastNameAsc(Collection<Long> personIds);
 }
