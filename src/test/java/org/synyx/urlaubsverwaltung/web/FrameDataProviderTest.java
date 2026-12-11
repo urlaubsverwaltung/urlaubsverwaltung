@@ -74,6 +74,7 @@ class FrameDataProviderTest {
 
         assertThat(modelAndView.getModelMap()).containsEntry("menuGravatarUrl", "https://gravatar.com/avatar/f651d5c5f6f68c5b13f2846da4ea544b");
         assertThat(modelAndView.getModelMap()).containsEntry("userId", 10L);
+        assertThat(modelAndView.getModelMap()).containsEntry("userExternal", false);
         assertThat(modelAndView.getModelMap()).containsEntry("userFirstName", "Marie");
         assertThat(modelAndView.getModelMap()).containsEntry("userLastName", "Reichenbach");
     }
@@ -357,6 +358,7 @@ class FrameDataProviderTest {
 
         sut.postHandle(new MockHttpServletRequest(), null, null, modelAndView);
 
+        assertThat(modelAndView.getModelMap()).containsEntry("userExternal", true);
         assertThat(modelAndView.getModelMap().get("navigation"))
             .isInstanceOfSatisfying(NavigationDto.class, dto -> {
                 assertThat(dto.favorites()).isEmpty();
