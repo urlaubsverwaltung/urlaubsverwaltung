@@ -251,6 +251,15 @@
                 </span>
               </label>
             </div>
+            <div class="uv-form__input-col">
+              <strong class="uv-form__label" th:text="#{person.form.permissions.roles.ABSENCE_REPORT_VIEW}"></strong>
+              <label>
+                <input type="checkbox" th:field="*{permissions}" value="ABSENCE_REPORT_VIEW" />
+                <span th:text="#{person.form.permissions.roles.ABSENCE_REPORT_VIEW.description(${person.niceName})}">
+                  darf Abwesenheiten und Krankheitstage aller Mitarbeitenden einsehen und als CSV exportieren
+                </span>
+              </label>
+            </div>
           </div>
         </div>
 

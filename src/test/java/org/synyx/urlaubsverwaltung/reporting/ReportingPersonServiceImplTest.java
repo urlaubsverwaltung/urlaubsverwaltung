@@ -31,16 +31,19 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.synyx.urlaubsverwaltung.person.Role.APPLICATION_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
 import static org.synyx.urlaubsverwaltung.person.Role.DEPARTMENT_HEAD;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.SECOND_STAGE_AUTHORITY;
+import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.USER;
 
@@ -101,6 +104,112 @@ class ReportingPersonServiceImplTest {
 
         assertThat(persons).containsExactlyInAnyOrder(boss, other);
         verifyNoInteractions(departmentService);
+    }
+
+    @Test
+    void personWithApplicationReportingGetsEveryPersonActiveInThePeriod() {
+
+        final Person reporter = person(1, USER, APPLICATION_REPORT_VIEW);
+        final Person leaver = person(2);
+        when(personService.getAllPersons()).thenReturn(List.of(reporter, leaver));
+        givenActiveInPeriod(reporter, leaver);
+
+        final List<Person> persons = sut.getAbsenceReportingPersons(reporter, period("2026-03-01", "2026-03-31"));
+
+        assertThat(persons).containsExactlyInAnyOrder(reporter, leaver);
+        verifyNoInteractions(departmentService);
+    }
+
+    @Test
+    void departmentHeadWithApplicationReportingGetsEveryPersonNotOnlyTheManagedMembers() {
+
+        final Person departmentHead = person(1, USER, DEPARTMENT_HEAD, APPLICATION_REPORT_VIEW);
+        final Person member = person(2, USER);
+        final Person otherDepartment = person(3, USER);
+        when(personService.getAllPersons()).thenReturn(List.of(departmentHead, member, otherDepartment));
+        givenActiveInPeriod(departmentHead, member, otherDepartment);
+
+        final List<Person> persons = sut.getAbsenceReportingPersons(departmentHead, period("2026-03-01", "2026-03-31"));
+
+        assertThat(persons).containsExactlyInAnyOrder(departmentHead, member, otherDepartment);
+        verifyNoInteractions(departmentService);
+    }
+
+    @Test
+    void personWithSickNoteReportingGetsEveryPersonActiveInThePeriodForSickNotes() {
+
+        final Person reporter = person(1, USER, SICK_NOTE_REPORT_VIEW);
+        final Person leaver = person(2);
+        when(personService.getAllPersons()).thenReturn(List.of(reporter, leaver));
+        givenActiveInPeriod(reporter, leaver);
+
+        final List<Person> persons = sut.getSickNoteReportingPersons(reporter, period("2026-03-01", "2026-03-31"));
+
+        assertThat(persons).containsExactlyInAnyOrder(reporter, leaver);
+    }
+
+    @Test
+    void departmentHeadWithSickNoteReportingGetsEveryPersonForSickNotes() {
+
+        final Person departmentHead = person(1, USER, DEPARTMENT_HEAD, SICK_NOTE_REPORT_VIEW);
+        final Person otherDepartment = person(2, USER);
+        when(personService.getAllPersons()).thenReturn(List.of(departmentHead, otherDepartment));
+        givenActiveInPeriod(departmentHead, otherDepartment);
+
+        final List<Person> persons = sut.getSickNoteReportingPersons(departmentHead, period("2026-03-01", "2026-03-31"));
+
+        assertThat(persons).containsExactlyInAnyOrder(departmentHead, otherDepartment);
+        verifyNoInteractions(departmentService);
+    }
+
+    @Test
+    void personWithApplicationReportingGetsNobodyForSickNotes() {
+
+        final Person reporter = person(1, USER, APPLICATION_REPORT_VIEW);
+
+        final List<Person> persons = sut.getSickNoteReportingPersons(reporter, period("2026-03-01", "2026-03-31"));
+
+        assertThat(persons).isEmpty();
+        verifyNoInteractions(personService, departmentService, personActivePeriodService);
+    }
+
+    @Test
+    void personWithSickNoteReportingGetsNobodyForAbsences() {
+
+        final Person reporter = person(1, USER, SICK_NOTE_REPORT_VIEW);
+
+        final List<Person> persons = sut.getAbsenceReportingPersons(reporter, period("2026-03-01", "2026-03-31"));
+
+        assertThat(persons).isEmpty();
+        verifyNoInteractions(personService, departmentService, personActivePeriodService);
+    }
+
+    @Test
+    void departmentHeadWithSickNoteReportingGetsOnlyTheManagedMembersForAbsences() {
+
+        final Person departmentHead = person(1, USER, DEPARTMENT_HEAD, SICK_NOTE_REPORT_VIEW);
+        final Person member = person(2, USER);
+        when(departmentService.getMembersOfLedDepartments(departmentHead)).thenReturn(List.of(member));
+        givenActiveInPeriod(member);
+
+        final List<Person> persons = sut.getAbsenceReportingPersons(departmentHead, period("2026-03-01", "2026-03-31"));
+
+        assertThat(persons).containsExactly(member);
+        verifyNoInteractions(personService);
+    }
+
+    @Test
+    void departmentHeadWithApplicationReportingGetsOnlyTheManagedMembersForSickNotes() {
+
+        final Person departmentHead = person(1, USER, DEPARTMENT_HEAD, APPLICATION_REPORT_VIEW);
+        final Person member = person(2, USER);
+        when(departmentService.getMembersOfLedDepartments(departmentHead)).thenReturn(List.of(member));
+        givenActiveInPeriod(member);
+
+        final List<Person> persons = sut.getSickNoteReportingPersons(departmentHead, period("2026-03-01", "2026-03-31"));
+
+        assertThat(persons).containsExactly(member);
+        verifyNoInteractions(personService);
     }
 
     @Test
@@ -265,6 +374,56 @@ class ReportingPersonServiceImplTest {
         } finally {
             Locale.setDefault(defaultLocale);
         }
+    }
+
+    @Test
+    void personWithApplicationReportingMayOpenOnlyTheOverviewOfPersonsWhoseDataTheyMayAccess() {
+
+        final Person signedInUser = person(1, USER, APPLICATION_REPORT_VIEW);
+        final Person accessible = person(2, USER);
+        final Person notAccessible = person(3, USER);
+        when(departmentService.isSignedInUserAllowedToAccessPersonData(signedInUser, signedInUser)).thenReturn(true);
+        when(departmentService.isSignedInUserAllowedToAccessPersonData(signedInUser, accessible)).thenReturn(true);
+        when(departmentService.isSignedInUserAllowedToAccessPersonData(signedInUser, notAccessible)).thenReturn(false);
+
+        final Set<Long> ids = sut.getIdsOfPersonsWithOverview(signedInUser, List.of(signedInUser, accessible, notAccessible));
+
+        assertThat(ids).containsExactlyInAnyOrder(1L, 2L);
+    }
+
+    @Test
+    void personWithSickNoteReportingMayOpenOnlyTheOverviewOfPersonsWhoseDataTheyMayAccess() {
+
+        final Person signedInUser = person(1, USER, SICK_NOTE_REPORT_VIEW);
+        final Person notAccessible = person(2, USER);
+        when(departmentService.isSignedInUserAllowedToAccessPersonData(signedInUser, signedInUser)).thenReturn(true);
+        when(departmentService.isSignedInUserAllowedToAccessPersonData(signedInUser, notAccessible)).thenReturn(false);
+
+        final Set<Long> ids = sut.getIdsOfPersonsWithOverview(signedInUser, List.of(signedInUser, notAccessible));
+
+        assertThat(ids).containsExactly(1L);
+    }
+
+    @Test
+    void officeWithReportingMayOpenTheOverviewOfEveryReportingPerson() {
+
+        final Person office = person(1, USER, OFFICE, APPLICATION_REPORT_VIEW, SICK_NOTE_REPORT_VIEW);
+
+        final Set<Long> ids = sut.getIdsOfPersonsWithOverview(office, List.of(office, person(2, USER), person(3, USER)));
+
+        assertThat(ids).containsExactlyInAnyOrder(1L, 2L, 3L);
+        verifyNoInteractions(departmentService);
+    }
+
+    @Test
+    void departmentHeadWithoutReportingMayOpenTheOverviewOfEveryReportingPerson() {
+
+        final Person departmentHead = person(1, USER, DEPARTMENT_HEAD);
+
+        final Set<Long> ids = sut.getIdsOfPersonsWithOverview(departmentHead, List.of(person(2, USER), person(3, USER)));
+
+        assertThat(ids).containsExactlyInAnyOrder(2L, 3L);
+        verifyNoInteractions(departmentService);
     }
 
     private void givenActiveInPeriod(Person... persons) {

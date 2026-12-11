@@ -114,6 +114,50 @@ class PersonServiceExtensionImplTest {
     }
 
     @Test
+    void updateKeepsPermissionsUnknownToExtensions() {
+
+        final Person storedPerson = anyPerson();
+        storedPerson.setPermissions(Set.of(Role.USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW));
+        when(personService.getPersonByID(1L)).thenReturn(Optional.of(storedPerson));
+        when(personService.update(any(), any())).thenReturn(storedPerson);
+
+        final PersonDTO updatedPersonDTO = sut.update(anyPersonDTO(1L));
+
+        verify(personService).update(new PersonId(1L), PersonUpdate
+            .ofPersonalData("muster", "Marlene", "Muster", "muster@example.org")
+            .withPermissions(Set.of(Role.USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW))
+            .withNotifications(Set.of(MailNotification.NOTIFICATION_EMAIL_APPLICATION_ALLOWED)));
+        assertThat(updatedPersonDTO.permissions()).containsOnly(RoleDTO.USER);
+    }
+
+    @Test
+    void updateDeactivatingPersonRemovesPermissionsUnknownToExtensions() {
+
+        final Person storedPerson = anyPerson();
+        storedPerson.setPermissions(Set.of(Role.USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW));
+        when(personService.getPersonByID(1L)).thenReturn(Optional.of(storedPerson));
+        when(personService.update(any(), any())).thenReturn(storedPerson);
+
+        final PersonDTO deactivated = PersonDTO.builder()
+            .id(1L)
+            .username("muster")
+            .lastName("Muster")
+            .firstName("Marlene")
+            .email("muster@example.org")
+            .enabled(false)
+            .permissions(Set.of(RoleDTO.USER))
+            .notifications(Set.of(MailNotificationDTO.NOTIFICATION_EMAIL_APPLICATION_ALLOWED))
+            .build();
+
+        sut.update(deactivated);
+
+        verify(personService).update(new PersonId(1L), PersonUpdate
+            .ofPersonalData("muster", "Marlene", "Muster", "muster@example.org")
+            .withPermissions(Set.of())
+            .withNotifications(Set.of(MailNotification.NOTIFICATION_EMAIL_APPLICATION_ALLOWED)));
+    }
+
+    @Test
     void deleteHappyPath() {
 
         sut.delete(anyPersonDTO(1L), 42L);

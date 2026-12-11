@@ -18,14 +18,19 @@ import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNotePermissionEvaluator
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneId;
+import java.util.Collection;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
+import static java.util.stream.Collectors.toSet;
+import static org.synyx.urlaubsverwaltung.person.Role.APPLICATION_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
 import static org.synyx.urlaubsverwaltung.person.Role.DEPARTMENT_HEAD;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.SECOND_STAGE_AUTHORITY;
+import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_REPORT_VIEW;
 
 @Service
 class ReportingPersonServiceImpl implements ReportingPersonService {
@@ -74,6 +79,20 @@ class ReportingPersonServiceImpl implements ReportingPersonService {
         return toPage(persons, pageable, query);
     }
 
+    @Override
+    public Set<Long> getIdsOfPersonsWithOverview(Person signedInUser, Collection<Person> reportingPersons) {
+
+        // only the reporting permissions list persons whose data the user may not access otherwise, see the candidates below
+        if (signedInUser.hasAnyRole(OFFICE, BOSS) || !signedInUser.hasAnyRole(APPLICATION_REPORT_VIEW, SICK_NOTE_REPORT_VIEW)) {
+            return reportingPersons.stream().map(Person::getId).collect(toSet());
+        }
+
+        return reportingPersons.stream()
+            .filter(person -> departmentService.isSignedInUserAllowedToAccessPersonData(signedInUser, person))
+            .map(Person::getId)
+            .collect(toSet());
+    }
+
     private static Page<Person> toPage(List<Person> persons, PersonPageable personPageable, String query) {
 
         // the sort of the pageable breaks ties on the requested name by the other name
@@ -101,7 +120,7 @@ class ReportingPersonServiceImpl implements ReportingPersonService {
 
     private List<Person> absenceReportingCandidates(Person signedInUser) {
 
-        if (signedInUser.hasAnyRole(OFFICE, BOSS)) {
+        if (signedInUser.hasAnyRole(OFFICE, BOSS, APPLICATION_REPORT_VIEW)) {
             return personService.getAllPersons();
         }
 
@@ -110,7 +129,7 @@ class ReportingPersonServiceImpl implements ReportingPersonService {
 
     private List<Person> sickNoteReportingCandidates(Person signedInUser) {
 
-        if (sickNotePermissionEvaluator.isAllowedToViewSickNotesOfAllPersons(signedInUser)) {
+        if (signedInUser.hasRole(SICK_NOTE_REPORT_VIEW) || sickNotePermissionEvaluator.isAllowedToViewSickNotesOfAllPersons(signedInUser)) {
             return personService.getAllPersons();
         }
 

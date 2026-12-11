@@ -38,6 +38,10 @@ class PersonPermissionsMapperTest {
                 Role.APPLICATION_EDIT,
                 Role.APPLICATION_CANCEL,
                 Role.APPLICATION_CANCELLATION_REQUESTED
+            )),
+            arguments(PersonPermissionsRoleDto.ABSENCE_REPORT_VIEW, List.of(
+                Role.APPLICATION_REPORT_VIEW,
+                Role.SICK_NOTE_REPORT_VIEW
             ))
         );
     }
@@ -78,7 +82,9 @@ class PersonPermissionsMapperTest {
             arguments(Role.APPLICATION_ADD, List.of(PersonPermissionsRoleDto.APPLICATION_ADD_CANCEL_EDIT)),
             arguments(Role.APPLICATION_EDIT, List.of(PersonPermissionsRoleDto.APPLICATION_ADD_CANCEL_EDIT)),
             arguments(Role.APPLICATION_CANCEL, List.of(PersonPermissionsRoleDto.APPLICATION_ADD_CANCEL_EDIT)),
-            arguments(Role.APPLICATION_CANCELLATION_REQUESTED, List.of(PersonPermissionsRoleDto.APPLICATION_ADD_CANCEL_EDIT))
+            arguments(Role.APPLICATION_CANCELLATION_REQUESTED, List.of(PersonPermissionsRoleDto.APPLICATION_ADD_CANCEL_EDIT)),
+            arguments(Role.APPLICATION_REPORT_VIEW, List.of(PersonPermissionsRoleDto.ABSENCE_REPORT_VIEW)),
+            arguments(Role.SICK_NOTE_REPORT_VIEW, List.of(PersonPermissionsRoleDto.ABSENCE_REPORT_VIEW))
             );
     }
 

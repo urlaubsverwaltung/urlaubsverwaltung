@@ -1,5 +1,9 @@
 package org.synyx.urlaubsverwaltung.application.statistics;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -9,6 +13,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.data.autoconfigure.web.DataWebProperties;
 import org.springframework.context.MessageSource;
 import org.springframework.context.support.StaticMessageSource;
@@ -27,7 +32,9 @@ import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
 import org.synyx.urlaubsverwaltung.person.PersonService;
+import org.synyx.urlaubsverwaltung.person.Role;
 import org.synyx.urlaubsverwaltung.person.basedata.PersonBasedata;
+import org.synyx.urlaubsverwaltung.reporting.ReportingPersonService;
 import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
 import org.synyx.urlaubsverwaltung.search.PersonSuggestionUrlStrategy;
 import org.synyx.urlaubsverwaltung.search.SearchContext;
@@ -43,9 +50,11 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Set;
 import java.util.Locale;
 import java.util.Optional;
 
+import static ch.qos.logback.classic.Level.INFO;
 import static java.time.Month.AUGUST;
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
@@ -87,10 +96,15 @@ class ApplicationForLeaveStatisticsViewControllerTest {
     private DataWebProperties dataWebProperties;
     @Mock
     private MessageSource messageSource;
+    @Mock
+    private ReportingPersonService reportingPersonService;
 
     final DataWebProperties.Pageable pageableProperties = new DataWebProperties.Pageable();
 
     private static final Clock clock = Clock.systemUTC();
+
+    private Logger logger;
+    private ListAppender<ILoggingEvent> logs;
 
     @BeforeEach
     void setUp() {
@@ -98,9 +112,22 @@ class ApplicationForLeaveStatisticsViewControllerTest {
         pageableProperties.setPageParameter("page");
         lenient().when(dataWebProperties.getPageable()).thenReturn(pageableProperties);
 
-        sut = new ApplicationForLeaveStatisticsViewController(personService, applicationForLeaveStatisticsService,
+        sut = new ApplicationForLeaveStatisticsViewController(personService, reportingPersonService, applicationForLeaveStatisticsService,
             applicationForLeaveStatisticsCsvExportService, vacationTypeService, dateFormatAware, personSearchUiFragmentSupplier,
             dataWebProperties,  messageSource, clock);
+
+        logger = (Logger) LoggerFactory.getLogger(ApplicationForLeaveStatisticsViewController.class);
+        // because of global test logging level WARN
+        logger.setLevel(INFO);
+        logs = new ListAppender<>();
+        logs.start();
+        logger.addAppender(logs);
+    }
+
+    @AfterEach
+    void tearDown() {
+        logger.detachAppender(logs);
+        logger.setLevel(null);
     }
 
     @Nested
@@ -172,6 +199,31 @@ class ApplicationForLeaveStatisticsViewControllerTest {
             .andExpect(model().attributeExists("sortSelect"))
             .andExpect(model().attributeExists("statisticsPagination"))
             .andExpect(view().name("application/application-statistics"));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "USER, false",
+        "OFFICE, true",
+        "BOSS, true",
+        "DEPARTMENT_HEAD, true",
+        "SECOND_STAGE_AUTHORITY, true",
+        "APPLICATION_REPORT_VIEW, true"
+    })
+    void applicationForLeaveStatisticsOffersTheExportOfAbsencesOnlyToPersonsAllowedToDownloadIt(Role role, boolean canExportAbsences) throws Exception {
+
+        final Locale locale = JAPANESE;
+
+        final Person signedInUser = new Person();
+        signedInUser.setId(1L);
+        signedInUser.setPermissions(List.of(Role.USER, role));
+        when(personService.getSignedInUser()).thenReturn(signedInUser);
+
+        when(applicationForLeaveStatisticsService.getStatisticsSortedByPerson(eq(signedInUser), any(FilterPeriod.class), any(), eq("")))
+            .thenReturn(new PageImpl<>(List.of()));
+
+        perform(get(ME_STATS_URL).locale(locale))
+            .andExpect(model().attribute("canExportAbsences", canExportAbsences));
     }
 
     @ParameterizedTest
@@ -317,6 +369,24 @@ class ApplicationForLeaveStatisticsViewControllerTest {
         assertThat(statistics).hasSize(1);
         assertThat(statistics.getFirst()).isInstanceOf(ApplicationForLeaveStatisticsDto.class);
         assertThat(statistics.getFirst().getFirstName()).isEqualTo("Max");
+    }
+
+    @Test
+    void applicationForLeaveStatisticsLinksOnlyThePersonsWhoseOverviewTheSignedInUserMayOpen() throws Exception {
+
+        final Person signedInUser = new Person("signed-in", "In", "Signed", "signed-in@example.org");
+        signedInUser.setId(1L);
+        when(personService.getSignedInUser()).thenReturn(signedInUser);
+
+        final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(2L);
+        final ApplicationForLeaveStatistics statistic = new ApplicationForLeaveStatistics(person, List.of());
+        when(applicationForLeaveStatisticsService.getStatisticsSortedByPerson(eq(signedInUser), any(FilterPeriod.class), any(), eq("")))
+            .thenReturn(new PageImpl<>(List.of(statistic)));
+        when(reportingPersonService.getIdsOfPersonsWithOverview(signedInUser, List.of(person))).thenReturn(Set.of(2L));
+
+        perform(get(ALL_STATS_URL))
+            .andExpect(model().attribute("personIdsWithOverview", Set.of(2L)));
     }
 
     @ParameterizedTest
@@ -542,6 +612,10 @@ class ApplicationForLeaveStatisticsViewControllerTest {
             .param("to", "01.08.2019"))
             .andExpect(status().isOk())
             .andExpect(content().string("csv-resource"));
+
+        assertThat(logs.list)
+            .extracting(ILoggingEvent::getFormattedMessage)
+            .containsExactly("CSV export \"application-statistics\" by person 1 for 2019-01-01..2019-08-01, 1 rows");
     }
 
     @ParameterizedTest

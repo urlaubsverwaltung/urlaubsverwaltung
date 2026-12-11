@@ -1,6 +1,7 @@
 package org.synyx.urlaubsverwaltung.application.export;
 
 import de.focus_shift.launchpad.api.HasLaunchpad;
+import org.slf4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.data.domain.Page;
@@ -32,14 +33,17 @@ import java.util.List;
 import java.util.Locale;
 
 import static java.lang.Integer.MAX_VALUE;
+import static java.lang.invoke.MethodHandles.lookup;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.temporal.TemporalAdjusters.lastDayOfYear;
+import static org.slf4j.LoggerFactory.getLogger;
 import static org.springframework.http.HttpStatus.OK;
-import static org.synyx.urlaubsverwaltung.security.SecurityRules.IS_PRIVILEGED_USER;
 
 @Controller
 @RequestMapping("/web/application")
 class ApplicationForLeaveExportViewController implements HasLaunchpad {
+
+    private static final Logger LOG = getLogger(lookup().lookupClass());
 
     private final PersonService personService;
     private final ApplicationForLeaveExportService applicationForLeaveExportService;
@@ -50,7 +54,8 @@ class ApplicationForLeaveExportViewController implements HasLaunchpad {
     @Autowired
     ApplicationForLeaveExportViewController(
         PersonService personService, ApplicationForLeaveExportService applicationForLeaveExportService,
-        ApplicationForLeaveCsvExportService applicationForLeaveCsvExportService, DateFormatAware dateFormatAware,
+        ApplicationForLeaveCsvExportService applicationForLeaveCsvExportService,
+        DateFormatAware dateFormatAware,
         Clock clock) {
 
         this.personService = personService;
@@ -60,7 +65,7 @@ class ApplicationForLeaveExportViewController implements HasLaunchpad {
         this.clock = clock;
     }
 
-    @PreAuthorize(IS_PRIVILEGED_USER)
+    @PreAuthorize("hasAnyAuthority('OFFICE', 'BOSS', 'DEPARTMENT_HEAD', 'SECOND_STAGE_AUTHORITY', 'APPLICATION_REPORT_VIEW')")
     @GetMapping(value = "/export")
     public ResponseEntity<ByteArrayResource> downloadCsvExport(
         @RequestParam(value = "from", defaultValue = "") String from,
@@ -86,6 +91,7 @@ class ApplicationForLeaveExportViewController implements HasLaunchpad {
         final Page<ApplicationForLeaveExport> exportPage = applicationForLeaveExportService.getAll(signedInUser, period.startDate(), period.endDate(), pageableSearchQuery);
         final List<ApplicationForLeaveExport> export = exportPage.getContent();
         final CSVFile csvFile = applicationForLeaveCsvExportService.generateCSV(period, locale, export);
+        LOG.info("CSV export \"absences\" by person {} for {}..{}, {} rows", signedInUser.getId(), period.startDate(), period.endDate(), export.size());
 
         final HttpHeaders headers = new HttpHeaders();
         headers.setContentType(new MediaType("text", "csv", UTF_8));

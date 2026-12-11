@@ -26,6 +26,7 @@ import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.Role;
 import org.springframework.security.access.AccessDeniedException;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.synyx.urlaubsverwaltung.reporting.ReportingPersonService;
 import org.synyx.urlaubsverwaltung.search.PageableSearchQuery;
 import org.synyx.urlaubsverwaltung.search.SearchContext;
 import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
@@ -48,6 +49,7 @@ import java.time.ZonedDateTime;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Stream;
 
 import static java.math.BigDecimal.ZERO;
@@ -86,6 +88,8 @@ class SickDaysOverviewViewControllerTest {
     @Mock
     private PersonService personService;
     @Mock
+    private ReportingPersonService reportingPersonService;
+    @Mock
     private DateFormatAware dateFormatAware;
     @Mock
     private PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier;
@@ -102,7 +106,7 @@ class SickDaysOverviewViewControllerTest {
         pageableProperties.setPageParameter("page");
         lenient().when(dataWebProperties.getPageable()).thenReturn(pageableProperties);
 
-        sut = new SickDaysOverviewViewController(sickDaysStatisticsService, personService, dateFormatAware,
+        sut = new SickDaysOverviewViewController(sickDaysStatisticsService, personService, reportingPersonService, dateFormatAware,
             personSearchUiFragmentSupplier, dataWebProperties, clock);
     }
 
@@ -218,6 +222,29 @@ class SickDaysOverviewViewControllerTest {
             .containsEntry("errorPeriod", "sicknotes.daysOverview.sickDays.error.periodTooLong");
 
         verifyNoInteractions(sickDaysStatisticsService);
+    }
+
+    @Test
+    void periodsSickNotesLinksOnlyThePersonsWhoseOverviewTheSignedInUserMayOpen() {
+
+        final Person signedInUser = new Person("signed-in", "In", "Signed", "signed-in@example.org");
+        signedInUser.setId(1L);
+        when(personService.getSignedInUser()).thenReturn(signedInUser);
+
+        final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(2L);
+        final SickDaysDetailedStatistics statistic = new SickDaysDetailedStatistics("42", person, List.of(), List.of());
+        when(sickDaysStatisticsService.getAll(any(), any(), any(), any())).thenReturn(new PageImpl<>(List.of(statistic)));
+        when(reportingPersonService.getIdsOfPersonsWithOverview(signedInUser, List.of(person))).thenReturn(Set.of(2L));
+
+        final MvcTestResult result = mockmvc().get()
+            .uri("/web/sickdays")
+            .exchange();
+
+        assertThat(result)
+            .hasStatusOk()
+            .model()
+            .containsEntry("personIdsWithOverview", Set.of(2L));
     }
 
     @ParameterizedTest

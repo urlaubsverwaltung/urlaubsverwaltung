@@ -21,10 +21,12 @@ import java.util.List;
 import java.util.Objects;
 
 import static org.synyx.urlaubsverwaltung.application.me.ApplicationsViewController.MY_APPLICATIONS_ANONYMOUS_PATH;
+import static org.synyx.urlaubsverwaltung.person.Role.APPLICATION_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
 import static org.synyx.urlaubsverwaltung.person.Role.DEPARTMENT_HEAD;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.SECOND_STAGE_AUTHORITY;
+import static org.synyx.urlaubsverwaltung.person.Role.SICK_NOTE_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.sicknote.me.SickNotesViewController.MY_SICKNOTES_ANONYMOUS_PATH;
 
 /**
@@ -188,7 +190,7 @@ public class FrameDataProvider implements DataProviderInterface {
             elements.add(new NavigationItemDto("company-companyclosure-link", companyClosure, "nav.company.company-closures", "calendar", companyClosureActive));
         }
 
-        final boolean canViewApplications = user.hasRole(OFFICE) || user.hasRole(BOSS) || user.hasRole(DEPARTMENT_HEAD) || user.hasRole(SECOND_STAGE_AUTHORITY);
+        final boolean canViewApplications = user.hasAnyRole(OFFICE, BOSS, DEPARTMENT_HEAD, SECOND_STAGE_AUTHORITY, APPLICATION_REPORT_VIEW);
         if (canViewApplications) {
 
             final String overview = "/web/application/statistics";
@@ -207,7 +209,7 @@ public class FrameDataProvider implements DataProviderInterface {
             )));
         }
 
-        final boolean canViewSickNotes = sickNotePermissionEvaluator.isAllowedToViewSickNotesOfOtherPersons(user);
+        final boolean canViewSickNotes = user.hasRole(SICK_NOTE_REPORT_VIEW) || sickNotePermissionEvaluator.isAllowedToViewSickNotesOfOtherPersons(user);
         if (canViewSickNotes) {
 
             final String sickdays = "/web/sickdays";
