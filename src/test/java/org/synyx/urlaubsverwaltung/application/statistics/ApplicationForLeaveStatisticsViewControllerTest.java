@@ -1,6 +1,9 @@
 package org.synyx.urlaubsverwaltung.application.statistics;
 
-import org.synyx.urlaubsverwaltung.csv.CsvExportLog;
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -10,6 +13,7 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.boot.data.autoconfigure.web.DataWebProperties;
 import org.springframework.context.MessageSource;
 import org.springframework.context.support.StaticMessageSource;
@@ -50,7 +54,7 @@ import java.util.Set;
 import java.util.Locale;
 import java.util.Optional;
 
-import static org.mockito.Mockito.verify;
+import static ch.qos.logback.classic.Level.INFO;
 import static java.time.Month.AUGUST;
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
@@ -93,13 +97,14 @@ class ApplicationForLeaveStatisticsViewControllerTest {
     @Mock
     private MessageSource messageSource;
     @Mock
-    private CsvExportLog csvExportLog;
-    @Mock
     private ReportingPersonService reportingPersonService;
 
     final DataWebProperties.Pageable pageableProperties = new DataWebProperties.Pageable();
 
     private static final Clock clock = Clock.systemUTC();
+
+    private Logger logger;
+    private ListAppender<ILoggingEvent> logs;
 
     @BeforeEach
     void setUp() {
@@ -108,8 +113,21 @@ class ApplicationForLeaveStatisticsViewControllerTest {
         lenient().when(dataWebProperties.getPageable()).thenReturn(pageableProperties);
 
         sut = new ApplicationForLeaveStatisticsViewController(personService, reportingPersonService, applicationForLeaveStatisticsService,
-            applicationForLeaveStatisticsCsvExportService, csvExportLog, vacationTypeService, dateFormatAware, personSearchUiFragmentSupplier,
+            applicationForLeaveStatisticsCsvExportService, vacationTypeService, dateFormatAware, personSearchUiFragmentSupplier,
             dataWebProperties,  messageSource, clock);
+
+        logger = (Logger) LoggerFactory.getLogger(ApplicationForLeaveStatisticsViewController.class);
+        // because of global test logging level WARN
+        logger.setLevel(INFO);
+        logs = new ListAppender<>();
+        logs.start();
+        logger.addAppender(logs);
+    }
+
+    @AfterEach
+    void tearDown() {
+        logger.detachAppender(logs);
+        logger.setLevel(null);
     }
 
     @Nested
@@ -595,7 +613,9 @@ class ApplicationForLeaveStatisticsViewControllerTest {
             .andExpect(status().isOk())
             .andExpect(content().string("csv-resource"));
 
-        verify(csvExportLog).downloaded("application-statistics", signedInUser, filterPeriod, 1);
+        assertThat(logs.list)
+            .extracting(ILoggingEvent::getFormattedMessage)
+            .containsExactly("CSV export \"application-statistics\" by person 1 for 2019-01-01..2019-08-01, 1 rows");
     }
 
     @ParameterizedTest
