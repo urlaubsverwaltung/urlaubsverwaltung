@@ -408,19 +408,15 @@
   gap: --spacing(3);
 }
 
+/* the color box of the lists of applications, stretched to the text instead of sized by a table cell */
 .company-closure-timeline__bar {
   flex: none;
-  box-sizing: border-box;
-  width: --spacing(2);
-  min-height: --spacing(9);
-  border-radius: var(--radius-lg);
-  background-color: var(--absence-bar-color);
+  height: auto;
 }
 
-/* days closed without deduction have no absence type, their bar is outlined only */
+/* days closed without deduction have no absence type, their box is outlined only */
 .company-closure-timeline__bar--without-type {
-  border: 1.5px solid var(--company-closure-timeline-muted);
-  background-color: transparent;
+  --absence-bar-color: var(--company-closure-timeline-muted);
 }
 
 .company-closure-timeline__occurrence--past {
@@ -429,12 +425,7 @@
   }
 
   .company-closure-timeline__bar {
-    background-color: color-mix(in srgb, var(--absence-bar-color) 50%, var(--company-closure-timeline-ground));
-  }
-
-  .company-closure-timeline__bar--without-type {
-    border-color: var(--company-closure-timeline-faint);
-    background-color: transparent;
+    opacity: 0.5;
   }
 }
 
