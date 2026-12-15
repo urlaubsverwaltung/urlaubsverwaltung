@@ -1,6 +1,7 @@
 import "../js/common";
 import { createDatepicker, morphKeepingDatepickers } from "../components/datepicker";
 import "../components/back-button";
+import { initMonthDayPeriodPickers, showMonthDayPeriodPickers } from "../components/month-day-period-picker";
 
 // the form is submitted with turbo. an invalid form comes back by a redirect to its own url and is morphed into
 // the page, so the datepicker and the listeners of the page stay alive.
@@ -47,6 +48,10 @@ document.addEventListener("input", (event) => {
 });
 document.addEventListener("turbo:render", offerHalfDaysOfAllPeriods);
 offerHalfDaysOfAllPeriods();
+
+// the start and the end of a period can be picked from a month as well. a morph renders them hidden again.
+initMonthDayPeriodPickers();
+document.addEventListener("turbo:render", showMonthDayPeriodPickers);
 
 // like the impact of a blackout period, the persons with too few vacation days for the closure of the form are shown
 // while it is filled in. the frame is looked up each time, the page may have been morphed. after a save turbo renders

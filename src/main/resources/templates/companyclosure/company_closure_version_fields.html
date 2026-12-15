@@ -96,13 +96,17 @@
           th:data-company-closure-period="${field}"
           class="company-closure-period"
         >
+          <!--/* the container of the row of start, end and picker, a container query styles its descendants only */-->
           <div class="company-closure-period__bounds">
-            <th:block
-              th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='start', hintId=${hintId}, periodErrorId=${hasErrors} ? ${errorId} : null, required=${required})}"
-            ></th:block>
-            <th:block
-              th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='end', hintId=${hintId}, periodErrorId=${hasErrors} ? ${errorId} : null, required=${required})}"
-            ></th:block>
+            <div class="company-closure-period__row">
+              <th:block
+                th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='start', hintId=${hintId}, periodErrorId=${hasErrors} ? ${errorId} : null, required=${required})}"
+              ></th:block>
+              <th:block
+                th:replace="~{::month-day(path=${path}, idPrefix=${idPrefix}, bound='end', hintId=${hintId}, periodErrorId=${hasErrors} ? ${errorId} : null, required=${required})}"
+              ></th:block>
+              <th:block th:replace="~{::period-picker(idPrefix=${idPrefix})}"></th:block>
+            </div>
           </div>
           <p th:id="${errorId}" class="uv-form__input-error" th:if="${hasErrors}">
             <th:block th:errors="*{__${field}__}">period Error</th:block>
@@ -121,10 +125,16 @@
           hasErrors=${#fields.hasErrors(field)}
         "
       >
-        <fieldset class="company-closure-month-day">
-          <legend class="company-closure-month-day__bound" th:text="#{|company-closure.data.period.${bound}|}">
+        <!--/* a group instead of a fieldset: the rows of its fields are shared with the picker beside it through a
+               subgrid, a fieldset cannot be one */-->
+        <div role="group" th:aria-labelledby="|${groupId}-label|" class="company-closure-month-day">
+          <p
+            th:id="|${groupId}-label|"
+            class="company-closure-month-day__bound"
+            th:text="#{|company-closure.data.period.${bound}|}"
+          >
             Von
-          </legend>
+          </p>
           <div class="company-closure-month-day__fields">
             <!--/* part is 'day' or 'month', the field e.g. 'startDay' */-->
             <div
@@ -164,9 +174,73 @@
           <p th:id="|${groupId}-error|" class="uv-form__input-error" th:if="${hasErrors}">
             <th:block th:errors="*{__${field}__}">start Error</th:block>
           </p>
-        </fieldset>
+        </div>
       </th:block>
     </th:block>
+
+    <!--/* picks the first and the last day of a period from a month and fills the inputs of its start and end, see
+           month-day-period-picker.js. hidden until the script shows it, the days are rendered by it */-->
+    <div
+      th:fragment="period-picker(idPrefix)"
+      th:with="pickerId=|${idPrefix}period-picker|"
+      class="month-day-period-picker"
+      data-month-day-period-picker
+      th:data-start-day-input="|${idPrefix}period.startDay|"
+      th:data-start-month-input="|${idPrefix}period.startMonth|"
+      th:data-end-day-input="|${idPrefix}period.endDay|"
+      th:data-end-month-input="|${idPrefix}period.endMonth|"
+      hidden
+    >
+      <button type="button" class="button month-day-period-picker__button" th:popovertarget="${pickerId}">
+        <svg th:replace="~{icon/calendar-datepicker::svg(className='w-6 h-6')}"></svg>
+        <!--/* visible in one column only, beside the inputs the icon is enough */-->
+        <span class="month-day-period-picker__label" th:text="#{company-closure.data.period.picker}"
+          >Im Kalender wählen</span
+        >
+      </button>
+      <div popover th:id="${pickerId}" class="month-day-period-picker__popover">
+        <!--/* the instruction, in the sheet of a narrow screen beside the button to close it, like the sheet of
+               duet-date-picker */-->
+        <div class="month-day-period-picker__top">
+          <p
+            class="month-day-period-picker__instruction"
+            data-month-day-period-picker-instruction
+            th:data-start="#{company-closure.data.period.picker.start}"
+            th:data-end="#{company-closure.data.period.picker.end}"
+            aria-live="polite"
+          ></p>
+          <!--/* a bottom sheet on a narrow screen: the button is covered by the backdrop, nothing beside the sheet tells
+                 that a tap closes it */-->
+          <button
+            type="button"
+            class="month-day-period-picker__close"
+            th:popovertarget="${pickerId}"
+            popovertargetaction="hide"
+          >
+            <svg th:replace="~{icon/x::svg(className='w-5 h-5')}"></svg>
+            <span class="sr-only" th:text="#{action.close}">Schließen</span>
+          </button>
+        </div>
+        <div class="month-day-period-picker__header">
+          <button type="button" class="month-day-period-picker__nav" data-month-day-period-picker-previous>
+            <svg th:replace="~{icon/chevron-left::svg(className='w-5 h-5')}"></svg>
+            <span class="sr-only" th:text="#{company-closure.data.period.picker.previous}">Vorheriger Monat</span>
+          </button>
+          <p class="month-day-period-picker__month" data-month-day-period-picker-month aria-live="polite"></p>
+          <button type="button" class="month-day-period-picker__nav" data-month-day-period-picker-next>
+            <svg th:replace="~{icon/chevron-right::svg(className='w-5 h-5')}"></svg>
+            <span class="sr-only" th:text="#{company-closure.data.period.picker.next}">Nächster Monat</span>
+          </button>
+        </div>
+        <ol
+          role="list"
+          class="month-day-period-picker__days"
+          data-month-day-period-picker-days
+          th:data-start-mark="#{company-closure.data.period.picker.start.mark}"
+          th:data-end-mark="#{company-closure.data.period.picker.end.mark}"
+        ></ol>
+      </div>
+    </div>
 
     <!--/* a period as text, e.g. "27. Dezember – 30. Dezember" or "24. Dezember" for a single day */-->
     <th:block
