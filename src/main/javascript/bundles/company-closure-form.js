@@ -1,6 +1,7 @@
 import "../js/common";
 import { createDatepicker, morphKeepingDatepickers } from "../components/datepicker";
 import "../components/back-button";
+import { initBottomSheets } from "../components/bottom-sheet";
 import { initMonthDayPeriodPickers, showMonthDayPeriodPickers } from "../components/month-day-period-picker";
 
 // the form is submitted with turbo. an invalid form comes back by a redirect to its own url and is morphed into
@@ -49,7 +50,9 @@ document.addEventListener("input", (event) => {
 document.addEventListener("turbo:render", offerHalfDaysOfAllPeriods);
 offerHalfDaysOfAllPeriods();
 
-// the start and the end of a period can be picked from a month as well. a morph renders them hidden again.
+// the start and the end of a period can be picked from a month as well, in a bottom sheet. a morph renders them hidden
+// again.
+initBottomSheets();
 initMonthDayPeriodPickers();
 document.addEventListener("turbo:render", showMonthDayPeriodPickers);
 

@@ -7,7 +7,7 @@
 // <div data-month-day-period-picker hidden
 //      data-start-day-input="id" data-start-month-input="id" data-end-day-input="id" data-end-month-input="id">
 //   <button popovertarget="picker">…</button>
-//   <div popover id="picker">
+//   <div popover id="picker" class="popover popover--bottom-sheet">
 //     <p data-month-day-period-picker-instruction data-start="…" data-end="…"></p>
 //     <button data-month-day-period-picker-previous>…</button>
 //     <p data-month-day-period-picker-month></p>
@@ -17,8 +17,6 @@
 // </div>
 //
 // the state of a picker is kept in its popover, the listeners are on the document: both survive a morph of the page.
-
-import { slideFrom } from "../../js/motion";
 
 const PICKER = "[data-month-day-period-picker]";
 const DAY = "[data-month-day-period-picker-day]";
@@ -212,31 +210,6 @@ function preview(picker, target) {
   }
 }
 
-// the distance a popover hanging from its button moves in while it fades in
-const OPENING_DISTANCE = 8;
-
-// the offset a popover hanging from its button moves in from: from its button towards the side it opens to. below the
-// button it comes down, above it, when there is no room below, it goes up. ending with the button it goes left,
-// starting with it right
-export function openingOffset(popover, button) {
-  return {
-    x: popover.left < button.left ? OPENING_DISTANCE : -OPENING_DISTANCE,
-    y: popover.bottom <= button.top ? OPENING_DISTANCE : -OPENING_DISTANCE,
-  };
-}
-
-// css fades the popover in, where it is placed is known once it is open: a flip to the top is no state css can
-// query in every browser. the sheet of a narrow screen has no position area, it slides up with css
-function moveIn(picker) {
-  const popover = picker.querySelector("[popover]");
-  const button = picker.querySelector(":scope > button[popovertarget]");
-  const positionArea = getComputedStyle(popover).getPropertyValue("position-area");
-  if (positionArea && positionArea !== "none") {
-    const { x, y } = openingOffset(popover.getBoundingClientRect(), button.getBoundingClientRect());
-    slideFrom(popover, x, y);
-  }
-}
-
 export function showMonthDayPeriodPickers() {
   for (const picker of document.querySelectorAll(PICKER)) {
     picker.hidden = false;
@@ -259,18 +232,6 @@ export function initMonthDayPeriodPickers() {
       const picker = event.target.closest?.(PICKER);
       if (picker && event.newState === "open" && event.target.matches("[popover]")) {
         open(picker);
-      }
-    },
-    true,
-  );
-
-  // like beforetoggle, toggle does not bubble. it is fired once the popover is open and placed
-  document.addEventListener(
-    "toggle",
-    (event) => {
-      const picker = event.target.closest?.(PICKER);
-      if (picker && event.newState === "open" && event.target.matches("[popover]")) {
-        moveIn(picker);
       }
     },
     true,
