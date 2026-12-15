@@ -61,7 +61,7 @@
           <span
             aria-hidden="true"
             class="absence-type_color-box company-closure-timeline__bar"
-            th:classappend="${entry.vacationTypeColor == null} ? 'absence-type_color-box-waiting company-closure-timeline__bar--without-type' : 'absence-type_color-box-allowed'"
+            th:classappend="${entry.vacationTypeColor == null} ? 'absence-type_color-box--outline company-closure-timeline__bar--without-type' : 'absence-type_color-box--filled'"
             th:styleappend="${entry.vacationTypeColor != null} ? |--absence-bar-color: var(--absence-color-${entry.vacationTypeColor});|"
           ></span>
           <div>
