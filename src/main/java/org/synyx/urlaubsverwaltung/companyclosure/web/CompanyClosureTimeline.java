@@ -1,6 +1,7 @@
 package org.synyx.urlaubsverwaltung.companyclosure.web;
 
 import org.jspecify.annotations.Nullable;
+import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeColor;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
@@ -51,16 +52,15 @@ final class CompanyClosureTimeline {
                                                Map<Long, VacationType<?>> vacationTypes, Locale locale,
                                                boolean versionsAsFields) {
 
-        final LocalDate first = from.atDay(1);
-        final LocalDate last = to.atDay(to.length());
+        final DateRange shown = new DateRange(from.atDay(1), to.atDay(to.length()));
 
-        final List<CompanyClosureTimelineEntry> entries = new ArrayList<>(occurrences(closures, first, last, today, vacationTypes, locale));
+        final List<CompanyClosureTimelineEntry> entries = new ArrayList<>(occurrences(closures, shown, today, vacationTypes, locale));
         if (versionsAsFields) {
-            entries.addAll(versions(closures, first, last));
+            entries.addAll(versions(closures, shown));
         } else {
-            entries.addAll(changes(closures, first, last, today, vacationTypes, locale));
+            entries.addAll(changes(closures, shown, today, vacationTypes, locale));
         }
-        if (isWithin(today, first, last)) {
+        if (isWithin(today, shown)) {
             entries.add(new Today(today));
         }
 
@@ -103,8 +103,8 @@ final class CompanyClosureTimeline {
             return new Run(closure, version, start, date);
         }
 
-        boolean overlaps(LocalDate first, LocalDate last) {
-            return !end.isBefore(first) && !start.isAfter(last);
+        boolean overlaps(DateRange dateRange) {
+            return new DateRange(start, end).isOverlapping(dateRange);
         }
 
         boolean isOver(LocalDate today) {
@@ -112,39 +112,40 @@ final class CompanyClosureTimeline {
         }
     }
 
-    private static List<Occurrence> occurrences(List<CompanyClosureEntry> closures, LocalDate first, LocalDate last,
-                                                LocalDate today, Map<Long, VacationType<?>> vacationTypes, Locale locale) {
+    private static List<Occurrence> occurrences(List<CompanyClosureEntry> closures, DateRange shown, LocalDate today,
+                                                Map<Long, VacationType<?>> vacationTypes, Locale locale) {
 
         return closures.stream()
-            .map(closure -> runsOf(closure, first, last))
+            .map(closure -> runsOf(closure, shown))
             .flatMap(List::stream)
             .map(run -> toOccurrence(run, today, vacationTypes, locale))
             .toList();
     }
 
     /**
-     * @return the runs of the closure that have a day between first and last, also one that starts before first or
-     * ends after last, e.g. a period over the new year
+     * @return the runs of the closure that have a day in the shown range, also one that starts before or ends after it,
+     * e.g. a period over the new year
      */
-    private static List<Run> runsOf(CompanyClosureEntry closure, LocalDate first, LocalDate last) {
+    private static List<Run> runsOf(CompanyClosureEntry closure, DateRange shown) {
         final List<Run> runs = new ArrayList<>();
         Run run = null;
-        // a period is shorter than a year, so a run having a day between first and last starts and ends within a year
-        for (LocalDate date = first.minusYears(1); !date.isAfter(last.plusYears(1)); date = date.plusDays(1)) {
+        // a period is shorter than a year, so a run having a day in the shown range starts and ends within a year of it
+        final DateRange searched = new DateRange(shown.startDate().minusYears(1), shown.endDate().plusYears(1));
+        for (LocalDate date : searched) {
             final CompanyClosureVersion version = closure.dayLengthOn(date) == ZERO ? null : closure.versionAt(date).orElse(null);
             if (run != null && run.version().equals(version) && run.end().plusDays(1).equals(date)) {
                 run = run.until(date);
             } else {
-                addIfOverlapping(run, first, last, runs);
+                addIfOverlapping(run, shown, runs);
                 run = version == null ? null : new Run(closure, version, date, date);
             }
         }
-        addIfOverlapping(run, first, last, runs);
+        addIfOverlapping(run, shown, runs);
         return runs;
     }
 
-    private static void addIfOverlapping(@Nullable Run run, LocalDate first, LocalDate last, List<Run> runs) {
-        if (run != null && run.overlaps(first, last)) {
+    private static void addIfOverlapping(@Nullable Run run, DateRange shown, List<Run> runs) {
+        if (run != null && run.overlaps(shown)) {
             runs.add(run);
         }
     }
@@ -161,19 +162,19 @@ final class CompanyClosureTimeline {
             vacationTypeLabel, vacationTypeColor, past, ongoing);
     }
 
-    private static List<Version> versions(List<CompanyClosureEntry> closures, LocalDate first, LocalDate last) {
+    private static List<Version> versions(List<CompanyClosureEntry> closures, DateRange shown) {
         return closures.stream()
             .map(CompanyClosureEntry::versions)
             .flatMap(List::stream)
             .map(CompanyClosureVersion::validFrom)
             .filter(Objects::nonNull)
-            .filter(validFrom -> isWithin(validFrom, first, last))
+            .filter(validFrom -> isWithin(validFrom, shown))
             .map(Version::new)
             .toList();
     }
 
-    private static List<Changes> changes(List<CompanyClosureEntry> closures, LocalDate first, LocalDate last,
-                                         LocalDate today, Map<Long, VacationType<?>> vacationTypes, Locale locale) {
+    private static List<Changes> changes(List<CompanyClosureEntry> closures, DateRange shown, LocalDate today,
+                                         Map<Long, VacationType<?>> vacationTypes, Locale locale) {
 
         final Map<LocalDate, List<Change>> changesByDate = new TreeMap<>();
         for (CompanyClosureEntry closure : closures) {
@@ -183,7 +184,7 @@ final class CompanyClosureTimeline {
                 final LocalDate validFrom = version.validFrom();
                 final CompanyClosureVersion previous = index == 0 ? null : versions.get(index - 1);
                 final Change change = validFrom == null ? null : change(closure, version, previous, vacationTypes, locale);
-                if (change != null && isWithin(validFrom, first, last)) {
+                if (change != null && isWithin(validFrom, shown)) {
                     changesByDate.computeIfAbsent(validFrom, date -> new ArrayList<>()).add(change);
                 }
             }
@@ -199,8 +200,8 @@ final class CompanyClosureTimeline {
         return new Changes(date, !date.isAfter(today), changesOfDate.getValue());
     }
 
-    private static boolean isWithin(LocalDate date, LocalDate first, LocalDate last) {
-        return !date.isBefore(first) && !date.isAfter(last);
+    private static boolean isWithin(LocalDate date, DateRange dateRange) {
+        return dateRange.isOverlapping(new DateRange(date, date));
     }
 
     /**
