@@ -95,6 +95,14 @@ duet-date-picker[disabled] input {
   }
 }
 
+/* the line below the top of the bottom sheet. the one of duet is a dark shade, it cannot be seen on the dark ground.
+   the color of the line in the sheet of the company closure period picker */
+.duet-date__mobile {
+  @variant dark {
+    border-bottom-color: var(--color-zinc-700) !important;
+  }
+}
+
 @media screen and (min-width: 576px) {
   /* due datepicker not shown on the bottom of the screen anymore */
   .duet-date__dialog {
