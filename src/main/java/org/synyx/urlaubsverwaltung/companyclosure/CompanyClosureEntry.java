@@ -153,9 +153,7 @@ public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale
     }
 
     private static LocalDate latestValidFrom(CompanyClosureEntry entry, CompanyClosureEntry other, LocalDate from) {
-        return Stream.concat(entry.versions.stream(), other.versions.stream())
-            .map(CompanyClosureVersion::validFrom)
-            .filter(Objects::nonNull)
+        return Stream.concat(entry.validFroms().stream(), other.validFroms().stream())
             .filter(from::isBefore)
             .max(naturalOrder())
             .orElse(from);

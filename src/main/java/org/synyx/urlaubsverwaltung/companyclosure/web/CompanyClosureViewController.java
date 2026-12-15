@@ -436,11 +436,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
      * @return the last day of each version that a later one has replaced by today, by its "valid from"
      */
     private static Map<LocalDate, LocalDate> pastValidUntil(CompanyClosureEntry entry, LocalDate today) {
-        final List<LocalDate> validFroms = entry.versions().stream()
-            .map(CompanyClosureVersion::validFrom)
-            .filter(Objects::nonNull)
-            .sorted()
-            .toList();
+        final List<LocalDate> validFroms = entry.validFroms();
         final Map<LocalDate, LocalDate> validUntil = new HashMap<>();
         for (int i = 1; i < validFroms.size() && !validFroms.get(i).isAfter(today); i++) {
             validUntil.put(validFroms.get(i - 1), validFroms.get(i).minusDays(1));
