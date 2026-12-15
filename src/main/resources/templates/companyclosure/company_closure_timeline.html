@@ -66,11 +66,16 @@
           ></span>
           <div>
             <p class="company-closure-timeline__title">
-              <!--/* the pencil tells that the name opens the form, its text tells screen readers the same */-->
+              <!--/*
+                the pencil tells that the name opens the form, its text tells screen readers the same.
+                data-turbo="false" loads the form as a page, inside the turbo-frame of the list the link would load
+                it into the frame otherwise.
+              */-->
               <a
                 th:if="${linked}"
                 th:href="@{/web/company-closure/{id}/edit(id=${entry.closureId})}"
                 class="company-closure-timeline__edit"
+                data-turbo="false"
               >
                 <span th:text="${entry.name}">Heiligabend</span>
                 <svg th:replace="~{icon/pencil::svg(className='company-closure-timeline__edit-icon')}"></svg>

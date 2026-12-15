@@ -207,6 +207,24 @@ class CompanyClosureViewControllerTest {
     }
 
     @Test
+    void listRendersTheTimelineFrameAloneForATurboFrameRequest() throws Exception {
+        final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions)));
+
+        perform(get("/web/company-closure").param("year", "2025", "2026").header("Turbo-Frame", "frame-company-closure-timeline"))
+            .andExpect(view().name("companyclosure/company_closure_list::#frame-company-closure-timeline"))
+            .andExpect(model().attribute("yearRange", List.of(2025, 2026)));
+    }
+
+    @Test
+    void listRendersTheWholePageForAnotherTurboFrame() throws Exception {
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of());
+
+        perform(get("/web/company-closure").header("Turbo-Frame", "frame-persons-suggestions"))
+            .andExpect(view().name("companyclosure/company_closure_list"));
+    }
+
+    @Test
     void listShowsTheGivenYearAlone() throws Exception {
         final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null));
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions)));

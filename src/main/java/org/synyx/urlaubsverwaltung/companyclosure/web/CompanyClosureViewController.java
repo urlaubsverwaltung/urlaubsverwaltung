@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
@@ -58,6 +59,7 @@ import static org.synyx.urlaubsverwaltung.period.DayLength.MORNING;
 import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
 import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 import static org.synyx.urlaubsverwaltung.security.SecurityRules.IS_BOSS_OR_OFFICE;
+import static org.synyx.urlaubsverwaltung.web.HotwiredTurboConstants.TURBO_FRAME_HEADER;
 
 /**
  * Controller to manage company closures ("Betriebsruhe") - yearly recurring periods in which the company is closed
@@ -75,6 +77,10 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
      * the most years the timeline of the list shows at once, a manipulated url cannot make it render more
      */
     private static final int MAX_SHOWN_YEARS = 10;
+    /**
+     * id of the turbo-frame of the list with the filter, the timeline and the link to the year before it
+     */
+    private static final String TIMELINE_TURBO_FRAME = "frame-company-closure-timeline";
     /**
      * The options of the form in the order they are shown: in two columns the half days share the first one.
      */
@@ -131,6 +137,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     @GetMapping
     public String showCompanyClosures(@RequestParam(name = "closure", required = false) Long closureId,
                                       @RequestParam(name = "year", required = false) List<Integer> years,
+                                      @RequestHeader(name = TURBO_FRAME_HEADER, required = false) String turboFrame,
                                       Model model, Locale locale) {
 
         final LocalDate today = LocalDate.now(clock);
@@ -159,6 +166,9 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         // as text, a number argument of a message gets a grouping separator, e.g. "2.025"
         model.addAttribute("earlierYear", earlierYear.toString());
 
+        if (TIMELINE_TURBO_FRAME.equals(turboFrame)) {
+            return "companyclosure/company_closure_list::#" + TIMELINE_TURBO_FRAME;
+        }
         return "companyclosure/company_closure_list";
     }
 

@@ -15,10 +15,10 @@
       <link rel="stylesheet" th:href="@{/css/company-closure.css}" />
     </th:block>
     <th:block th:fragment="preload">
-      <link rel="preload" th:replace="~{fragments/asset-dependency-preload::links('frame.js')}" />
+      <link rel="preload" th:replace="~{fragments/asset-dependency-preload::links('company_closure_list.js')}" />
     </th:block>
     <th:block th:fragment="scriptsDefer">
-      <script defer type="module" asset:src="frame.js"></script>
+      <script defer type="module" asset:src="company_closure_list.js"></script>
     </th:block>
   </head>
   <body th:replace="~{_layout::body(content=~{::main})}">
@@ -59,7 +59,11 @@
       <p th:text="#{company-closure.description}"></p>
 
       <p th:if="${#lists.isEmpty(closureFilters)}" th:text="#{company-closure.none}" class="mt-4"></p>
-      <th:block th:if="${not #lists.isEmpty(closureFilters)}">
+      <!--/*
+        choosing a closure or an earlier year replaces only this frame and the url, so the page keeps its scroll
+        position. the edit links of the timeline opt out of it with data-turbo="false" and load their page.
+      */-->
+      <turbo-frame th:if="${not #lists.isEmpty(closureFilters)}" id="frame-company-closure-timeline" class="block">
         <!--/* narrows the timeline to one closure, keeping the years of the url */-->
         <nav class="company-closure-filter">
           <h2 class="sr-only" th:text="#{company-closure.timeline.filter}">Betriebsruhe auswählen</h2>
@@ -68,6 +72,7 @@
               <a
                 th:href="${#lists.isEmpty(yearRange)} ? @{/web/company-closure} : @{/web/company-closure(year=${yearRange})}"
                 th:aria-current="${selectedClosureId == null} ? 'page'"
+                data-turbo-action="replace"
                 class="company-closure-filter__item"
                 th:text="#{company-closure.timeline.filter.all}"
                 >Alle</a
@@ -77,6 +82,7 @@
               <a
                 th:href="@{/web/company-closure(closure=${closure.id}, year=${yearRange})}"
                 th:aria-current="${closure.id == selectedClosureId} ? 'page'"
+                data-turbo-action="replace"
                 class="company-closure-filter__item"
                 th:text="${closure.name}"
                 >Heiligabend</a
@@ -93,12 +99,14 @@
 
         <!--/* the timeline goes back in time downwards, the link to the year before it comes at its end */-->
         <a
+          id="company-closure-earlier-year"
           th:href="${selectedClosureId == null} ? @{/web/company-closure(year=${earlierYearRange})} : @{/web/company-closure(closure=${selectedClosureId}, year=${earlierYearRange})}"
           class="button company-closure-timeline__previous-year"
+          data-turbo-action="replace"
           th:text="#{company-closure.timeline.earlierYear.show(${earlierYear})}"
           >2025 anzeigen</a
         >
-      </th:block>
+      </turbo-frame>
     </main>
   </body>
 </html>
