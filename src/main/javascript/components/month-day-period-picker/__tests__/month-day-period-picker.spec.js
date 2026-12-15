@@ -1,4 +1,4 @@
-import { initMonthDayPeriodPickers, openingOffset } from "../month-day-period-picker";
+import { initMonthDayPeriodPickers } from "../month-day-period-picker";
 
 // the listeners are added to the document once, however often the pickers are initialized
 describe("month-day-period-picker", () => {
@@ -158,21 +158,5 @@ describe("month-day-period-picker", () => {
 
     day(14).dispatchEvent(new Event("pointerout", { bubbles: true }));
     expect(day(12).dataset.inRange !== undefined).toBe(false);
-  });
-});
-
-describe("openingOffset", () => {
-  const button = { top: 100, bottom: 140, left: 500, right: 540 };
-
-  it("comes down and goes left below its button, ending with it", () => {
-    expect(openingOffset({ top: 144, bottom: 444, left: 200, right: 540 }, button)).toEqual({ x: 8, y: -8 });
-  });
-
-  it("goes up above its button, when there is no room below", () => {
-    expect(openingOffset({ top: -204, bottom: 96, left: 200, right: 540 }, button)).toEqual({ x: 8, y: 8 });
-  });
-
-  it("goes right, starting with its button, when there is no room on the left", () => {
-    expect(openingOffset({ top: 144, bottom: 444, left: 500, right: 840 }, button)).toEqual({ x: -8, y: -8 });
   });
 });

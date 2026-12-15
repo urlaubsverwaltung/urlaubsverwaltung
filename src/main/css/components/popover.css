@@ -126,7 +126,8 @@
   }
 
   .popover--backdrop-screen,
-  .popover--backdrop-content {
+  .popover--backdrop-content,
+  .popover--bottom-sheet {
     &::backdrop {
       --popover-backdrop-opacity: 0;
       opacity: var(--popover-backdrop-opacity);
@@ -147,6 +148,113 @@
           --popover-backdrop-opacity: 0;
         }
       }
+    }
+  }
+
+  /* a bottom sheet sliding up with a backdrop on a narrow screen, like the one of duet-date-picker, with its breakpoint
+   * (576px). from there on it hangs from its button: below it, above it when there is no room below, ending with the
+   * button when there is no room on the right. it fades in there, the script moves it in from its button
+   * (components/bottom-sheet). */
+  .popover--bottom-sheet {
+    /* the sheet spans the screen instead of hanging from its button */
+    position-area: none;
+    inset: auto 0 0;
+    width: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0 0 --spacing(6);
+    border: 0;
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background-color: var(--color-white);
+    color: var(--color-zinc-900);
+
+    @variant dark {
+      background-color: var(--color-zinc-800);
+      color: var(--color-zinc-100);
+    }
+
+    @media (width < 36em) {
+      @supports (overlay: auto) {
+        --popover-y: 100%;
+        &:popover-open {
+          --popover-y: 0%;
+        }
+      }
+      @starting-style {
+        &:popover-open {
+          --popover-y: 100%;
+        }
+      }
+    }
+
+    @media (width >= 36em) {
+      position-area: block-end span-inline-start;
+      position-try-fallbacks: flip-block, flip-inline;
+      inset: auto;
+      margin: --spacing(1) 0;
+      max-width: calc(100vw - --spacing(4));
+      padding: --spacing(3);
+      border: 1px solid var(--color-zinc-200);
+      border-radius: var(--radius-lg);
+      box-shadow: 0 6px 12px rgb(0 0 0 / 0.175);
+
+      @variant dark {
+        border-color: var(--color-zinc-700);
+        background-color: var(--color-zinc-900);
+        box-shadow: none;
+      }
+
+      &::backdrop {
+        display: none;
+      }
+    }
+  }
+
+  /* the top of the sheet like the one of duet-date-picker: across the whole sheet, its text on the left, the button to
+   * close it on the right and a line below. beside the button of the popover its text alone. it does not widen the
+   * popover, a longer text wraps */
+  .popover-bottom-sheet__top {
+    display: flex;
+    align-items: center;
+    gap: --spacing(2);
+    width: 0;
+    min-width: 100%;
+    margin-bottom: --spacing(4);
+    padding: --spacing(2) --spacing(2) --spacing(2) --spacing(4);
+    border-bottom: 1px solid var(--color-zinc-200);
+
+    @variant dark {
+      border-color: var(--color-zinc-700);
+    }
+
+    @media (width >= 36em) {
+      margin-bottom: --spacing(2);
+      padding: 0;
+      border-bottom: 0;
+    }
+  }
+
+  /* in the sheet only: its button is covered by the backdrop, nothing beside the sheet tells that a tap closes it.
+   * beside its button the popover closes with a click anywhere */
+  .popover-bottom-sheet__close {
+    display: flex;
+    flex: none;
+    margin-inline-start: auto;
+    padding: --spacing(2.5);
+    border-radius: calc(infinity * 1px);
+    color: inherit;
+    background-color: transparent;
+
+    @variant hover {
+      background-color: var(--color-zinc-100);
+
+      @variant dark {
+        background-color: var(--color-zinc-700);
+      }
+    }
+
+    @media (width >= 36em) {
+      display: none;
     }
   }
 

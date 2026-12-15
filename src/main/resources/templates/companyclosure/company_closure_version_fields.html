@@ -202,14 +202,10 @@
           >Im Kalender wählen</span
         >
       </button>
-      <div
-        popover
-        th:id="${pickerId}"
-        class="month-day-period-picker__popover popover popover--slide-to-top popover--backdrop-screen"
-      >
+      <div popover th:id="${pickerId}" class="popover popover--bottom-sheet">
         <!--/* the instruction, in the sheet of a narrow screen beside the button to close it, like the sheet of
                duet-date-picker */-->
-        <div class="month-day-period-picker__top">
+        <div class="popover-bottom-sheet__top">
           <p
             class="month-day-period-picker__instruction"
             data-month-day-period-picker-instruction
@@ -217,11 +213,9 @@
             th:data-end="#{company-closure.data.period.picker.end}"
             aria-live="polite"
           ></p>
-          <!--/* a bottom sheet on a narrow screen: the button is covered by the backdrop, nothing beside the sheet tells
-                 that a tap closes it */-->
           <button
             type="button"
-            class="month-day-period-picker__close"
+            class="popover-bottom-sheet__close"
             th:popovertarget="${pickerId}"
             popovertargetaction="hide"
           >
