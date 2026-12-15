@@ -197,10 +197,8 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     private static Year lastYearOf(List<CompanyClosureEntry> entries, Year currentYear) {
         final Year nextYear = currentYear.plusYears(1);
         return entries.stream()
-            .map(CompanyClosureEntry::versions)
+            .map(CompanyClosureEntry::validFroms)
             .flatMap(List::stream)
-            .map(CompanyClosureVersion::validFrom)
-            .filter(Objects::nonNull)
             .map(Year::from)
             .filter(nextYear::isBefore)
             .max(naturalOrder())

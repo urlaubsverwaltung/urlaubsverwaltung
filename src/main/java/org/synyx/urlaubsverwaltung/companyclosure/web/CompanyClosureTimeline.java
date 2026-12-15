@@ -164,10 +164,8 @@ final class CompanyClosureTimeline {
 
     private static List<Version> versions(List<CompanyClosureEntry> closures, DateRange shown) {
         return closures.stream()
-            .map(CompanyClosureEntry::versions)
+            .map(CompanyClosureEntry::validFroms)
             .flatMap(List::stream)
-            .map(CompanyClosureVersion::validFrom)
-            .filter(Objects::nonNull)
             .filter(validFrom -> isWithin(validFrom, shown))
             .map(Version::new)
             .toList();

@@ -49,6 +49,16 @@ public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale
     }
 
     /**
+     * @return the days from which the versions after the initial one apply, ascending
+     */
+    public List<LocalDate> validFroms() {
+        return versions.stream()
+            .map(CompanyClosureVersion::validFrom)
+            .filter(Objects::nonNull)
+            .toList();
+    }
+
+    /**
      * @return the version valid at the given date, the last one starting at or before it
      */
     public Optional<CompanyClosureVersion> versionAt(LocalDate date) {
