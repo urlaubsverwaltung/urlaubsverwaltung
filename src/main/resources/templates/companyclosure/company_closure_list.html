@@ -58,76 +58,47 @@
 
       <p th:text="#{company-closure.description}"></p>
 
-      <p th:if="${#lists.isEmpty(companyClosures)}" th:text="#{company-closure.none}" class="mt-4"></p>
-      <div th:if="${not #lists.isEmpty(companyClosures)}" class="company-closure-list">
-        <!-- column titles for sighted users, every list item names its values itself for screen readers -->
-        <div aria-hidden="true" class="company-closure-list__head">
-          <span th:text="#{company-closure.data.period}">Zeitraum</span>
-          <span th:text="#{company-closure.data.current}">Aktuell</span>
-          <span th:text="#{company-closure.data.name}">Name</span>
-          <span></span>
-        </div>
-        <ol id="companyclosure-list" role="list" class="company-closure-list__items">
-          <li th:each="companyClosure : ${companyClosures}" class="company-closure-list__item">
-            <!-- the history is collapsed, the summary shows what applies today -->
-            <details class="company-closure-list__details">
-              <summary class="company-closure-list__summary">
-                <h2 class="company-closure-list__date">
-                  <svg th:replace="~{icon/chevron-right::svg(className='company-closure-list__chevron w-4 h-4')}"></svg>
-                  <span
-                    ><th:block
-                      th:replace="~{companyclosure/company_closure_version_fields::period-text(period=${companyClosure.period})}"
-                    ></th:block
-                  ></span>
-                </h2>
-                <span
-                  class="company-closure-list__name"
-                  th:text="${companyClosure.currentVacationTypeName != null} ? |${companyClosure.name} (${companyClosure.currentVacationTypeName})| : ${companyClosure.name}"
-                ></span>
-                <span class="company-closure-list__current">
-                  <span class="company-closure-list__label md:sr-only" th:text="|#{company-closure.data.current}:|"
-                    >Aktuell:</span
-                  >
-                  <th:block th:text="#{|company-closure.dayLength.${companyClosure.currentDayLength}|}" />
-                </span>
-              </summary>
-              <div class="company-closure-list__history">
-                <span class="company-closure-list__label" th:text="|#{company-closure.data.history}:|">Verlauf:</span>
-                <ul role="list" class="company-closure-list__versions">
-                  <!-- period and day length in the columns of period and current value of the row, the start in the
-                       last one, the separators only visible in the card -->
-                  <li th:each="version : ${companyClosure.versions}" class="company-closure-list__version">
-                    <span
-                      class="company-closure-list__version-start"
-                      th:text="${version.validFrom == null} ? #{company-closure.data.version.start.initial} : #{company-closure.data.version.start(${{version.validFrom}})}"
-                    ></span
-                    ><span class="md:sr-only">: </span
-                    ><span
-                      ><th:block
-                        th:replace="~{companyclosure/company_closure_version_fields::period-text(period=${version.period})}"
-                      ></th:block></span
-                    ><span class="md:sr-only">, </span
-                    ><span th:text="#{|company-closure.dayLength.${version.dayLength}|}"></span>
-                  </li>
-                </ul>
-              </div>
-            </details>
-            <div class="company-closure-list__actions">
-              <a class="button" th:href="@{/web/company-closure/{id}/edit(id=${companyClosure.id})}">
-                <svg th:replace="~{icon/pencil::svg(className='w-4 h-4 mr-1 md:mr-0 lg:mr-1')}"></svg>
-                <!-- icon only between md and lg, the rows have no space for the text there -->
-                <span class="md:sr-only lg:not-sr-only" th:text="#{action.edit}">Bearbeiten</span>
-                <span class="sr-only"
-                  ><th:block
-                    th:replace="~{companyclosure/company_closure_version_fields::period-text(period=${companyClosure.period})}"
-                  ></th:block>
-                  <th:block th:text="${companyClosure.name}"></th:block
-                ></span>
-              </a>
-            </div>
-          </li>
-        </ol>
-      </div>
+      <p th:if="${#lists.isEmpty(closureFilters)}" th:text="#{company-closure.none}" class="mt-4"></p>
+      <th:block th:if="${not #lists.isEmpty(closureFilters)}">
+        <!--/* narrows the timeline to one closure, keeping the years of the url */-->
+        <nav class="company-closure-filter">
+          <h2 class="sr-only" th:text="#{company-closure.timeline.filter}">Betriebsruhe auswählen</h2>
+          <ul role="list" class="company-closure-filter__items">
+            <li>
+              <a
+                th:href="${#lists.isEmpty(yearRange)} ? @{/web/company-closure} : @{/web/company-closure(year=${yearRange})}"
+                th:aria-current="${selectedClosureId == null} ? 'page'"
+                class="company-closure-filter__item"
+                th:text="#{company-closure.timeline.filter.all}"
+                >Alle</a
+              >
+            </li>
+            <li th:each="closure : ${closureFilters}">
+              <a
+                th:href="@{/web/company-closure(closure=${closure.id}, year=${yearRange})}"
+                th:aria-current="${closure.id == selectedClosureId} ? 'page'"
+                class="company-closure-filter__item"
+                th:text="${closure.name}"
+                >Heiligabend</a
+              >
+            </li>
+          </ul>
+        </nav>
+
+        <p th:if="${#lists.isEmpty(timeline)}" th:text="#{company-closure.timeline.empty}" class="mt-8"></p>
+        <div
+          th:if="${not #lists.isEmpty(timeline)}"
+          th:replace="~{companyclosure/company_closure_timeline::timeline(${timeline})}"
+        ></div>
+
+        <!--/* the timeline goes back in time downwards, the link to the year before it comes at its end */-->
+        <a
+          th:href="${selectedClosureId == null} ? @{/web/company-closure(year=${earlierYearRange})} : @{/web/company-closure(closure=${selectedClosureId}, year=${earlierYearRange})}"
+          class="company-closure-timeline__previous-year"
+          th:text="#{company-closure.timeline.earlierYear.show(${earlierYear})}"
+          >2025 anzeigen</a
+        >
+      </th:block>
     </main>
   </body>
 </html>
