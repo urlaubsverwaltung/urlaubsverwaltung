@@ -202,7 +202,11 @@
           >Im Kalender wählen</span
         >
       </button>
-      <div popover th:id="${pickerId}" class="month-day-period-picker__popover">
+      <div
+        popover
+        th:id="${pickerId}"
+        class="month-day-period-picker__popover popover popover--slide-to-top popover--backdrop-screen"
+      >
         <!--/* the instruction, in the sheet of a narrow screen beside the button to close it, like the sheet of
                duet-date-picker */-->
         <div class="month-day-period-picker__top">
