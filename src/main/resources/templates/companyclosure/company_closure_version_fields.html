@@ -191,7 +191,11 @@
       th:data-end-month-input="|${idPrefix}period.endMonth|"
       hidden
     >
-      <button type="button" class="button month-day-period-picker__button" th:popovertarget="${pickerId}">
+      <button
+        type="button"
+        class="button button--no-hover month-day-period-picker__button"
+        th:popovertarget="${pickerId}"
+      >
         <svg th:replace="~{icon/calendar-datepicker::svg(className='w-6 h-6')}"></svg>
         <!--/* visible in one column only, beside the inputs the icon is enough */-->
         <span class="month-day-period-picker__label" th:text="#{company-closure.data.period.picker}"

@@ -708,6 +708,19 @@
   gap: --spacing(2);
 }
 
+/* the background of the toggle of duet-date-picker (--duet-color-button) and the border of the inputs beside it, the
+   same on hover and focus */
+.button.month-day-period-picker__button,
+.button.month-day-period-picker__button:is(:active, :focus) {
+  border-color: #ccc;
+  background-color: #eee;
+
+  @variant dark {
+    border-color: var(--color-zinc-600);
+    background-color: var(--color-zinc-800);
+  }
+}
+
 /* on a narrow screen a bottom sheet sliding up like the one of duet-date-picker, with its breakpoint. from there on it
    hangs from its button: below it, above it when there is no room below, ending with the button, which ends the row
    of the inputs */
