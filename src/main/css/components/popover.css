@@ -207,6 +207,13 @@
       &::backdrop {
         display: none;
       }
+
+      /* it is gone almost at once when it closes, the next click can go to what it covered. the durations of the closed
+       * state are the ones of the transition to it */
+      &:not(:popover-open) {
+        --popover-duration: 50ms;
+        --popover-transform-duration: 50ms;
+      }
     }
   }
 
