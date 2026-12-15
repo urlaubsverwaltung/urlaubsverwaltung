@@ -130,6 +130,65 @@
   }
 }
 
+/* in the list each year is a white box of its own. the line runs from edge to edge of a box and on through the gap
+   to the next one, one line through all years. the ground of the markers is the box */
+.company-closure-timeline--boxed {
+  --company-closure-timeline-box-gap: --spacing(4);
+  --company-closure-timeline-box-padding: --spacing(4);
+  /* the line between the boxes, lighter than the line in a box */
+  --company-closure-timeline-connector: color-mix(in srgb, var(--company-closure-timeline-line) 70%, transparent);
+  /* a box is framed like the cards of the statistics: border and slight shadow in the light theme. in the dark theme
+     its ground stands out alone */
+  --company-closure-timeline-box-border: 1px;
+
+  @variant dark {
+    --company-closure-timeline-box-border: 0px;
+  }
+
+  /* the middle of the marker column from the padding edge of a box, where an absolute position starts */
+  --company-closure-timeline-line-x: calc(var(--company-closure-timeline-box-padding) + --spacing(3));
+
+  .company-closure-timeline__year {
+    position: relative;
+    padding: 0 var(--company-closure-timeline-box-padding);
+    border: var(--company-closure-timeline-box-border) solid var(--uv-chart-border);
+    border-radius: var(--radius-lg);
+    background-color: var(--company-closure-timeline-ground);
+    /* shadow-2xs of tailwind, style.css does not contain its variable */
+    box-shadow: 0 1px rgb(0 0 0 / 0.05);
+
+    @variant dark {
+      --company-closure-timeline-ground: var(--color-zinc-800);
+      box-shadow: none;
+    }
+
+    & + .company-closure-timeline__year {
+      margin-top: var(--company-closure-timeline-box-gap);
+    }
+
+    &:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: var(--company-closure-timeline-line-x);
+      width: 2px;
+      /* through the bottom border of this box and the top border of the next one, up to the line in it */
+      height: calc(var(--company-closure-timeline-box-gap) + 2 * var(--company-closure-timeline-box-border));
+      translate: -50%;
+      background-color: var(--company-closure-timeline-connector);
+    }
+  }
+}
+
+/* a container query styles the descendants of the timeline, not the timeline itself */
+@container company-closure-timeline (width >= 36rem) {
+  .company-closure-timeline--boxed .company-closure-timeline__year {
+    --company-closure-timeline-line-x: calc(
+      var(--company-closure-timeline-box-padding) + --spacing(44) + --spacing(3) + --spacing(3)
+    );
+  }
+}
+
 /* the date above the entry on a narrow screen, in a column of its own left of the line on a wider one. a year is a row
    of the same grid, the line goes through it without a gap */
 .company-closure-timeline__entry,
@@ -386,14 +445,10 @@
   margin-top: --spacing(0.5);
 }
 
-/* the timeline goes back in time downwards, the previous year comes at its end */
+/* the timeline goes back in time downwards, the button to the previous year comes at its end, as far from the last
+   year as the years are from each other */
 .company-closure-timeline__previous-year {
-  display: inline-flex;
-  align-items: center;
-  min-height: --spacing(11);
-  margin-top: --spacing(2);
-  font-size: var(--text-sm);
-  font-weight: var(--font-weight-semibold);
+  margin-top: --spacing(4);
 }
 
 /* in the form the timeline takes the columns of label and input, the info column keeps the hints */

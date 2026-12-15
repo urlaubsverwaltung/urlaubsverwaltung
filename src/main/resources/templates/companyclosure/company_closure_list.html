@@ -94,7 +94,7 @@
         <!--/* the timeline goes back in time downwards, the link to the year before it comes at its end */-->
         <a
           th:href="${selectedClosureId == null} ? @{/web/company-closure(year=${earlierYearRange})} : @{/web/company-closure(closure=${selectedClosureId}, year=${earlierYearRange})}"
-          class="company-closure-timeline__previous-year"
+          class="button company-closure-timeline__previous-year"
           th:text="#{company-closure.timeline.earlierYear.show(${earlierYear})}"
           >2025 anzeigen</a
         >

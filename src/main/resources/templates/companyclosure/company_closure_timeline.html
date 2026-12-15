@@ -6,7 +6,7 @@
   </head>
   <body>
     <!--/* the timeline of the list: the years, the latest first, each with its entries */-->
-    <div th:fragment="timeline(years)" class="company-closure-timeline">
+    <div th:fragment="timeline(years)" class="company-closure-timeline company-closure-timeline--boxed">
       <section th:each="year : ${years}" class="company-closure-timeline__year">
         <h2 class="company-closure-timeline__year-heading">
           <span class="company-closure-timeline__year-label" th:text="${year.year}">2026</span>
