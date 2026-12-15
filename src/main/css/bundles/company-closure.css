@@ -723,9 +723,10 @@
 
 /* on a narrow screen a bottom sheet sliding up like the one of duet-date-picker, with its breakpoint. from there on it
    hangs from its button: below it, above it when there is no room below, ending with the button, which ends the row
-   of the inputs */
+   of the inputs. the generic popover animates it (popover.css) */
 .month-day-period-picker__popover {
-  --month-day-period-picker-duration: 300ms;
+  /* the generic popover hangs from its button, the sheet spans the screen */
+  position-area: none;
   inset: auto 0 0;
   width: auto;
   max-width: none;
@@ -735,36 +736,16 @@
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
   background-color: var(--color-white);
   color: var(--color-zinc-900);
-  translate: none;
-  transition:
-    translate var(--month-day-period-picker-duration) ease,
-    display var(--month-day-period-picker-duration) allow-discrete,
-    overlay var(--month-day-period-picker-duration) allow-discrete;
 
   @variant dark {
     background-color: var(--color-zinc-800);
     color: var(--color-zinc-100);
   }
 
-  &:not(:popover-open) {
-    translate: 0 100%;
-  }
-
-  @starting-style {
-    &:popover-open {
-      translate: 0 100%;
-    }
-  }
-
-  &::backdrop {
-    background-color: rgb(0 0 0 / 0.5);
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    --month-day-period-picker-duration: 0ms;
-  }
-
   @media (width >= 36em) {
+    /* it does not slide up but fades in, the script moves it in from its button (month-day-period-picker.js) */
+    --popover-y-start: 0px;
+
     position-area: block-end span-inline-start;
     position-try-fallbacks: flip-block, flip-inline;
     inset: auto;
@@ -774,28 +755,11 @@
     border: 1px solid var(--color-zinc-200);
     border-radius: var(--radius-lg);
     box-shadow: 0 6px 12px rgb(0 0 0 / 0.175);
-    /* it fades in, the script moves it in from its button (month-day-period-picker.js). it hides at once: webkit loses
-       the anchor of a popover whose hiding is animated (https://bugs.webkit.org/show_bug.cgi?id=309921) */
-    transition: none;
-
-    &:popover-open {
-      transition: opacity 150ms ease-out;
-    }
-
-    @starting-style {
-      &:popover-open {
-        opacity: 0;
-      }
-    }
 
     @variant dark {
       border-color: var(--color-zinc-700);
       background-color: var(--color-zinc-900);
       box-shadow: none;
-    }
-
-    &:not(:popover-open) {
-      translate: none;
     }
 
     &::backdrop {
