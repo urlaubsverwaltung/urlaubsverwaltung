@@ -393,15 +393,6 @@
   color: var(--company-closure-timeline-muted);
 }
 
-.company-closure-timeline__badge {
-  padding: 0 --spacing(2);
-  border: 1px solid currentColor;
-  border-radius: calc(infinity * 1px);
-  font-size: var(--text-xs);
-  line-height: var(--text-xs--line-height);
-  font-weight: var(--font-weight-bold);
-}
-
 /* the bar beside the text of an occurrence, as tall as the text */
 .company-closure-timeline__occurrence {
   display: flex;

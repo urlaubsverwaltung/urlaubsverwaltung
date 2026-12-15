@@ -82,10 +82,7 @@
                 <span class="sr-only" th:text="#{action.edit}">Bearbeiten</span>
               </a>
               <th:block th:if="${not linked}" th:text="${entry.name}">Heiligabend</th:block>
-              <span
-                th:if="${entry.ongoing}"
-                class="company-closure-timeline__badge"
-                th:text="#{company-closure.timeline.ongoing}"
+              <span th:if="${entry.ongoing}" class="badge" th:text="#{company-closure.timeline.ongoing}"
                 >läuft gerade</span
               >
             </p>
