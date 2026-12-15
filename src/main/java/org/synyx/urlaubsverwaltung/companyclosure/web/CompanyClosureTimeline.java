@@ -87,10 +87,9 @@ final class CompanyClosureTimeline {
      */
     private static int rankOnTheSameDay(CompanyClosureTimelineEntry entry) {
         return switch (entry) {
-            case Changes changes -> 0;
-            case Version version -> 0;
-            case Today today -> 1;
-            case Occurrence occurrence -> 2;
+            case Changes _, Version _ -> 0;
+            case Today _ -> 1;
+            case Occurrence _ -> 2;
         };
     }
 
