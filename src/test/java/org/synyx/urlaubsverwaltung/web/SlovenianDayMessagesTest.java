@@ -69,6 +69,26 @@ class SlovenianDayMessagesTest {
             .isEqualTo("vaša odsotnost se začne " + expected);
     }
 
+    @ParameterizedTest
+    @CsvSource({"5", "101", "102", "103"})
+    void rendersCountsWithoutCountDependentNouns(int count) {
+
+        final ResourceBundleMessageSource messages = messageSource("messages");
+        final ResourceBundleMessageSource mail = messageSource("MailMessages");
+        final Object[] arguments = {count};
+
+        assertThat(messages.getMessage("department-picker.persons", arguments, SLOVENIAN))
+            .isEqualTo("Število oseb: " + count);
+        assertThat(messages.getMessage("company.overview.distribution.sick-days.amountEmployees", arguments, SLOVENIAN))
+            .isEqualTo("Število zaposlenih: " + count);
+        assertThat(messages.getMessage("company.overview.distribution.sick-days.entry.single", arguments, SLOVENIAN))
+            .isEqualTo("dni: " + count);
+        assertThat(messages.getMessage("overtime.error.minimumReductionRequired", arguments, SLOVENIAN))
+            .isEqualTo("Najmanjše koriščenje nadur v urah: " + count + ".");
+        assertThat(mail.getMessage("subject.application.cronRemind", arguments, SLOVENIAN))
+            .isEqualTo("Opomnik: število zahtevkov za odsotnost, ki čakajo na odobritev: " + count);
+    }
+
     private static ResourceBundleMessageSource messageSource(String basename) {
         final ResourceBundleMessageSource source = new ResourceBundleMessageSource();
         source.setBasename(basename);
