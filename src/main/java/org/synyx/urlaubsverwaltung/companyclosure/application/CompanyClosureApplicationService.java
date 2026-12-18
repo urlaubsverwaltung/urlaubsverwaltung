@@ -9,7 +9,8 @@ import java.util.List;
 
 /**
  * Keeps the applications of company closures with an absence type in line with the closures: every active person
- * gets an allowed application for their work days of the occurrences in the current and the next year.
+ * that is not excluded from a closure gets an allowed application for their work days of the occurrences in the current
+ * and the next year.
  */
 public interface CompanyClosureApplicationService {
 

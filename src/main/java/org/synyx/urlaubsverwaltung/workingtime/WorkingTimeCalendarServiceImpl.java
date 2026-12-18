@@ -8,6 +8,7 @@ import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosure;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
+import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.publicholiday.PublicHoliday;
 import org.synyx.urlaubsverwaltung.publicholiday.PublicHolidaysService;
 import org.synyx.urlaubsverwaltung.settings.SettingsService;
@@ -149,10 +150,14 @@ class WorkingTimeCalendarServiceImpl implements WorkingTimeCalendarService {
             .filter(validFrom -> validFrom.isAfter(start))
             .orElse(start);
 
-        final Map<LocalDate, DayLength> companyClosuresByDate = companyClosureService.getCompanyClosures(publicHolidaysStart, end).stream()
-            .collect(toMap(CompanyClosure::date, CompanyClosure::dayLength));
+        // a person may be excluded from a closure, its days are work days for the person then
+        final List<PersonId> personIds = persons.stream().map(Person::getIdAsPersonId).toList();
+        final Map<PersonId, List<CompanyClosure>> companyClosuresByPerson = companyClosureService.getCompanyClosures(personIds, publicHolidaysStart, end);
 
         return persons.stream().map(person -> {
+
+            final Map<LocalDate, DayLength> companyClosuresByDate = companyClosuresByPerson.getOrDefault(person.getIdAsPersonId(), List.of()).stream()
+                .collect(toMap(CompanyClosure::date, CompanyClosure::dayLength));
 
             final List<WorkingTime> workingTimesInDateRange = workingTimesByPerson.getOrDefault(person, List.of())
                 .stream()

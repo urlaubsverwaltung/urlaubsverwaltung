@@ -35,6 +35,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 import static java.lang.invoke.MethodHandles.lookup;
 import static java.math.BigDecimal.ZERO;
@@ -63,8 +64,9 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
 
     private static final Logger LOG = getLogger(lookup().lookupClass());
 
-    // measured: 24 statements for a sync that changes nothing, for 10 as for 50 persons, one of them locks the closures
-    private static final long MAX_STATEMENTS_OF_UNCHANGED_SYNC = 24;
+    // measured: 26 statements for a sync that changes nothing, for 10 as for 50 persons, one of them locks the closures,
+    // two read the excluded persons of the closures
+    private static final long MAX_STATEMENTS_OF_UNCHANGED_SYNC = 26;
 
     private static final CompanyClosurePeriod SUMMER = new CompanyClosurePeriod(MonthDay.of(AUGUST, 10), MonthDay.of(AUGUST, 14));
     private static final Year CURRENT_YEAR = Year.now();
@@ -129,13 +131,70 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
     }
 
     @Test
+    void excludedPersonGetsNoApplications() {
+        final Person office = createPersons("office", 1, List.of(USER, OFFICE)).getFirst();
+        final List<Person> persons = createPersons("person", 2, List.of(USER));
+        final Person excluded = persons.getFirst();
+        final Long closureId = companyClosureService.createCompanyClosure(SUMMER, Map.of(GERMAN, "Sommerpause"), FULL,
+            JANUARY_FIRST, companyVacationId(), Set.of(excluded.getIdAsPersonId()), office);
+
+        sut.syncEntry(closureId, office, JANUARY_FIRST);
+
+        assertThat(linkedApplications(closureId, ALLOWED))
+            .extracting(Application::getPerson)
+            .doesNotContain(excluded)
+            .contains(persons.get(1), office);
+        assertThat(sut.impact(companyClosureService.getCompanyClosureEntries().stream().filter(entry -> entry.id().equals(closureId)).findFirst().orElseThrow(), JANUARY_FIRST))
+            .extracting(CompanyClosureApplicationService.Impact::person)
+            .doesNotContain(excluded);
+    }
+
+    @Test
+    void excludingAPersonLaterCancelsTheApplicationsFromTodayOn() {
+        final Person office = createPersons("office", 1, List.of(USER, OFFICE)).getFirst();
+        final Person person = createPersons("person", 1, List.of(USER)).getFirst();
+        final Long closureId = createSummerClosure(office);
+        sut.syncEntry(closureId, office, JANUARY_FIRST);
+
+        companyClosureService.updateCompanyClosure(closureId, Map.of(), null, null, Set.of(person.getIdAsPersonId()), office);
+        sut.syncEntry(closureId, office, LocalDate.now());
+
+        final LocalDate today = LocalDate.now();
+        assertThat(linkedApplications(closureId, ALLOWED))
+            .filteredOn(application -> application.getPerson().equals(person))
+            .allMatch(application -> application.getEndDate().isBefore(today));
+        assertThat(linkedApplications(closureId, CANCELLED))
+            .filteredOn(application -> application.getPerson().equals(person))
+            .isNotEmpty()
+            .allMatch(application -> !application.getEndDate().isBefore(today));
+    }
+
+    @Test
+    void includingAPersonAgainCreatesTheApplicationsFromTodayOn() {
+        final Person office = createPersons("office", 1, List.of(USER, OFFICE)).getFirst();
+        final Person person = createPersons("person", 1, List.of(USER)).getFirst();
+        final Long closureId = companyClosureService.createCompanyClosure(SUMMER, Map.of(GERMAN, "Sommerpause"), FULL,
+            JANUARY_FIRST, companyVacationId(), Set.of(person.getIdAsPersonId()), office);
+        sut.syncEntry(closureId, office, JANUARY_FIRST);
+
+        companyClosureService.updateCompanyClosure(closureId, Map.of(), null, null, Set.of(), office);
+        sut.syncEntry(closureId, office, LocalDate.now());
+
+        final LocalDate today = LocalDate.now();
+        assertThat(linkedApplications(closureId, ALLOWED))
+            .filteredOn(application -> application.getPerson().equals(person))
+            .isNotEmpty()
+            .allMatch(application -> !application.getStartDate().isBefore(today));
+    }
+
+    @Test
     void typeRemovedFromPlannedVersionCancelsFutureApplications() {
         final Person office = createPersons("office", 1, List.of(USER, OFFICE)).getFirst();
         final Long closureId = createSummerClosure(office);
         sut.syncEntry(closureId, office, JANUARY_FIRST);
 
         final CompanyClosureVersion withoutType = new CompanyClosureVersion(SUMMER, FULL, CURRENT_YEAR.plusYears(1).atDay(1));
-        companyClosureService.updateCompanyClosure(closureId, Map.of(), withoutType, null, office);
+        companyClosureService.updateCompanyClosure(closureId, Map.of(), withoutType, null, null, office);
         sut.syncEntry(closureId, office, JANUARY_FIRST);
 
         assertThat(linkedApplications(closureId, ALLOWED))
@@ -209,7 +268,7 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
     void impactCountsTheDaysTheStoredClosureClosesUntilTheSaveGivesThemAType() {
         final Person office = createPersons("office", 1, List.of(USER, OFFICE)).getFirst();
         final Person anne = createPersons("anne", 1, List.of(USER)).getFirst();
-        final Long closureId = companyClosureService.createCompanyClosure(SUMMER, Map.of(GERMAN, "Sommerpause"), FULL, JANUARY_FIRST, null, office);
+        final Long closureId = companyClosureService.createCompanyClosure(SUMMER, Map.of(GERMAN, "Sommerpause"), FULL, JANUARY_FIRST, null, Set.of(), office);
         final CompanyClosureEntry typed = new CompanyClosureEntry(closureId, locale -> "Sommerpause", Map.of(),
             List.of(new CompanyClosureVersion(SUMMER, FULL, JANUARY_FIRST, companyVacationId())));
 
@@ -238,7 +297,7 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
     }
 
     private Long createSummerClosure(Person office) {
-        return companyClosureService.createCompanyClosure(SUMMER, Map.of(GERMAN, "Sommerpause"), FULL, CURRENT_YEAR.atDay(1), companyVacationId(), office);
+        return companyClosureService.createCompanyClosure(SUMMER, Map.of(GERMAN, "Sommerpause"), FULL, CURRENT_YEAR.atDay(1), companyVacationId(), Set.of(), office);
     }
 
     private Long companyVacationId() {

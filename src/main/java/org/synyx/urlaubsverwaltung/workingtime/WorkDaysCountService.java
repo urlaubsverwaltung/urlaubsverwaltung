@@ -10,6 +10,7 @@ import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosure;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
+import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.publicholiday.PublicHoliday;
 import org.synyx.urlaubsverwaltung.publicholiday.PublicHolidaysService;
 
@@ -96,7 +97,8 @@ public class WorkDaysCountService {
         requireCalculableDuration(dateRange);
 
         final Map<DateRange, WorkingTime> workingTimes = workingTimeService.getWorkingTimesByPersonAndDateRange(person, dateRange);
-        return calculateWorkDaysByYear(dayLength, startDate, endDate, person, workingTimes, closedDayLengths(startDate, endDate));
+        final Map<LocalDate, DayLength> closedDayLengths = closedDayLengths(companyClosureService.getCompanyClosures(person.getIdAsPersonId(), startDate, endDate));
+        return calculateWorkDaysByYear(dayLength, startDate, endDate, person, workingTimes, closedDayLengths);
     }
 
     /**
@@ -168,7 +170,8 @@ public class WorkDaysCountService {
 
         final LocalDate earliestStart = applications.stream().map(a -> clipStart(a.getStartDate(), limitedToDateRange)).min(LocalDate::compareTo).orElseThrow();
         final LocalDate latestEnd = applications.stream().map(a -> clipEnd(a.getEndDate(), limitedToDateRange)).max(LocalDate::compareTo).orElseThrow();
-        final Map<LocalDate, DayLength> closedDayLengths = closedDayLengths(earliestStart, latestEnd);
+        final List<PersonId> personIds = persons.stream().map(Person::getIdAsPersonId).toList();
+        final Map<PersonId, List<CompanyClosure>> closuresByPerson = companyClosureService.getCompanyClosures(personIds, earliestStart, latestEnd);
 
         final Map<Application, SortedMap<Integer, BigDecimal>> workDaysByYearByApplication = new LinkedHashMap<>();
         for (Application application : applications) {
@@ -177,6 +180,7 @@ public class WorkDaysCountService {
             final List<WorkingTime> personWorkingTimes = workingTimesByPerson.getOrDefault(application.getPerson(), List.of());
             final Map<DateRange, WorkingTime> workingTimes =
                 WorkingTimeServiceImpl.workingTimesByDateRange(personWorkingTimes, new DateRange(startDate, endDate));
+            final Map<LocalDate, DayLength> closedDayLengths = closedDayLengths(closuresByPerson.getOrDefault(application.getPerson().getIdAsPersonId(), List.of()));
             workDaysByYearByApplication.put(application,
                 calculateWorkDaysByYear(application.getDayLength(), startDate, endDate, application.getPerson(), workingTimes, closedDayLengths));
         }
@@ -243,8 +247,8 @@ public class WorkDaysCountService {
         return workDaysByYear;
     }
 
-    private Map<LocalDate, DayLength> closedDayLengths(LocalDate startDate, LocalDate endDate) {
-        return companyClosureService.getCompanyClosures(startDate, endDate).stream()
+    private static Map<LocalDate, DayLength> closedDayLengths(List<CompanyClosure> closures) {
+        return closures.stream()
             .collect(toMap(CompanyClosure::date, CompanyClosure::dayLength));
     }
 

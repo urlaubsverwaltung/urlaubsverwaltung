@@ -7,7 +7,6 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Predicate;
 
@@ -37,7 +36,9 @@ final class CompanyVacationPlanner {
     /**
      * @param workDayLength           working time of the person, {@link DayLength#ZERO} on non-work days and public holidays
      * @param coveredDayLength        portion of the day covered by the person's own applications and sick notes
-     * @param exceptedOccurrenceYears occurrences of the closure the person got an exception for
+     * @param excepted                whether the person gets no application for a day: the occurrences the person got
+     *                                an exception for and the days the person is excluded from the closure. Like an
+     *                                unwanted work day an excepted work day ends a run.
      * @return maximal runs of wanted days with the same day length, type and occurrence year. Non-work days do not break
      * a run, a full-day run also takes the non-work days before and after it the closure closes in full, a half-day run
      * is a single day.
@@ -45,7 +46,7 @@ final class CompanyVacationPlanner {
     static List<PlannedRun> wantedRuns(CompanyClosureEntry entry, LocalDate from, LocalDate to,
                                        Function<LocalDate, DayLength> workDayLength,
                                        Function<LocalDate, DayLength> coveredDayLength,
-                                       Set<Integer> exceptedOccurrenceYears) {
+                                       Predicate<LocalDate> excepted) {
 
         final List<PlannedRun> runs = new ArrayList<>();
         boolean runOpen = false;
@@ -53,7 +54,7 @@ final class CompanyVacationPlanner {
 
         for (LocalDate date = from; !date.isAfter(to); date = date.plusDays(1)) {
             final DayLength workDay = workDayLength.apply(date);
-            final DayLength wanted = workDay == ZERO ? ZERO : wantedDayLength(entry, date, workDay, coveredDayLength.apply(date), exceptedOccurrenceYears);
+            final DayLength wanted = workDay == ZERO ? ZERO : wantedDayLength(entry, date, workDay, coveredDayLength.apply(date), excepted);
             if (wanted == ZERO) {
                 // a non-work day keeps the run open, an unwanted work day ends it
                 runOpen = runOpen && workDay == ZERO;
@@ -74,7 +75,7 @@ final class CompanyVacationPlanner {
 
         // a day has one type, and runs of one type and occurrence only apart by non-work days are one: widened runs do not overlap
         final Predicate<LocalDate> closedNonWorkDay = date -> workDayLength.apply(date) == ZERO
-            && wantedDayLength(entry, date, FULL, coveredDayLength.apply(date), exceptedOccurrenceYears) == FULL;
+            && wantedDayLength(entry, date, FULL, coveredDayLength.apply(date), excepted) == FULL;
         return runs.stream()
             .map(run -> run.dayLength() == FULL ? widened(run, entry, from, to, closedNonWorkDay) : run)
             .toList();
@@ -135,9 +136,9 @@ final class CompanyVacationPlanner {
     }
 
     private static DayLength wantedDayLength(CompanyClosureEntry entry, LocalDate date, DayLength workDay,
-                                             DayLength covered, Set<Integer> exceptedOccurrenceYears) {
+                                             DayLength covered, Predicate<LocalDate> excepted) {
         final Optional<Long> vacationTypeId = entry.vacationTypeIdOn(date);
-        if (vacationTypeId.isEmpty() || exceptedOccurrenceYears.contains(entry.occurrenceYear(date))) {
+        if (vacationTypeId.isEmpty() || excepted.test(date)) {
             return ZERO;
         }
         return minus(intersection(entry.dayLengthOn(date), workDay), covered);

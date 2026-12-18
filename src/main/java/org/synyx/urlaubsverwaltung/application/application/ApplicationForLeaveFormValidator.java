@@ -198,7 +198,7 @@ class ApplicationForLeaveFormValidator implements Validator {
         }
 
         if (endDate == null || startDate.isEqual(endDate)) {
-            validateCompanyClosure(startDate, dayLength, errors);
+            validateCompanyClosure(applicationForm.getPerson(), startDate, dayLength, errors);
         }
 
         if (applicationForm.getDayLength() != DayLength.FULL && !settings.getApplicationSettings().isAllowHalfDays()) {
@@ -206,8 +206,11 @@ class ApplicationForLeaveFormValidator implements Validator {
         }
     }
 
-    private void validateCompanyClosure(LocalDate date, DayLength applicationDayLength, Errors errors) {
-        companyClosureService.getCompanyClosures(date, date).stream().findFirst()
+    /**
+     * A closure the person is excluded from does not close the day for the person.
+     */
+    private void validateCompanyClosure(Person person, LocalDate date, DayLength applicationDayLength, Errors errors) {
+        companyClosureService.getCompanyClosures(person.getIdAsPersonId(), date, date).stream().findFirst()
             .ifPresent(closure -> rejectOverlapWithCompanyClosure(closure, applicationDayLength, errors));
     }
 

@@ -13,8 +13,8 @@ import java.time.LocalDate;
 import java.time.MonthDay;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 import static java.time.DayOfWeek.SATURDAY;
 import static java.time.DayOfWeek.SUNDAY;
@@ -44,52 +44,53 @@ class CompanyVacationPlannerTest {
 
     private static final Function<LocalDate, DayLength> FULL_WORKING_TIME = CompanyVacationPlannerTest::mondayToFriday;
     private static final Function<LocalDate, DayLength> NOTHING_COVERED = date -> ZERO;
+    private static final Predicate<LocalDate> NOTHING_EXCEPTED = date -> false;
 
     @Test
     void fullWeekGivesOneRunOverWholePeriodWithWeekendsAtItsEnds() {
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, NOTHING_COVERED, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, NOTHING_COVERED, NOTHING_EXCEPTED);
 
         assertThat(runs).containsExactly(new PlannedRun(DEC_27, JAN_2, FULL, 42L));
     }
 
     @Test
     void publicHolidayInsideDoesNotBreakRun() {
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, CompanyVacationPlannerTest::holidayOnDec29, NOTHING_COVERED, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, CompanyVacationPlannerTest::holidayOnDec29, NOTHING_COVERED, NOTHING_EXCEPTED);
 
         assertThat(runs).containsExactly(new PlannedRun(DEC_27, JAN_2, FULL, 42L));
     }
 
     @Test
     void publicHolidayAtTheEndBelongsToRun() {
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, CompanyVacationPlannerTest::holidayOnJan1, NOTHING_COVERED, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, CompanyVacationPlannerTest::holidayOnJan1, NOTHING_COVERED, NOTHING_EXCEPTED);
 
         assertThat(runs).containsExactly(new PlannedRun(DEC_27, JAN_2, FULL, 42L));
     }
 
     @Test
     void runEndsOnLastWantedDay() {
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, CompanyVacationPlannerTest::fullDayCoveredFromJan1, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, CompanyVacationPlannerTest::fullDayCoveredFromJan1, NOTHING_EXCEPTED);
 
         assertThat(runs).containsExactly(new PlannedRun(DEC_27, DEC_31, FULL, 42L));
     }
 
     @Test
     void runTakesNoCoveredNonWorkDay() {
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, CompanyVacationPlannerTest::fullDayCoveredOnDec27, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, CompanyVacationPlannerTest::fullDayCoveredOnDec27, NOTHING_EXCEPTED);
 
         assertThat(runs).containsExactly(new PlannedRun(DEC_28, JAN_2, FULL, 42L));
     }
 
     @Test
     void nonWorkDaysWithoutWantedWorkDayGiveNoRun() {
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, CompanyVacationPlannerTest::mondayToFriday, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, CompanyVacationPlannerTest::mondayToFriday, NOTHING_EXCEPTED);
 
         assertThat(runs).isEmpty();
     }
 
     @Test
     void halfDayRunTakesNoNonWorkDay() {
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, CompanyVacationPlannerTest::morningWorkOnJan1, NOTHING_COVERED, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, CompanyVacationPlannerTest::morningWorkOnJan1, NOTHING_COVERED, NOTHING_EXCEPTED);
 
         assertThat(runs).containsExactly(
             new PlannedRun(DEC_27, DEC_31, FULL, 42L),
@@ -103,7 +104,7 @@ class CompanyVacationPlannerTest {
         final CompanyClosureVersion type43 = new CompanyClosureVersion(PERIOD, FULL, DEC_30, 43L);
         final CompanyClosureEntry entry = new CompanyClosureEntry(1L, locale -> "name", Map.of(), List.of(type42, type43));
 
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry, FROM, TO, FULL_WORKING_TIME, NOTHING_COVERED, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry, FROM, TO, FULL_WORKING_TIME, NOTHING_COVERED, NOTHING_EXCEPTED);
 
         assertThat(runs).containsExactly(
             new PlannedRun(DEC_27, DEC_29, FULL, 42L),
@@ -118,7 +119,7 @@ class CompanyVacationPlannerTest {
         final CompanyClosureVersion type43 = new CompanyClosureVersion(period, FULL, DEC_26, 43L);
         final CompanyClosureEntry entry = new CompanyClosureEntry(1L, locale -> "name", Map.of(), List.of(type42, type43));
 
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry, DEC_24, DEC_31, FULL_WORKING_TIME, NOTHING_COVERED, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry, DEC_24, DEC_31, FULL_WORKING_TIME, NOTHING_COVERED, NOTHING_EXCEPTED);
 
         assertThat(runs).containsExactly(
             new PlannedRun(DEC_24, DEC_25, FULL, 42L),
@@ -128,7 +129,7 @@ class CompanyVacationPlannerTest {
 
     @Test
     void ownFullDayInsideSplitsRun() {
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, CompanyVacationPlannerTest::fullDayCoveredOnDec30, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, CompanyVacationPlannerTest::fullDayCoveredOnDec30, NOTHING_EXCEPTED);
 
         assertThat(runs).containsExactly(
             new PlannedRun(DEC_27, DEC_29, FULL, 42L),
@@ -138,7 +139,7 @@ class CompanyVacationPlannerTest {
 
     @Test
     void ownMorningLeavesNoonOfFullClosureDay() {
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, CompanyVacationPlannerTest::morningCoveredOnDec30, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, CompanyVacationPlannerTest::morningCoveredOnDec30, NOTHING_EXCEPTED);
 
         assertThat(runs).containsExactly(
             new PlannedRun(DEC_27, DEC_29, FULL, 42L),
@@ -149,7 +150,7 @@ class CompanyVacationPlannerTest {
 
     @Test
     void halfDayWorkingTimeOfFullClosureDayGivesSingleHalfDayRun() {
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, CompanyVacationPlannerTest::morningWorkOnDec30, NOTHING_COVERED, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, CompanyVacationPlannerTest::morningWorkOnDec30, NOTHING_COVERED, NOTHING_EXCEPTED);
 
         assertThat(runs).containsExactly(
             new PlannedRun(DEC_27, DEC_29, FULL, 42L),
@@ -159,17 +160,25 @@ class CompanyVacationPlannerTest {
     }
 
     @Test
-    void newYearDaysBelongToOccurrenceOfYearBefore() {
-        final List<PlannedRun> exceptedIn2026 = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, NOTHING_COVERED, Set.of(2026));
-        assertThat(exceptedIn2026).isEmpty();
+    void exceptedDaysAreNotWanted() {
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, NOTHING_COVERED, date -> !date.isBefore(DEC_30));
 
-        final List<PlannedRun> exceptedIn2027 = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, NOTHING_COVERED, Set.of(2027));
-        assertThat(exceptedIn2027).containsExactly(new PlannedRun(DEC_27, JAN_2, FULL, 42L));
+        assertThat(runs).containsExactly(new PlannedRun(DEC_27, DEC_29, FULL, 42L));
+    }
+
+    @Test
+    void exceptedWorkDayEndsRun() {
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(42L), FROM, TO, FULL_WORKING_TIME, NOTHING_COVERED, DEC_30::equals);
+
+        assertThat(runs).containsExactly(
+            new PlannedRun(DEC_27, DEC_29, FULL, 42L),
+            new PlannedRun(DEC_31, JAN_2, FULL, 42L)
+        );
     }
 
     @Test
     void untypedVersionWantsNothing() {
-        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(null), FROM, TO, FULL_WORKING_TIME, NOTHING_COVERED, Set.of());
+        final List<PlannedRun> runs = CompanyVacationPlanner.wantedRuns(entry(null), FROM, TO, FULL_WORKING_TIME, NOTHING_COVERED, NOTHING_EXCEPTED);
 
         assertThat(runs).isEmpty();
     }

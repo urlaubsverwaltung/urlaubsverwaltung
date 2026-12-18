@@ -81,6 +81,7 @@ class CalculationServiceTest {
     @Test
     void ensureEditedApplicationMovedAfterExpiryDateIsCheckedLikeANewApplication() {
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
 
         final LocalDate startDate = LocalDate.of(2027, JUNE, 7);
         final LocalDate endDate = LocalDate.of(2027, JUNE, 18);
@@ -117,6 +118,7 @@ class CalculationServiceTest {
     @Test
     void testCheckApplicationSameYearAndEnoughDaysLeftWhenApplicationLengthIncreasesByEditing() {
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
 
         final LocalDate startDate = LocalDate.of(2012, AUGUST, 20);
         final LocalDate endDate = LocalDate.of(2012, AUGUST, 21);
@@ -154,6 +156,7 @@ class CalculationServiceTest {
     @Test
     void testCheckApplicationSameYearAndEnoughDaysLeftWillBeTakenFromRemainingVacationDaysWhenApplicationLengthIncreasesByEditing() {
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
 
         final LocalDate startDate = LocalDate.of(2012, AUGUST, 20);
         final LocalDate endDate = LocalDate.of(2012, AUGUST, 23);
@@ -193,6 +196,7 @@ class CalculationServiceTest {
     void testCheckApplicationDifferentYearAndEnoughDaysLeftWhenApplicationLengthIncreasesByEditing() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
 
         final LocalDate startDate = LocalDate.of(2012, DECEMBER, 28);
         final LocalDate endDate = LocalDate.of(2013, JANUARY, 7);
@@ -248,6 +252,7 @@ class CalculationServiceTest {
     @Test
     void testCheckApplicationSameYearAndEnoughDaysLeft() {
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationDate = LocalDate.of(2012, AUGUST, 20);
 
         final WorkingTime workingTime = new WorkingTime(person, applicationDate, GERMANY_BADEN_WUERTTEMBERG, false);
@@ -287,6 +292,7 @@ class CalculationServiceTest {
     @Test
     void testCheckApplicationSameYearAndNotEnoughDaysLeft() {
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationDate = LocalDate.of(2012, AUGUST, 20);
 
         final WorkingTime workingTime = new WorkingTime(person, applicationDate, GERMANY_BADEN_WUERTTEMBERG, false);
@@ -326,6 +332,7 @@ class CalculationServiceTest {
     void testCheckApplicationSameYearAndExactEnoughDaysLeft() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationDate = LocalDate.of(2012, AUGUST, 20);
 
         final WorkingTime workingTime = new WorkingTime(person, applicationDate, GERMANY_BADEN_WUERTTEMBERG, false);
@@ -364,6 +371,7 @@ class CalculationServiceTest {
     @Test
     void testCheckApplicationOneDayIsToMuch() {
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationDate = LocalDate.of(2012, AUGUST, 20);
 
         final WorkingTime workingTime = new WorkingTime(person, applicationDate, GERMANY_BADEN_WUERTTEMBERG, false);
@@ -406,6 +414,7 @@ class CalculationServiceTest {
     @Test
     void testCheckApplicationRemainingVacationDaysLeftNotUsedAfterApril() {
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationStartDate = LocalDate.of(2012, AUGUST, 6);
         final LocalDate applicationEndDate = LocalDate.of(2012, AUGUST, 20);
 
@@ -446,6 +455,7 @@ class CalculationServiceTest {
     void testPersonWithoutHolidayAccount() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate date = LocalDate.of(2012, AUGUST, 20);
 
         final WorkingTime workingTime = new WorkingTime(person, date, GERMANY_BADEN_WUERTTEMBERG, false);
@@ -462,6 +472,7 @@ class CalculationServiceTest {
     @Test
     void testCheckApplicationOneDayIsOkay() {
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationDate = LocalDate.of(2012, AUGUST, 20);
 
         final WorkingTime workingTime = new WorkingTime(person, applicationDate, GERMANY_BADEN_WUERTTEMBERG, false);
@@ -503,6 +514,7 @@ class CalculationServiceTest {
     @Test
     void testCheckApplicationLastYear() {
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationDate = LocalDate.of(2012, AUGUST, 20);
 
         final WorkingTime workingTime = new WorkingTime(person, applicationDate, GERMANY_BADEN_WUERTTEMBERG, false);
@@ -543,6 +555,7 @@ class CalculationServiceTest {
     void testCheckApplicationOneDayIsOkayOverAYear() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate startDate = LocalDate.of(2012, DECEMBER, 30);
         final LocalDate endDate = LocalDate.of(2013, JANUARY, 2);
 
@@ -597,6 +610,7 @@ class CalculationServiceTest {
     void testCheckApplicationOneDayIsNotOkayOverAYear() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationStartDate = LocalDate.of(2012, DECEMBER, 30);
         final LocalDate applicationEndDate = LocalDate.of(2013, JANUARY, 2);
 
@@ -642,6 +656,7 @@ class CalculationServiceTest {
     @Test
     void testCheckApplicationNextYearUsingRemainingAlready() {
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationStartDate = LocalDate.of(2012, AUGUST, 20);
         final LocalDate applicationEndDate = LocalDate.of(2012, AUGUST, 30);
 
@@ -690,6 +705,7 @@ class CalculationServiceTest {
     @Test
     void ensureApplicationMayUseTheDaysLeftAfterRemainingVacationDaysUsedNextYear() {
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationStartDate = LocalDate.of(2012, AUGUST, 20);
         final LocalDate applicationEndDate = LocalDate.of(2012, AUGUST, 21);
 
@@ -729,6 +745,7 @@ class CalculationServiceTest {
     void ensureApplicationBeforeExpiryDateIsValidWithVacationLeftBeforeExpiryDateAndNoVacationLeftAfterApril() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationDate = LocalDate.of(2022, FEBRUARY, 1);
 
         final WorkingTime workingTime = new WorkingTime(person, applicationDate, GERMANY_BADEN_WUERTTEMBERG, false);
@@ -765,6 +782,7 @@ class CalculationServiceTest {
     @Test
     void ensureApplicationBeforeExpiryDateIsValidWithNotEnoughRemainingVacationDaysAndOneDayAnnualVacation() {
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationStart = LocalDate.of(2022, FEBRUARY, 1);
         final LocalDate applicationEnd = LocalDate.of(2022, FEBRUARY, 2);
 
@@ -811,6 +829,7 @@ class CalculationServiceTest {
     void ensureApplicationAfterAprilNotValidWithNoVacationLeftAfterApril() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationDate = LocalDate.of(2022, APRIL, 1);
 
         final WorkingTime workingTime = new WorkingTime(person, applicationDate, GERMANY_BADEN_WUERTTEMBERG, false);
@@ -856,6 +875,7 @@ class CalculationServiceTest {
     void ensureApplicationAfterAprilIsValidWithRemainingNotExpiringVacationDays() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationDate = LocalDate.of(2022, APRIL, 1);
 
         final WorkingTime workingTime = new WorkingTime(person, applicationDate, GERMANY_BADEN_WUERTTEMBERG, false);
@@ -901,6 +921,7 @@ class CalculationServiceTest {
     void ensureApplicationBeforeAndAfterAprilIsValidWithVacationLeftBeforeExpiryDateAndVacationLeftAfterApril() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationStart = LocalDate.of(2022, MARCH, 31);
         final LocalDate applicationEnd = LocalDate.of(2022, APRIL, 1);
 
@@ -958,6 +979,7 @@ class CalculationServiceTest {
     private boolean checkApplicationAcrossExpiryDate(LocalDate applicationEnd) {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate applicationStart = LocalDate.of(2026, MARCH, 30);
 
         final WorkingTime workingTime = new WorkingTime(person, applicationStart, GERMANY_BADEN_WUERTTEMBERG, false);
@@ -991,6 +1013,7 @@ class CalculationServiceTest {
     void ensureApplicationBeforeAndAfterAprilNotInvalidWithVacationLeftBeforeExpiryDateAndNoVacationLeftAfterApril() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate start = LocalDate.of(2022, MARCH, 31);
         final LocalDate end = LocalDate.of(2022, APRIL, 1);
 
@@ -1037,6 +1060,7 @@ class CalculationServiceTest {
     void ensureApplicationBeforeAndAfterAprilNotValidWithNoVacationLeftBeforeExpiryDateAndVacationLeftAfterApril() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate start = LocalDate.of(2022, MARCH, 31);
         final LocalDate end = LocalDate.of(2022, APRIL, 1);
 
@@ -1082,6 +1106,7 @@ class CalculationServiceTest {
     @Test
     void testCheckApplicationSameYearAndWithExpiryDateOnFirstJanuaryIsOk() {
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
 
         final LocalDate applicationStartDate = LocalDate.of(2012, AUGUST, 20);
         final LocalDate applicationEndDate = LocalDate.of(2012, AUGUST, 21);

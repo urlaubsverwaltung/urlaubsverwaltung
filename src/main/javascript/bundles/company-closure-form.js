@@ -49,7 +49,7 @@ document.addEventListener("turbo:render", offerHalfDaysOfAllPeriods);
 offerHalfDaysOfAllPeriods();
 
 // like the impact of a blackout period, the persons with too few vacation days for the closure of the form are shown
-// while it is filled in. the frame is looked up each time, the page may have been morphed. after a save turbo renders
+// while it is filled in, without the persons excluded from it. the frame is looked up each time, the page may have been morphed. after a save turbo renders
 // the list page, these listeners stay and find no frame.
 function loadImpact(changedDate) {
   const frame = document.querySelector("[data-company-closure-impact]");
@@ -69,8 +69,22 @@ function loadImpact(changedDate) {
 document.addEventListener("change", (event) => {
   // a date is taken from the duetChange event, its hidden input still holds the old value on change. the names do not
   // change the impact, reloading it would close the entries opened right after entering a name.
-  if (!event.target.closest("duet-date-picker") && !event.target.name?.startsWith("names[")) {
+  // neither does the search for persons to exclude, only choosing one does.
+  if (
+    !event.target.closest("duet-date-picker") &&
+    !event.target.name?.startsWith("names[") &&
+    event.target.name !== "excludedPersonQuery"
+  ) {
     loadImpact();
+  }
+});
+
+// the search for persons to exclude runs while typing. enter would submit the form with its default button and save
+// the closure, it runs the search instead.
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && event.target.name === "excludedPersonQuery") {
+    event.preventDefault();
+    document.querySelector("#excluded-person-search-submit")?.click();
   }
 });
 document.addEventListener("duetChange", (event) =>

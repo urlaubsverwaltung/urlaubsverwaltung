@@ -301,13 +301,15 @@ public class AbsenceOverviewViewController implements HasLaunchpad, HasPersonSea
         // load the working times of all persons with a single query instead of one query per person
         final Map<Person, Map<DateRange, WorkingTime>> workingTimesByPerson = workingTimeService.getWorkingTimesByPersonsAndDateRange(personList, dateRange);
 
-        // a company closure shows up like a public holiday - for every person
-        final List<PublicHoliday> companyClosures = companyClosureService.getCompanyClosures(dateRange.startDate(), dateRange.endDate()).stream()
-            .map(closure -> toPublicHoliday(closure, locale))
-            .toList();
+        // a company closure shows up like a public holiday - for every person it applies to
+        final List<PersonId> personIds = personList.stream().map(Person::getIdAsPersonId).toList();
+        final Map<PersonId, List<CompanyClosure>> companyClosuresByPerson = companyClosureService.getCompanyClosures(personIds, dateRange.startDate(), dateRange.endDate());
 
         final Map<Person, Map<LocalDate, PublicHoliday>> publicHolidaysOfAllPersons = new HashMap<>();
         for (Person person : personList) {
+            final List<PublicHoliday> companyClosures = companyClosuresByPerson.getOrDefault(person.getIdAsPersonId(), List.of()).stream()
+                .map(closure -> toPublicHoliday(closure, locale))
+                .toList();
             publicHolidaysOfAllPersons.put(person, getPublicHolidaysOfPerson(workingTimesByPerson.getOrDefault(person, Map.of()), companyClosures));
         }
 

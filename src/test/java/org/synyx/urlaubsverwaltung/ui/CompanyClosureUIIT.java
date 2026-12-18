@@ -31,6 +31,7 @@ import java.time.LocalDate;
 import java.time.MonthDay;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 import static com.microsoft.playwright.assertions.PlaywrightAssertions.assertThat;
@@ -173,7 +174,7 @@ class CompanyClosureUIIT {
     void ensureClosureDayIsEditedAndCancelLeadsToTheOverviewAfterInvalidSubmits(Page page) {
 
         final Person office = loginAsOffice(page, "closure.edit@example.org");
-        companyClosureService.createCompanyClosure(CompanyClosurePeriod.of(MonthDay.of(JUNE, 16)), Map.of(GERMAN, "Sommerfest"), FULL, LocalDate.now(), null, office);
+        companyClosureService.createCompanyClosure(CompanyClosurePeriod.of(MonthDay.of(JUNE, 16)), Map.of(GERMAN, "Sommerfest"), FULL, LocalDate.now(), null, Set.of(), office);
         final Long id = companyClosureService.getCompanyClosureEntries().stream()
             .filter(entry -> entry.name(GERMAN).equals("Sommerfest"))
             .findFirst().orElseThrow().id();

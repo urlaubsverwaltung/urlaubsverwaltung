@@ -26,6 +26,7 @@ import java.time.MonthDay;
 import java.time.Year;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static java.time.Month.AUGUST;
 import static java.time.Month.DECEMBER;
@@ -117,7 +118,7 @@ class CompanyClosureApplicationEventListenerIT extends SingleTenantTestContainer
             .map(VacationType::getId)
             .findFirst()
             .orElseThrow();
-        return companyClosureService.createCompanyClosure(SUMMER, Map.of(GERMAN, "Sommerpause"), FULL, CURRENT_YEAR.atDay(1), companyVacationId, office);
+        return companyClosureService.createCompanyClosure(SUMMER, Map.of(GERMAN, "Sommerpause"), FULL, CURRENT_YEAR.atDay(1), companyVacationId, Set.of(), office);
     }
 
     private List<Application> linkedApplications(Long closureId, Person person) {

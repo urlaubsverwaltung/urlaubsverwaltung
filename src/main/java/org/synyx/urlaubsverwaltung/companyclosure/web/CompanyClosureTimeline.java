@@ -5,6 +5,7 @@ import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeColor;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureExclusion;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.companyclosure.web.CompanyClosureTimelineEntry.Change;
 import org.synyx.urlaubsverwaltung.companyclosure.web.CompanyClosureTimelineEntry.ChangeKind;
@@ -13,7 +14,9 @@ import org.synyx.urlaubsverwaltung.companyclosure.web.CompanyClosureTimelineEntr
 import org.synyx.urlaubsverwaltung.companyclosure.web.CompanyClosureTimelineEntry.Today;
 import org.synyx.urlaubsverwaltung.companyclosure.web.CompanyClosureTimelineEntry.Version;
 import org.synyx.urlaubsverwaltung.period.DayLength;
+import org.synyx.urlaubsverwaltung.person.PersonId;
 
+import java.text.Collator;
 import java.time.LocalDate;
 import java.time.Year;
 import java.util.ArrayList;
@@ -31,8 +34,8 @@ import static java.util.stream.Collectors.toList;
 import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 
 /**
- * The company closures from the point of view of time: the days they close and the changes of their versions, year by
- * year and the latest first, with today between the past and the coming entries.
+ * The company closures from the point of view of time: the days they close, the changes of their versions and of their
+ * excluded persons, year by year and the latest first, with today between the past and the coming entries.
  */
 final class CompanyClosureTimeline {
 
@@ -44,12 +47,14 @@ final class CompanyClosureTimeline {
      * @param from             the first year to show
      * @param to               the last year to show
      * @param vacationTypes    the absence types the versions may refer to, by id
+     * @param personNames      the names of the excluded persons, by id
      * @param versionsAsFields whether the versions become {@link Version} entries, whose fields the form renders,
      *                         instead of {@link Changes}
      * @return the years with at least one entry, the latest first
      */
     static List<CompanyClosureTimelineYear> of(List<CompanyClosureEntry> closures, Year from, Year to, LocalDate today,
-                                               Map<Long, VacationType<?>> vacationTypes, Locale locale,
+                                               Map<Long, VacationType<?>> vacationTypes,
+                                               Map<PersonId, String> personNames, Locale locale,
                                                boolean versionsAsFields) {
 
         final DateRange shown = new DateRange(from.atDay(1), to.atDay(to.length()));
@@ -58,7 +63,7 @@ final class CompanyClosureTimeline {
         if (versionsAsFields) {
             entries.addAll(versions(closures, shown));
         } else {
-            entries.addAll(changes(closures, shown, today, vacationTypes, locale));
+            entries.addAll(changes(closures, shown, today, vacationTypes, personNames, locale));
         }
         if (isWithin(today, shown)) {
             entries.add(new Today(today));
@@ -171,7 +176,8 @@ final class CompanyClosureTimeline {
     }
 
     private static List<Changes> changes(List<CompanyClosureEntry> closures, DateRange shown, LocalDate today,
-                                         Map<Long, VacationType<?>> vacationTypes, Locale locale) {
+                                         Map<Long, VacationType<?>> vacationTypes,
+                                         Map<PersonId, String> personNames, Locale locale) {
 
         final Map<LocalDate, List<Change>> changesByDate = new TreeMap<>();
         for (CompanyClosureEntry closure : closures) {
@@ -185,11 +191,51 @@ final class CompanyClosureTimeline {
                     changesByDate.computeIfAbsent(validFrom, date -> new ArrayList<>()).add(change);
                 }
             }
+            exclusionChanges(closure, personNames, locale).forEach((date, changes) -> {
+                if (isWithin(date, shown)) {
+                    changesByDate.computeIfAbsent(date, _ -> new ArrayList<>()).addAll(changes);
+                }
+            });
         }
 
         return changesByDate.entrySet().stream()
             .map(changesOfDate -> toChanges(changesOfDate, today))
             .toList();
+    }
+
+    /**
+     * A person is excluded from the first day of the exclusion on and included again the day after its last day.
+     *
+     * @return the changes of the excluded persons of the closure by the day they take effect, on one day the excluded
+     * persons before the ones included again
+     */
+    private static Map<LocalDate, List<Change>> exclusionChanges(CompanyClosureEntry closure,
+                                                                 Map<PersonId, String> personNames, Locale locale) {
+        final Map<LocalDate, List<String>> excludedByDate = new TreeMap<>();
+        final Map<LocalDate, List<String>> includedByDate = new TreeMap<>();
+        for (CompanyClosureExclusion exclusion : closure.exclusions()) {
+            final String personName = personNames.get(exclusion.personId());
+            if (personName == null) {
+                continue;
+            }
+            excludedByDate.computeIfAbsent(exclusion.from(), _ -> new ArrayList<>()).add(personName);
+            if (exclusion.until() != null) {
+                includedByDate.computeIfAbsent(exclusion.until().plusDays(1), _ -> new ArrayList<>()).add(personName);
+            }
+        }
+
+        final Map<LocalDate, List<Change>> changesByDate = new TreeMap<>();
+        excludedByDate.forEach((date, names) -> changesByDate.computeIfAbsent(date, _ -> new ArrayList<>())
+            .add(personsChange(closure, ChangeKind.EXCLUDED, names, locale)));
+        includedByDate.forEach((date, names) -> changesByDate.computeIfAbsent(date, _ -> new ArrayList<>())
+            .add(personsChange(closure, ChangeKind.INCLUDED, names, locale)));
+        return changesByDate;
+    }
+
+    private static Change personsChange(CompanyClosureEntry closure, ChangeKind kind, List<String> names,
+                                        Locale locale) {
+        final Collator collator = Collator.getInstance(locale);
+        return Change.ofPersons(closure.id(), closure.name(locale), kind, names.stream().sorted(collator).toList());
     }
 
     private static Changes toChanges(Map.Entry<LocalDate, List<Change>> changesOfDate, LocalDate today) {
