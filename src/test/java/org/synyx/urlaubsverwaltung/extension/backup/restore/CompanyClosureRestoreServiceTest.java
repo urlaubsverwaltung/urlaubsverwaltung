@@ -113,6 +113,7 @@ class CompanyClosureRestoreServiceTest {
     void restoresLastModifier() {
         importAssignsIds();
         final Person office = new Person("office", "Muster", "Marlene", "muster@example.org");
+        office.setId(42L);
         when(personService.getPersonByUsername("office")).thenReturn(Optional.of(office));
         final Instant lastModifiedAt = Instant.parse("2026-11-06T10:00:00Z");
         final CompanyClosureDTO christmasEve = new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, lastModifiedAt, "office", List.of(
@@ -122,11 +123,11 @@ class CompanyClosureRestoreServiceTest {
 
         verify(companyClosureImportService).importCompanyClosure(closureCaptor.capture(), versionsCaptor.capture());
         assertThat(closureCaptor.getValue())
-            .extracting(CompanyClosureEntity::getLastModifiedAt, CompanyClosureEntity::getLastModifiedBy)
-            .containsExactly(lastModifiedAt, office);
+            .extracting(CompanyClosureEntity::getLastModifiedAt, CompanyClosureEntity::getLastModifiedById)
+            .containsExactly(lastModifiedAt, 42L);
         assertThat(versionsCaptor.getValue())
-            .extracting(CompanyClosureVersionEntity::getLastModifiedAt, CompanyClosureVersionEntity::getLastModifiedBy)
-            .containsExactly(tuple(lastModifiedAt, office));
+            .extracting(CompanyClosureVersionEntity::getLastModifiedAt, CompanyClosureVersionEntity::getLastModifiedById)
+            .containsExactly(tuple(lastModifiedAt, 42L));
     }
 
     @Test
@@ -141,7 +142,7 @@ class CompanyClosureRestoreServiceTest {
 
         verify(companyClosureImportService).importCompanyClosure(closureCaptor.capture(), versionsCaptor.capture());
         assertThat(versionsCaptor.getValue())
-            .extracting(CompanyClosureVersionEntity::getLastModifiedAt, CompanyClosureVersionEntity::getLastModifiedBy)
+            .extracting(CompanyClosureVersionEntity::getLastModifiedAt, CompanyClosureVersionEntity::getLastModifiedById)
             .containsExactly(tuple(lastModifiedAt, null));
     }
 
