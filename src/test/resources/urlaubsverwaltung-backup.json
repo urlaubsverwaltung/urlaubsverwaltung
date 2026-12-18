@@ -2013,6 +2013,7 @@
         "labels": {
           "de": "Erholungsurlaub",
           "en": "Holiday",
+          "sl": "Letni dopust",
           "el": "Κανονική άδεια",
           "de_AT": "Erholungsurlaub"
         }
@@ -2030,6 +2031,7 @@
         "labels": {
           "de": "Sonderurlaub",
           "en": "Special leave",
+          "sl": "Izredni dopust",
           "el": "Ειδική άδεια",
           "de_AT": "Sonderurlaub"
         }
@@ -2047,6 +2049,7 @@
         "labels": {
           "de": "Unbezahlter Urlaub",
           "en": "Unpaid leave",
+          "sl": "Neplačan dopust",
           "el": "Άδεια άνευ αποδοχών",
           "de_AT": "Unbezahlter Urlaub"
         }
@@ -2064,6 +2067,7 @@
         "labels": {
           "de": "Überstundenabbau",
           "en": "Overtime reduction",
+          "sl": "Koriščenje nadur",
           "el": "Μείωση υπερωριών",
           "de_AT": "Überstundenabbau"
         }
@@ -2081,6 +2085,7 @@
         "labels": {
           "de": "Elternzeit",
           "en": "Parental leave",
+          "sl": "Starševski dopust",
           "el": "Γονική άδεια",
           "de_AT": "Elternzeit"
         }
@@ -2098,6 +2103,7 @@
         "labels": {
           "de": "Mutterschutz",
           "en": "Maternity protection",
+          "sl": "Materinski dopust",
           "el": "Προστασία της μητρότητας",
           "de_AT": "Mutterschutz"
         }
@@ -2115,6 +2121,7 @@
         "labels": {
           "de": "Sabbatical",
           "en": "Sabbatical",
+          "sl": "Sobotno leto",
           "el": "Σαββατική άδεια",
           "de_AT": "Sabbatical"
         }
@@ -2132,6 +2139,7 @@
         "labels": {
           "de": "Bezahlte Freistellung",
           "en": "Paid leave",
+          "sl": "Plačana odsotnost",
           "el": "Άδεια μετ' αποδοχών",
           "de_AT": "Bezahlte Freistellung"
         }
@@ -2149,6 +2157,7 @@
         "labels": {
           "de": "Kur",
           "en": "Medical rehabilitation",
+          "sl": "Zdraviliško zdravljenje",
           "el": "Θεραπεία",
           "de_AT": "Kur"
         }
@@ -2166,6 +2175,7 @@
         "labels": {
           "de": "Ausbildung",
           "en": "Education",
+          "sl": "Izobraževanje",
           "el": "Εκπαίδευση",
           "de_AT": "Ausbildung"
         }
@@ -2183,6 +2193,7 @@
         "labels": {
           "de": "Home-Office",
           "en": "Home office",
+          "sl": "Delo od doma",
           "el": "Τηλε-εργασία",
           "de_AT": "Home-Office"
         }
@@ -2200,6 +2211,7 @@
         "labels": {
           "de": "Außer Haus",
           "en": "Out of office",
+          "sl": "Zunaj pisarne",
           "el": "Εκτός γραφείου",
           "de_AT": "Außer Haus"
         }
@@ -2217,6 +2229,7 @@
         "labels": {
           "de": "Fortbildung",
           "en": "Training",
+          "sl": "Usposabljanje",
           "el": "Περαιτέρω κατάρτιση",
           "de_AT": "Fortbildung"
         }
@@ -2234,6 +2247,7 @@
         "labels": {
           "de": "Beschäftigungsverbot",
           "en": "Employment ban",
+          "sl": "Prepoved opravljanja dela",
           "el": "Απαγόρευση απασχόλησης",
           "de_AT": "Beschäftigungsverbot"
         }
@@ -2251,6 +2265,7 @@
         "labels": {
           "de": "Bildungsurlaub",
           "en": "Educational leave",
+          "sl": "Študijski dopust",
           "el": "Εκπαιδευτική άδεια",
           "de_AT": "Bildungsurlaub"
         }

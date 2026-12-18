@@ -102,6 +102,7 @@ class VacationTypeEventHandlerExtensionTest {
         when(providedVacationType.getLabel(Locale.ENGLISH)).thenReturn("Holiday");
         when(providedVacationType.getLabel(forLanguageTag("de-AT"))).thenReturn("Urlaub");
         when(providedVacationType.getLabel(forLanguageTag("el"))).thenReturn("Holiday");
+        when(providedVacationType.getLabel(forLanguageTag("sl"))).thenReturn("Letni dopust");
         VacationTypeUpdatedEvent event = VacationTypeUpdatedEvent.of(providedVacationType);
 
         vacationTypeEventHandlerExtension.onVacationTypeUpdated(event);
@@ -120,6 +121,7 @@ class VacationTypeEventHandlerExtensionTest {
         assertThat(capturedEvent.label()).containsEntry(Locale.ENGLISH, "Holiday");
         assertThat(capturedEvent.label()).containsEntry(forLanguageTag("de-AT"), "Urlaub");
         assertThat(capturedEvent.label()).containsEntry(forLanguageTag("el"), "Holiday");
+        assertThat(capturedEvent.label()).containsEntry(forLanguageTag("sl"), "Letni dopust");
 
     }
 

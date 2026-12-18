@@ -59,6 +59,7 @@ import static org.synyx.urlaubsverwaltung.workingtime.FederalState.PORTUGAL;
 import static org.synyx.urlaubsverwaltung.workingtime.FederalState.PORTUGAL_AZORES;
 import static org.synyx.urlaubsverwaltung.workingtime.FederalState.PORTUGAL_MADEIRA;
 import static org.synyx.urlaubsverwaltung.workingtime.FederalState.ROMANIA;
+import static org.synyx.urlaubsverwaltung.workingtime.FederalState.SLOVENIA;
 import static org.synyx.urlaubsverwaltung.workingtime.FederalState.SPAIN_ANDALUCIA;
 import static org.synyx.urlaubsverwaltung.workingtime.FederalState.SPAIN_ARAGON;
 import static org.synyx.urlaubsverwaltung.workingtime.FederalState.SPAIN_ASTURIAS;
@@ -198,6 +199,8 @@ class FederalStateTest {
             Arguments.of(ITALY, null, null),
 
             Arguments.of(CROATIA, null, null),
+
+            Arguments.of(SLOVENIA, null, null),
 
             Arguments.of(SPAIN_ANDALUCIA, "an", null),
             Arguments.of(SPAIN_ARAGON, "ar", null),
@@ -395,6 +398,7 @@ class FederalStateTest {
         final List<FederalState> mtFederalStates = Arrays.stream(FederalState.values()).filter(federalState -> "mt".equals(federalState.getCountry())).toList();
         final List<FederalState> itFederalStates = Arrays.stream(FederalState.values()).filter(federalState -> "it".equals(federalState.getCountry())).toList();
         final List<FederalState> hrFederalStates = Arrays.stream(FederalState.values()).filter(federalState -> "hr".equals(federalState.getCountry())).toList();
+        final List<FederalState> siFederalStates = Arrays.stream(FederalState.values()).filter(federalState -> "si".equals(federalState.getCountry())).toList();
         final List<FederalState> esFederalStates = Arrays.stream(FederalState.values()).filter(federalState -> "es".equals(federalState.getCountry())).toList();
         final List<FederalState> nlFederalStates = Arrays.stream(FederalState.values()).filter(federalState -> "nl".equals(federalState.getCountry())).toList();
         final List<FederalState> ltFederalStates = Arrays.stream(FederalState.values()).filter(federalState -> "lt".equals(federalState.getCountry())).toList();
@@ -410,7 +414,7 @@ class FederalStateTest {
         final List<FederalState> jeFederalStates = Arrays.stream(FederalState.values()).filter(federalState -> "je".equals(federalState.getCountry())).toList();
         final List<FederalState> imFederalStates = Arrays.stream(FederalState.values()).filter(federalState -> "im".equals(federalState.getCountry())).toList();
 
-        assertThat(federalStatesTypesByCountry).hasSize(22)
+        assertThat(federalStatesTypesByCountry).hasSize(23)
             .contains(entry("de", deFederalStates))
             .contains(entry("at", atFederalStates))
             .contains(entry("ch", chFederalStates))
@@ -419,6 +423,7 @@ class FederalStateTest {
             .contains(entry("mt", mtFederalStates))
             .contains(entry("it", itFederalStates))
             .contains(entry("hr", hrFederalStates))
+            .contains(entry("si", siFederalStates))
             .contains(entry("es", esFederalStates))
             .contains(entry("nl", nlFederalStates))
             .contains(entry("lt", ltFederalStates))

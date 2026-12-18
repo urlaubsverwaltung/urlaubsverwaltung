@@ -1,3 +1,5 @@
+import { pluralCategory } from "../../js/plural-key";
+
 function focusSuggestion(element) {
   element.focus();
   element.closest("li").scrollIntoView({ block: "nearest" });
@@ -164,10 +166,14 @@ export class PersonSearch extends HTMLElement {
     let message;
     if (count === 0) {
       message = this.dataset.messageNothingFound ?? "";
-    } else if (count === 1) {
-      message = this.dataset.messageResultsOne ?? "";
     } else {
-      message = (this.dataset.messageResultsOther ?? "").replace("{0}", String(count));
+      // two and few exist only in languages that need them, e.g. slovenian
+      const forms = {
+        one: this.dataset.messageResultsOne,
+        two: this.dataset.messageResultsTwo,
+        few: this.dataset.messageResultsFew,
+      };
+      message = (forms[pluralCategory(count)] ?? this.dataset.messageResultsOther ?? "").replace("{0}", String(count));
     }
 
     this.#statusRegion.textContent = message;

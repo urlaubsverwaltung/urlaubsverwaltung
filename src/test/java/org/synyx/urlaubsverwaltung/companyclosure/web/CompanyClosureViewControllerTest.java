@@ -86,6 +86,7 @@ class CompanyClosureViewControllerTest {
     private static final LocalDate TODAY = LocalDate.of(2026, NOVEMBER, 6);
     private static final Locale GERMAN_AUSTRIA = forLanguageTag("de-AT");
     private static final Locale GREEK = forLanguageTag("el");
+    private static final Locale SLOVENIAN = forLanguageTag("sl");
     private static final Person SIGNED_IN_USER = new Person("office", "Muster", "Marlene", "muster@example.org");
 
     private CompanyClosureViewController sut;
@@ -184,12 +185,14 @@ class CompanyClosureViewControllerTest {
             new CompanyClosureNameFormDto(GERMAN, ""),
             new CompanyClosureNameFormDto(GERMAN_AUSTRIA, ""),
             new CompanyClosureNameFormDto(ENGLISH, ""),
-            new CompanyClosureNameFormDto(GREEK, ""));
+            new CompanyClosureNameFormDto(GREEK, ""),
+            new CompanyClosureNameFormDto(SLOVENIAN, ""));
         final Map<Locale, String> expectedNamePlaceholders = Map.of(
             GERMAN, "Leer: „Betriebsruhe“",
             GERMAN_AUSTRIA, "Leer: „Betriebsruhe“",
             ENGLISH, "Leer: „Company closure“",
-            GREEK, "Leer: „Αργία επιχείρησης“");
+            GREEK, "Leer: „Αργία επιχείρησης“",
+            SLOVENIAN, "Leer: „Zaprtje podjetja“");
         assertThat(result.getModelAndView().getModel()).containsEntry("namePlaceholders", expectedNamePlaceholders);
         assertThat(form.getDayLength()).isEqualTo(FULL);
         assertThat(form.getValidFrom()).isEqualTo(TODAY);
@@ -269,7 +272,8 @@ class CompanyClosureViewControllerTest {
             new CompanyClosureNameFormDto(GERMAN, "Heiligabend"),
             new CompanyClosureNameFormDto(GERMAN_AUSTRIA, "Heiligabend"),
             new CompanyClosureNameFormDto(ENGLISH, "Christmas Eve"),
-            new CompanyClosureNameFormDto(GREEK, "Παραμονή Χριστουγέννων"));
+            new CompanyClosureNameFormDto(GREEK, "Παραμονή Χριστουγέννων"),
+            new CompanyClosureNameFormDto(SLOVENIAN, "Sveti večer"));
         // the new version starts with period and day length valid today, without "valid from"
         assertThat(form.getPeriod().toPeriod()).isEqualTo(CHRISTMAS_EVE);
         assertThat(form.getDayLength()).isEqualTo(FULL);
@@ -295,7 +299,8 @@ class CompanyClosureViewControllerTest {
             new CompanyClosureNameFormDto(GERMAN, "Weihnachtsruhe"),
             new CompanyClosureNameFormDto(GERMAN_AUSTRIA, ""),
             new CompanyClosureNameFormDto(ENGLISH, "Christmas break"),
-            new CompanyClosureNameFormDto(GREEK, ""));
+            new CompanyClosureNameFormDto(GREEK, ""),
+            new CompanyClosureNameFormDto(SLOVENIAN, ""));
     }
 
     @Test
@@ -303,7 +308,7 @@ class CompanyClosureViewControllerTest {
         when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
         givenChristmasEve();
 
-        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Weihnachten", "", "Christmas", ""), "", CHRISTMAS_EVE)
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Weihnachten", "", "Christmas", "", ""), "", CHRISTMAS_EVE)
             .param("dayLength", "ZERO")
             .param("validFrom", "01.12.2026"))
             .andExpect(redirectedUrl("/web/company-closure"))
@@ -317,7 +322,7 @@ class CompanyClosureViewControllerTest {
     void rejectsNewVersionAtTheDateOfAStartedVersion() throws Exception {
         givenChristmasEve();
 
-        final MvcResult rejected = perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Heiligabend", "", "", ""), "", CHRISTMAS_EVE)
+        final MvcResult rejected = perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Heiligabend", "", "", "", ""), "", CHRISTMAS_EVE)
             .param("dayLength", "ZERO")
             .param("validFrom", "01.01.2026"))
             .andExpect(redirectedUrl("/web/company-closure/1/edit"))
@@ -337,7 +342,7 @@ class CompanyClosureViewControllerTest {
         final CompanyClosureEntry christmasEve = new CompanyClosureEntry(1L, CompanyClosureViewControllerTest::christmasEveName, Map.of(), versions);
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(christmasEve));
 
-        final MockHttpServletRequestBuilder request = withNames(post("/web/company-closure/1/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων");
+        final MockHttpServletRequestBuilder request = withNames(post("/web/company-closure/1/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων", "Sveti večer");
         perform(withPeriod(withPeriod(request, "", CHRISTMAS_EVE), "versions[0].", BETWEEN_THE_YEARS)
             .param("dayLength", "NOON")
             .param("versions[0].originalValidFrom", "2027-01-01")
@@ -409,7 +414,7 @@ class CompanyClosureViewControllerTest {
         when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
         givenChristmasEve();
 
-        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", CHRISTMAS_EVE)
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων", "Sveti večer"), "", CHRISTMAS_EVE)
             .param("dayLength", "ZERO")
             .param("validFrom", "2026-11-06"))
             .andExpect(redirectedUrl("/web/company-closure"))
@@ -423,7 +428,7 @@ class CompanyClosureViewControllerTest {
         when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
         givenChristmasEve();
 
-        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "  Weihnachten ", " ", "", ""), "", CHRISTMAS_EVE)
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "  Weihnachten ", " ", "", "", ""), "", CHRISTMAS_EVE)
             .param("dayLength", "FULL")
             .param("validFrom", "2026-11-06"))
             .andExpect(redirectedUrl("/web/company-closure"))
@@ -437,7 +442,7 @@ class CompanyClosureViewControllerTest {
         when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
         givenChristmasEve();
 
-        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων"), "", BETWEEN_THE_YEARS)
+        perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "Heiligabend", "Heiligabend", "Christmas Eve", "Παραμονή Χριστουγέννων", "Sveti večer"), "", BETWEEN_THE_YEARS)
             .param("dayLength", "FULL")
             .param("validFrom", "01.01.2027"))
             .andExpect(redirectedUrl("/web/company-closure"));
@@ -614,7 +619,7 @@ class CompanyClosureViewControllerTest {
         when(personService.getSignedInUser()).thenReturn(SIGNED_IN_USER);
         givenChristmasEve();
 
-        perform(withPeriod(withNames(post("/web/company-closure/new"), "Brückentag", "Fenstertag", "Bridge day", ""), "", BETWEEN_THE_YEARS)
+        perform(withPeriod(withNames(post("/web/company-closure/new"), "Brückentag", "Fenstertag", "Bridge day", "", ""), "", BETWEEN_THE_YEARS)
             .param("dayLength", "FULL")
             .param("validFrom", "06.11.2026"))
             .andExpect(redirectedUrl("/web/company-closure"))
@@ -644,7 +649,7 @@ class CompanyClosureViewControllerTest {
     void showsFormAgainOnErrors() throws Exception {
         givenChristmasEve();
 
-        final MvcResult rejected = perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "", " ", "", ""), "", CHRISTMAS_EVE)
+        final MvcResult rejected = perform(withPeriod(withNames(post("/web/company-closure/1/edit"), "", " ", "", "", ""), "", CHRISTMAS_EVE)
             .param("dayLength", "NOON")
             .param("validFrom", "31.12.2025"))
             .andExpect(redirectedUrl("/web/company-closure/1/edit"))
@@ -673,7 +678,7 @@ class CompanyClosureViewControllerTest {
         givenChristmasEve();
 
         final CompanyClosurePeriod christmas = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 24), MonthDay.of(DECEMBER, 26));
-        final MvcResult rejected = perform(withPeriod(withNames(post("/web/company-closure/new"), "Heiligabend", "", "", ""), "", christmas)
+        final MvcResult rejected = perform(withPeriod(withNames(post("/web/company-closure/new"), "Heiligabend", "", "", "", ""), "", christmas)
             .param("dayLength", "FULL")
             .param("validFrom", "06.11.2026"))
             .andExpect(redirectedUrl("/web/company-closure/new"))
@@ -698,7 +703,7 @@ class CompanyClosureViewControllerTest {
     @Test
     void showsCreateFormAgainWhenDayAndMonthAreNotNumbers() throws Exception {
 
-        final MvcResult rejected = perform(withNames(post("/web/company-closure/new"), "Brückentag", "", "", "")
+        final MvcResult rejected = perform(withNames(post("/web/company-closure/new"), "Brückentag", "", "", "", "")
             .param("period.startDay", "x")
             .param("period.startMonth", "Mai")
             .param("period.endDay", "15")
@@ -722,7 +727,7 @@ class CompanyClosureViewControllerTest {
         givenChristmasEve();
 
         perform(get("/web/company-closure/99/edit")).andExpect(status().isNotFound());
-        perform(withNames(post("/web/company-closure/99/edit"), "Brückentag", "", "", "")
+        perform(withNames(post("/web/company-closure/99/edit"), "Brückentag", "", "", "", "")
             .param("dayLength", "FULL")
             .param("validFrom", "06.11.2026"))
             .andExpect(status().isNotFound());
@@ -762,6 +767,8 @@ class CompanyClosureViewControllerTest {
         messageSource.addMessage("company-closure.data.names.placeholder", ENGLISH, "Empty: “{0}”");
         messageSource.addMessage("absences.overview.company-closure", GREEK, "Αργία επιχείρησης");
         messageSource.addMessage("company-closure.data.names.placeholder", GREEK, "Κενό: «{0}»");
+        messageSource.addMessage("absences.overview.company-closure", SLOVENIAN, "Zaprtje podjetja");
+        messageSource.addMessage("company-closure.data.names.placeholder", SLOVENIAN, "Prazno: »{0}«");
         return messageSource;
     }
 
@@ -769,17 +776,19 @@ class CompanyClosureViewControllerTest {
         return switch (locale.getLanguage()) {
             case "en" -> "Christmas Eve";
             case "el" -> "Παραμονή Χριστουγέννων";
+            case "sl" -> "Sveti večer";
             default -> "Heiligabend";
         };
     }
 
     /**
-     * adds the names in the order of the form: german, german (austria), english and greek
+     * adds the names in the order of the form: german, german (austria), english, greek and slovenian
      */
     private static MockHttpServletRequestBuilder withNames(MockHttpServletRequestBuilder builder, String german,
-                                                           String germanAustria, String english, String greek) {
-        final List<Locale> locales = List.of(GERMAN, GERMAN_AUSTRIA, ENGLISH, GREEK);
-        final List<String> names = List.of(german, germanAustria, english, greek);
+                                                           String germanAustria, String english, String greek,
+                                                           String slovenian) {
+        final List<Locale> locales = List.of(GERMAN, GERMAN_AUSTRIA, ENGLISH, GREEK, SLOVENIAN);
+        final List<String> names = List.of(german, germanAustria, english, greek, slovenian);
         for (int index = 0; index < locales.size(); index++) {
             builder.param("names[%d].locale".formatted(index), locales.get(index).toLanguageTag())
                 .param("names[%d].name".formatted(index), names.get(index));
