@@ -200,10 +200,11 @@ class CompanyClosureFormValidator {
     }
 
     /**
-     * @return the closure a valid form creates, without an id
+     * @return the closure a valid form creates, without an id, the persons excluded from its start
      */
     CompanyClosureEntry resultingEntry(CompanyClosureFormDto form) {
-        return new CompanyClosureEntry(null, locale -> "", Map.of(), List.of(form.toNewVersion()));
+        return new CompanyClosureEntry(null, locale -> "", Map.of(), List.of(form.toNewVersion()))
+            .withExcludedPersons(form.excludedPersonIds(), form.getValidFrom());
     }
 
     /**
@@ -212,7 +213,9 @@ class CompanyClosureFormValidator {
     CompanyClosureEntry resultingEntry(CompanyClosureEntry entry, CompanyClosureFormDto form) {
         final LocalDate today = LocalDate.now(clock);
         final boolean hasNewVersion = form.hasNewVersion(entry, today);
-        return new CompanyClosureEntry(entry.id(), entry.nameByLocale(), entry.names(), resultingVersions(entry, form, hasNewVersion));
+        final List<CompanyClosureVersion> versions = resultingVersions(entry, form, hasNewVersion);
+        return new CompanyClosureEntry(entry.id(), entry.nameByLocale(), entry.names(), versions, null, entry.exclusions())
+            .withExcludedPersons(form.excludedPersonIds(), today);
     }
 
     /**

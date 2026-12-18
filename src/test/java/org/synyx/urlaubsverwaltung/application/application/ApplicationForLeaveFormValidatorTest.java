@@ -24,6 +24,7 @@ import org.synyx.urlaubsverwaltung.overlap.OverlapService;
 import org.synyx.urlaubsverwaltung.overtime.OvertimeService;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
+import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.Role;
 import org.synyx.urlaubsverwaltung.settings.Settings;
@@ -1522,7 +1523,7 @@ class ApplicationForLeaveFormValidatorTest {
         when(calculationService.checkApplication(any(Application.class))).thenReturn(TRUE);
         when(settingsService.getSettings()).thenReturn(new Settings());
         when(vacationTypeService.getById(1L)).thenReturn(Optional.of(anyVacationType()));
-        when(companyClosureService.getCompanyClosures(date, date)).thenReturn(List.of(new CompanyClosure(date, closedDayLength, locale -> name)));
+        when(companyClosureService.getCompanyClosures(any(PersonId.class), eq(date), eq(date))).thenReturn(List.of(new CompanyClosure(date, closedDayLength, locale -> name)));
 
         final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
             .dayLength(applicationDayLength)
@@ -1589,8 +1590,11 @@ class ApplicationForLeaveFormValidatorTest {
         vacationTypeDto.setLabel("message_key");
         vacationTypeDto.setCategory(HOLIDAY);
 
+        final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
+
         return new ApplicationForLeaveForm.Builder()
-            .person(new Person("muster", "Muster", "Marlene", "muster@example.org"))
+            .person(person)
             .vacationType(vacationTypeDto)
             .dayLength(FULL)
             .startDate(LocalDate.now(UTC))

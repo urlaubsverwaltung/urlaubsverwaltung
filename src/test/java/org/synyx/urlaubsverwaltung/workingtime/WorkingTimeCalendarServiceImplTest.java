@@ -10,6 +10,7 @@ import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosure;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
+import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.publicholiday.PublicHoliday;
 import org.synyx.urlaubsverwaltung.publicholiday.PublicHolidaysService;
 import org.synyx.urlaubsverwaltung.publicholiday.PublicHolidaysSettings;
@@ -590,8 +591,8 @@ class WorkingTimeCalendarServiceImplTest {
             when(publicHolidaysService.getPublicHolidays(any(LocalDate.class), any(LocalDate.class), eq(GERMANY_BERLIN)))
                 .thenReturn(List.of(new PublicHoliday(date, publicHoliday, "")));
         }
-        when(companyClosureService.getCompanyClosures(any(LocalDate.class), any(LocalDate.class)))
-            .thenReturn(List.of(new CompanyClosure(date, closure, locale -> "Heiligabend")));
+        when(companyClosureService.getCompanyClosures(eq(List.of(person.getIdAsPersonId())), any(LocalDate.class), any(LocalDate.class)))
+            .thenReturn(Map.of(person.getIdAsPersonId(), List.of(new CompanyClosure(date, closure, locale -> "Heiligabend"))));
 
         return sut.getWorkingTimesByPersons(persons, Year.of(2026)).get(person).workingDays().get(date);
     }
@@ -630,11 +631,18 @@ class WorkingTimeCalendarServiceImplTest {
 
     @Test
     void fetchesCompanyClosuresOncePerCall() {
-        final List<Person> persons = List.of(new Person(), new Person(), new Person());
+        final List<Person> persons = List.of(personWithId(1L), personWithId(2L), personWithId(3L));
         when(workingTimeRepository.findByPersonIsInOrderByValidFromDesc(persons)).thenReturn(List.of());
 
         sut.getWorkingTimesByPersons(persons, Year.of(2026));
 
-        verify(companyClosureService).getCompanyClosures(LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, DECEMBER, 31));
+        final List<PersonId> personIds = List.of(new PersonId(1L), new PersonId(2L), new PersonId(3L));
+        verify(companyClosureService).getCompanyClosures(personIds, LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, DECEMBER, 31));
+    }
+
+    private static Person personWithId(Long id) {
+        final Person person = new Person();
+        person.setId(id);
+        return person;
     }
 }

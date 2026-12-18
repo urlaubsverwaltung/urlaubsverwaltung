@@ -6,6 +6,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntity;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureExcludedPersonEntity;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureImportService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersionEntity;
@@ -13,6 +14,7 @@ import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureExce
 import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureExceptionImportService;
 import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureDTO;
 import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureExceptionDTO;
+import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureExcludedPersonDTO;
 import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureVersionDTO;
 import org.synyx.urlaubsverwaltung.extension.backup.model.DayLengthDTO;
 import org.synyx.urlaubsverwaltung.period.DayLength;
@@ -28,6 +30,7 @@ import java.util.Map;
 
 import static java.time.Month.DECEMBER;
 import static java.time.Month.JANUARY;
+import static java.time.Month.JULY;
 import static java.util.Locale.GERMAN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
@@ -72,8 +75,8 @@ class CompanyClosureDataCollectionServiceTest {
         final List<CompanyClosureVersionDTO> newYearsEveVersions = List.of(
             new CompanyClosureVersionDTO(DayLengthDTO.MORNING, MonthDay.of(DECEMBER, 31), MonthDay.of(DECEMBER, 31), null, null, null, null));
         assertThat(actual).containsExactly(
-            new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, null, null, christmasEveVersions, 1L, List.of()),
-            new CompanyClosureDTO(12, 31, "companyclosure.name.newYearsEve", Map.of(GERMAN, "Jahresabschluss"), null, null, newYearsEveVersions, 2L, List.of()));
+            new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, null, null, christmasEveVersions, 1L, List.of(), List.of()),
+            new CompanyClosureDTO(12, 31, "companyclosure.name.newYearsEve", Map.of(GERMAN, "Jahresabschluss"), null, null, newYearsEveVersions, 2L, List.of(), List.of()));
     }
 
     @Test
@@ -97,7 +100,29 @@ class CompanyClosureDataCollectionServiceTest {
 
         assertThat(actual).containsExactly(new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, null, null,
             List.of(new CompanyClosureVersionDTO(DayLengthDTO.FULL, CHRISTMAS_EVE, CHRISTMAS_EVE, null, null, null, 5L)),
-            1L, List.of(new CompanyClosureExceptionDTO("marlene", 2026, 10L))));
+            1L, List.of(new CompanyClosureExceptionDTO("marlene", 2026, 10L)), List.of()));
+    }
+
+    @Test
+    void collectsExcludedPersons() {
+        final CompanyClosureEntity christmasEve = closure(1L, 24, "companyclosure.name.christmasEve");
+        when(companyClosureImportService.findAllClosures()).thenReturn(List.of(christmasEve));
+        when(companyClosureImportService.findAllVersions()).thenReturn(List.of(version(1L, DayLength.FULL, null)));
+        final CompanyClosureExcludedPersonEntity excludedPerson = new CompanyClosureExcludedPersonEntity();
+        excludedPerson.setId(3L);
+        excludedPerson.setCompanyClosureId(1L);
+        excludedPerson.setPersonId(7L);
+        excludedPerson.setExcludedFrom(LocalDate.of(2026, JANUARY, 1));
+        excludedPerson.setExcludedUntil(LocalDate.of(2026, JULY, 31));
+        when(companyClosureImportService.findAllExcludedPersons()).thenReturn(List.of(excludedPerson));
+        final Person marlene = new Person("marlene", "Muster", "Marlene", "muster@example.org");
+        marlene.setId(7L);
+        when(personService.getAllPersonsByIds(List.of(new PersonId(7L)))).thenReturn(List.of(marlene));
+
+        final List<CompanyClosureDTO> actual = sut.collectCompanyClosures();
+
+        assertThat(actual).extracting(CompanyClosureDTO::excludedPersons)
+            .containsExactly(List.of(new CompanyClosureExcludedPersonDTO("marlene", LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, JULY, 31))));
     }
 
     private static CompanyClosureEntity closure(Long id, int dayOfMonth, String messageKey) {

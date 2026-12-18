@@ -362,6 +362,125 @@
           </div>
         </div>
 
+        <div role="group" aria-labelledby="group-companyclosure-excluded-persons-label">
+          <h2
+            id="group-companyclosure-excluded-persons-label"
+            class="uv-form-legend"
+            th:text="#{company-closure.excluded-persons}"
+          >
+            Ausgenommene Personen
+          </h2>
+
+          <div class="uv-form__group">
+            <p class="uv-form__group-info uv-help-block">
+              <svg th:replace="~{icon/info::svg(className='uv-help-block-icon')}"></svg>
+              <span
+                th:text="${companyClosureId == null} ? #{company-closure.excluded-persons.description.new} : #{company-closure.excluded-persons.description.edit}"
+              >
+                Für ausgenommene Personen gilt die Betriebsruhe nicht, die Tage sind Arbeitstage.
+              </span>
+            </p>
+            <div class="uv-form__input-row">
+              <label
+                for="excluded-person-search-input"
+                class="uv-form__label"
+                th:text="|#{company-closure.excluded-persons.search}:|"
+              >
+                Person suchen
+              </label>
+              <div>
+                <th:block
+                  th:replace="~{fragments/input-group::input-group(~{::excluded-person-search}, ~{::excluded-person-search-addon}, ${false})}"
+                >
+                  <th:block th:ref="excluded-person-search">
+                    <input
+                      id="excluded-person-search-input"
+                      type="search"
+                      class="text-ellipsis"
+                      name="excludedPersonQuery"
+                      th:placeholder="#{action.search.placeholder.firstname-lastname}"
+                      th:value="${excludedPersonQuery}"
+                      data-auto-submit="excluded-person-search-submit"
+                      data-auto-submit-delay="100"
+                    />
+                  </th:block>
+                  <th:block th:ref="excluded-person-search-addon">
+                    <!--/* renders the list of the persons again, the other fields keep their values */-->
+                    <button
+                      type="submit"
+                      id="excluded-person-search-submit"
+                      class="flex items-center"
+                      name="do-person-search"
+                      th:formaction="${companyClosureId == null} ? @{/web/company-closure/new} : @{/web/company-closure/{id}/edit(id=${companyClosureId})}"
+                      data-turbo-frame="frame-company-closure-excluded-persons"
+                    >
+                      <svg th:replace="~{icon/search::svg(className='w-5 h-5 stroke-2')}"></svg>
+                      <span class="sr-only" th:text="#{action.search}">Suche</span>
+                    </button>
+                  </th:block>
+                </th:block>
+              </div>
+            </div>
+            <div class="uv-form__input-row">
+              <p
+                id="excluded-persons-label"
+                class="uv-form__label"
+                th:text="|#{company-closure.excluded-persons.persons}:|"
+              >
+                Personen
+              </p>
+              <turbo-frame id="frame-company-closure-excluded-persons" class="block w-full">
+                <!--/* the chosen persons the search leaves out stay chosen */-->
+                <input
+                  th:each="personId : ${hiddenExcludedPersons}"
+                  type="hidden"
+                  name="excludedPersons"
+                  value="1337"
+                  th:value="${personId}"
+                />
+                <p th:if="${#lists.isEmpty(personsToExclude)}" th:text="#{company-closure.excluded-persons.none-found}">
+                  Keine Person gefunden.
+                </p>
+                <ul
+                  th:if="${not #lists.isEmpty(personsToExclude)}"
+                  role="list"
+                  aria-labelledby="excluded-persons-label"
+                  class="border border-gray-200 rounded-sm overflow-y-auto max-h-[400px] dark:border-zinc-600"
+                >
+                  <li
+                    th:each="person : ${personsToExclude}"
+                    class="border-b border-gray-200 last:border-b-0 dark:border-zinc-600"
+                  >
+                    <label class="flex items-center gap-3 px-4 py-2 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        name="excludedPersons"
+                        th:id="|excludedPersons-${person.id}|"
+                        th:value="${person.id}"
+                        th:checked="${#lists.contains(companyClosure.excludedPersons, person.id)}"
+                      />
+                      <span class="shrink-0 inline-flex text-blue-200 dark:text-sky-800">
+                        <img
+                          th:replace="~{fragments/avatar::avatar(url=${person.gravatarURL + '?d=404&s=32'},niceName=${person.niceName},initials=${person.initials},width='32',height='32',personId=null)}"
+                          alt=""
+                        />
+                      </span>
+                      <span th:text="${person.niceName}">Marlene Muster</span>
+                      <span
+                        th:if="${person.inactive}"
+                        class="text-sm text-gray-500 dark:text-zinc-400"
+                        th:text="#{company-closure.excluded-persons.inactive}"
+                      >
+                        inaktiv
+                      </span>
+                    </label>
+                  </li>
+                </ul>
+              </turbo-frame>
+            </div>
+          </div>
+        </div>
+
         <div th:if="${not #lists.isEmpty(summaries)}" class="mt-16" style="grid-column: label/end">
           <p th:each="summary : ${summaries}">
             <th:block

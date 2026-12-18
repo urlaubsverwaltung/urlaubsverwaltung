@@ -43,7 +43,9 @@ public class CompanyClosureApiController {
     @Operation(
         summary = "Get all company closures for a certain period",
         description = """
-            Returns all company closures for a certain period. Company closures apply to all persons.
+            Returns all company closures for a certain period. Company closures apply to all persons except the persons
+            excluded from a closure. The absences of a person leave out the days of the closures the person is excluded
+            from.
 
             Needed basic authorities:
             * user

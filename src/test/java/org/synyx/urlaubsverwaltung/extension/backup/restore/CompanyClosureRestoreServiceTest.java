@@ -9,6 +9,7 @@ import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntity;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureExcludedPersonEntity;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureImportService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersionEntity;
@@ -16,6 +17,7 @@ import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureExce
 import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureExceptionImportService;
 import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureDTO;
 import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureExceptionDTO;
+import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureExcludedPersonDTO;
 import org.synyx.urlaubsverwaltung.extension.backup.model.CompanyClosureVersionDTO;
 import org.synyx.urlaubsverwaltung.extension.backup.model.DayLengthDTO;
 import org.synyx.urlaubsverwaltung.period.DayLength;
@@ -72,8 +74,8 @@ class CompanyClosureRestoreServiceTest {
             new CompanyClosureVersionDTO(DayLengthDTO.FULL, CHRISTMAS_EVE, MonthDay.of(DECEMBER, 26), LocalDate.of(2027, JANUARY, 1), null, null, null));
         final List<CompanyClosureVersionDTO> newYearsEveVersions = List.of(
             new CompanyClosureVersionDTO(DayLengthDTO.MORNING, MonthDay.of(DECEMBER, 31), MonthDay.of(DECEMBER, 31), null, null, null, null));
-        final CompanyClosureDTO christmasEve = new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, null, null, christmasEveVersions, null, null);
-        final CompanyClosureDTO newYearsEve = new CompanyClosureDTO(12, 31, "companyclosure.name.newYearsEve", Map.of(GERMAN, "Jahresabschluss"), null, null, newYearsEveVersions, null, null);
+        final CompanyClosureDTO christmasEve = new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, null, null, christmasEveVersions, null, null, null);
+        final CompanyClosureDTO newYearsEve = new CompanyClosureDTO(12, 31, "companyclosure.name.newYearsEve", Map.of(GERMAN, "Jahresabschluss"), null, null, newYearsEveVersions, null, null, null);
 
         sut.restore(List.of(christmasEve, newYearsEve), Map.of());
 
@@ -99,7 +101,7 @@ class CompanyClosureRestoreServiceTest {
     void restoresBackupWithoutPeriodWithDayOfClosure() {
         importAssignsIds();
         final CompanyClosureDTO christmasEve = new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, null, null, List.of(
-            new CompanyClosureVersionDTO(DayLengthDTO.NOON, null, null, null, null, null, null)), null, null);
+            new CompanyClosureVersionDTO(DayLengthDTO.NOON, null, null, null, null, null, null)), null, null, null);
 
         sut.restore(List.of(christmasEve), Map.of());
 
@@ -116,7 +118,7 @@ class CompanyClosureRestoreServiceTest {
         when(personService.getPersonByUsername("office")).thenReturn(Optional.of(office));
         final Instant lastModifiedAt = Instant.parse("2026-11-06T10:00:00Z");
         final CompanyClosureDTO christmasEve = new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, lastModifiedAt, "office", List.of(
-            new CompanyClosureVersionDTO(DayLengthDTO.FULL, CHRISTMAS_EVE, CHRISTMAS_EVE, LocalDate.of(2027, JANUARY, 1), lastModifiedAt, "office", null)), null, null);
+            new CompanyClosureVersionDTO(DayLengthDTO.FULL, CHRISTMAS_EVE, CHRISTMAS_EVE, LocalDate.of(2027, JANUARY, 1), lastModifiedAt, "office", null)), null, null, null);
 
         sut.restore(List.of(christmasEve), Map.of());
 
@@ -135,7 +137,7 @@ class CompanyClosureRestoreServiceTest {
         when(personService.getPersonByUsername("deleted")).thenReturn(Optional.empty());
         final Instant lastModifiedAt = Instant.parse("2026-11-06T10:00:00Z");
         final CompanyClosureDTO christmasEve = new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, null, null, List.of(
-            new CompanyClosureVersionDTO(DayLengthDTO.FULL, CHRISTMAS_EVE, CHRISTMAS_EVE, LocalDate.of(2027, JANUARY, 1), lastModifiedAt, "deleted", null)), null, null);
+            new CompanyClosureVersionDTO(DayLengthDTO.FULL, CHRISTMAS_EVE, CHRISTMAS_EVE, LocalDate.of(2027, JANUARY, 1), lastModifiedAt, "deleted", null)), null, null, null);
 
         sut.restore(List.of(christmasEve), Map.of());
 
@@ -149,7 +151,7 @@ class CompanyClosureRestoreServiceTest {
     void restoresVacationTypeOfVersionAndMapsClosureIds() {
         importAssignsIds();
         final CompanyClosureDTO christmasEve = new CompanyClosureDTO(null, null, "companyclosure.name.christmasEve", null, null, null, List.of(
-            new CompanyClosureVersionDTO(DayLengthDTO.FULL, CHRISTMAS_EVE, CHRISTMAS_EVE, null, null, null, 5L)), 1L, List.of());
+            new CompanyClosureVersionDTO(DayLengthDTO.FULL, CHRISTMAS_EVE, CHRISTMAS_EVE, null, null, null, 5L)), 1L, List.of(), null);
 
         final Map<Long, Long> newClosureIdByOldId = sut.restore(List.of(christmasEve), Map.of(5L, 55L));
 
@@ -162,13 +164,34 @@ class CompanyClosureRestoreServiceTest {
     void restoresVersionWithoutVacationTypeAndBackupWithoutClosureIds() {
         importAssignsIds();
         final CompanyClosureDTO christmasEve = new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, null, null, List.of(
-            new CompanyClosureVersionDTO(DayLengthDTO.FULL, CHRISTMAS_EVE, CHRISTMAS_EVE, null, null, null, null)), null, null);
+            new CompanyClosureVersionDTO(DayLengthDTO.FULL, CHRISTMAS_EVE, CHRISTMAS_EVE, null, null, null, null)), null, null, null);
 
         final Map<Long, Long> newClosureIdByOldId = sut.restore(List.of(christmasEve), Map.of(5L, 55L));
 
         verify(companyClosureImportService).importCompanyClosure(closureCaptor.capture(), versionsCaptor.capture());
         assertThat(versionsCaptor.getValue()).extracting(CompanyClosureVersionEntity::getVacationTypeId).containsOnlyNulls();
         assertThat(newClosureIdByOldId).isEmpty();
+    }
+
+    @Test
+    void restoresExcludedPersonsOfRestoredPersons() {
+        importAssignsIds();
+        final Person marlene = new Person("marlene", "Muster", "Marlene", "muster@example.org");
+        marlene.setId(7L);
+        when(personService.getPersonByUsername("marlene")).thenReturn(Optional.of(marlene));
+        when(personService.getPersonByUsername("deleted")).thenReturn(Optional.empty());
+        final CompanyClosureDTO christmasEve = new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, null, null, List.of(
+            new CompanyClosureVersionDTO(DayLengthDTO.FULL, CHRISTMAS_EVE, CHRISTMAS_EVE, null, null, null, null)), 1L, List.of(), List.of(
+            new CompanyClosureExcludedPersonDTO("marlene", LocalDate.of(2026, JANUARY, 1), null),
+            new CompanyClosureExcludedPersonDTO("deleted", LocalDate.of(2026, JANUARY, 1), null)));
+
+        sut.restore(List.of(christmasEve), Map.of());
+
+        final ArgumentCaptor<List<CompanyClosureExcludedPersonEntity>> captor = ArgumentCaptor.captor();
+        verify(companyClosureImportService).importExcludedPersons(captor.capture());
+        assertThat(captor.getValue())
+            .extracting(CompanyClosureExcludedPersonEntity::getCompanyClosureId, CompanyClosureExcludedPersonEntity::getPersonId, CompanyClosureExcludedPersonEntity::getExcludedFrom, CompanyClosureExcludedPersonEntity::getExcludedUntil)
+            .containsExactly(tuple(101L, 7L, LocalDate.of(2026, JANUARY, 1), null));
     }
 
     @Test
@@ -180,8 +203,8 @@ class CompanyClosureRestoreServiceTest {
         final CompanyClosureDTO christmasEve = new CompanyClosureDTO(null, null, "companyclosure.name.christmasEve", null, null, null, List.of(), 1L, List.of(
             new CompanyClosureExceptionDTO("marlene", 2026, 10L),
             new CompanyClosureExceptionDTO("marlene", 2027, 11L),
-            new CompanyClosureExceptionDTO("deleted", 2026, 10L)));
-        final CompanyClosureDTO withoutExceptions = new CompanyClosureDTO(12, 24, "companyclosure.name.newYearsEve", null, null, null, List.of(), null, null);
+            new CompanyClosureExceptionDTO("deleted", 2026, 10L)), null);
+        final CompanyClosureDTO withoutExceptions = new CompanyClosureDTO(12, 24, "companyclosure.name.newYearsEve", null, null, null, List.of(), null, null, null);
 
         sut.restoreExceptions(List.of(christmasEve, withoutExceptions), Map.of(1L, 101L), Map.of(10L, 1010L));
 

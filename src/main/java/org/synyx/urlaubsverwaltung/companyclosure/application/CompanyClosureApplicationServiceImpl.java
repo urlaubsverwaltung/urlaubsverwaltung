@@ -57,6 +57,7 @@ import java.util.TreeMap;
 import java.util.function.BinaryOperator;
 import java.util.function.Function;
 import java.util.function.IntPredicate;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 import static java.time.Month.DECEMBER;
@@ -460,8 +461,9 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
                     .filter(exception -> exception.getCompanyClosureId().equals(entry.id()))
                     .map(CompanyClosureExceptionEntity::getOccurrenceYear)
                     .collect(toSet());
+                final Predicate<LocalDate> excepted = date -> isExcepted(entry, person, exceptedYears, date);
 
-                final List<PlannedRun> wanted = CompanyVacationPlanner.wantedRuns(entry, from, lastDayByClosureId.get(entry.id()), workDayLength, coverage::on, exceptedYears).stream()
+                final List<PlannedRun> wanted = CompanyVacationPlanner.wantedRuns(entry, from, lastDayByClosureId.get(entry.id()), workDayLength, coverage::on, excepted).stream()
                     .filter(run -> isPlanned.test(entry.occurrenceYear(run.start())))
                     .filter(run -> vacationTypeById.get(run.vacationTypeId()).isOfCategory(HOLIDAY))
                     .toList();
@@ -470,6 +472,14 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
             }
         }
         return new Plans(personPlans, vacationTypeById, accounts);
+    }
+
+    /**
+     * @return whether the person gets no application for the day: the office cancelled one of its occurrence, or the
+     * person is excluded from the closure at the day
+     */
+    private static boolean isExcepted(CompanyClosureEntry entry, Person person, Set<Integer> exceptedYears, LocalDate date) {
+        return exceptedYears.contains(entry.occurrenceYear(date)) || entry.isExcluded(person.getIdAsPersonId(), date);
     }
 
     /**

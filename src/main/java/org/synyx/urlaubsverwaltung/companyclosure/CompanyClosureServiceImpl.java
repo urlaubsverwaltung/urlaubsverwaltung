@@ -12,6 +12,7 @@ import org.synyx.urlaubsverwaltung.period.DateLimits;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonDeletedEvent;
+import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.settings.InitialDefaultSettingsSavedEvent;
 
 import java.time.Clock;
@@ -22,11 +23,13 @@ import java.time.Year;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 
 import static java.time.Month.DECEMBER;
@@ -53,6 +56,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
 
     private final CompanyClosureRepository companyClosureRepository;
     private final CompanyClosureVersionRepository companyClosureVersionRepository;
+    private final CompanyClosureExcludedPersonRepository companyClosureExcludedPersonRepository;
     private final Clock clock;
     private final ApplicationEventPublisher applicationEventPublisher;
     private final MessageSource messageSource;
@@ -60,10 +64,12 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
 
     CompanyClosureServiceImpl(CompanyClosureRepository companyClosureRepository,
                               CompanyClosureVersionRepository companyClosureVersionRepository,
+                              CompanyClosureExcludedPersonRepository companyClosureExcludedPersonRepository,
                               Clock clock, ApplicationEventPublisher applicationEventPublisher,
                               MessageSource messageSource, VacationTypeService vacationTypeService) {
         this.companyClosureRepository = companyClosureRepository;
         this.companyClosureVersionRepository = companyClosureVersionRepository;
+        this.companyClosureExcludedPersonRepository = companyClosureExcludedPersonRepository;
         this.clock = clock;
         this.applicationEventPublisher = applicationEventPublisher;
         this.messageSource = messageSource;
@@ -73,6 +79,39 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     @Override
     @Transactional(readOnly = true)
     public List<CompanyClosure> getCompanyClosures(LocalDate from, LocalDate to) {
+        final List<ClosedDay> closedDays = closedDays(from, to);
+        final Map<Long, Function<Locale, String>> nameByLocaleByClosureId = nameByLocaleByClosureId(closedDays);
+        return closedDays.stream()
+            .map(closedDay -> closedDay.toCompanyClosure(nameByLocaleByClosureId))
+            .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<PersonId, List<CompanyClosure>> getCompanyClosures(Collection<PersonId> personIds, LocalDate from, LocalDate to) {
+        final List<ClosedDay> closedDays = closedDays(from, to);
+        final Map<Long, Function<Locale, String>> nameByLocaleByClosureId = nameByLocaleByClosureId(closedDays);
+        final Map<PersonId, List<CompanyClosure>> closuresByPerson = new LinkedHashMap<>();
+        for (PersonId personId : personIds) {
+            final List<CompanyClosure> closures = closedDays.stream()
+                .filter(closedDay -> closedDay.appliesTo(personId))
+                .map(closedDay -> closedDay.toCompanyClosure(nameByLocaleByClosureId))
+                .toList();
+            closuresByPerson.put(personId, closures);
+        }
+        return closuresByPerson;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CompanyClosure> getCompanyClosures(PersonId personId, LocalDate from, LocalDate to) {
+        return getCompanyClosures(List.of(personId), from, to).get(personId);
+    }
+
+    /**
+     * @return one entry per date and closure that closes it, sorted by date
+     */
+    private List<ClosedDay> closedDays(LocalDate from, LocalDate to) {
         final DateRange dateRange = new DateRange(from, to);
         DateLimits.requireCalculableDuration(dateRange);
 
@@ -82,35 +121,94 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
             for (CompanyClosureEntry entry : entries) {
                 final DayLength dayLength = entry.closedDayLengthOn(date);
                 if (!dayLength.isZero()) {
-                    closedDays.add(new ClosedDay(entry.id(), date, dayLength));
+                    closedDays.add(new ClosedDay(entry, date, dayLength));
                 }
             }
         }
-        // only closures within the range need their names, most ranges contain none
-        if (closedDays.isEmpty()) {
-            return List.of();
-        }
-
-        final Map<Long, Function<Locale, String>> nameByLocaleByClosureId = companyClosureRepository.findAll().stream()
-            .collect(toMap(CompanyClosureEntity::getId, this::nameByLocale));
-        return closedDays.stream()
-            .map(closedDay -> closedDay.toCompanyClosure(nameByLocaleByClosureId))
-            .toList();
+        return closedDays;
     }
 
-    private record ClosedDay(Long closureId, LocalDate date, DayLength dayLength) {
+    /**
+     * Only closures within the range need their names, most ranges contain none.
+     */
+    private Map<Long, Function<Locale, String>> nameByLocaleByClosureId(List<ClosedDay> closedDays) {
+        if (closedDays.isEmpty()) {
+            return Map.of();
+        }
+        return companyClosureRepository.findAll().stream()
+            .collect(toMap(CompanyClosureEntity::getId, this::nameByLocale));
+    }
+
+    private record ClosedDay(CompanyClosureEntry entry, LocalDate date, DayLength dayLength) {
         CompanyClosure toCompanyClosure(Map<Long, Function<Locale, String>> nameByLocaleByClosureId) {
-            return new CompanyClosure(date, dayLength, nameByLocaleByClosureId.get(closureId));
+            return new CompanyClosure(date, dayLength, nameByLocaleByClosureId.get(entry.id()));
+        }
+
+        boolean appliesTo(PersonId personId) {
+            return !entry.isExcluded(personId, date);
         }
     }
 
     /**
-     * @return the closures with their versions only, for computations that need no names
+     * @return the closures with their versions and exclusions only, for computations that need no names
      */
     private List<CompanyClosureEntry> entriesWithoutNames() {
+        final Map<Long, List<CompanyClosureExclusion>> exclusionsByClosureId = exclusionsByClosureId();
         return versionsByClosureId().entrySet().stream()
-            .map(versions -> new CompanyClosureEntry(versions.getKey(), locale -> "", Map.of(), versions.getValue()))
+            .map(versions -> entryWithoutName(versions.getKey(), versions.getValue(), exclusionsByClosureId))
             .toList();
+    }
+
+    private static CompanyClosureEntry entryWithoutName(Long id, List<CompanyClosureVersion> versions,
+                                                        Map<Long, List<CompanyClosureExclusion>> exclusionsByClosureId) {
+        final List<CompanyClosureExclusion> exclusions = exclusionsByClosureId.getOrDefault(id, List.of());
+        return new CompanyClosureEntry(id, locale -> "", Map.of(), versions, null, exclusions);
+    }
+
+    /**
+     * @return the exclusions of each closure
+     */
+    private Map<Long, List<CompanyClosureExclusion>> exclusionsByClosureId() {
+        return companyClosureExcludedPersonRepository.findAll().stream()
+            .sorted(comparing(CompanyClosureExcludedPersonEntity::getId))
+            .collect(groupingBy(CompanyClosureExcludedPersonEntity::getCompanyClosureId, mapping(CompanyClosureServiceImpl::toExclusion, toList())));
+    }
+
+    private static CompanyClosureExclusion toExclusion(CompanyClosureExcludedPersonEntity entity) {
+        return new CompanyClosureExclusion(new PersonId(entity.getPersonId()), entity.getExcludedFrom(), entity.getExcludedUntil());
+    }
+
+    /**
+     * Saves the selection of the excluded persons from the given date on, see {@link CompanyClosureExclusion#withSelection}.
+     *
+     * @return whether the exclusions changed
+     */
+    private boolean selectExcludedPersons(Long id, Set<PersonId> selectedPersonIds, LocalDate from) {
+        final List<CompanyClosureExcludedPersonEntity> stored = companyClosureExcludedPersonRepository.findByCompanyClosureId(id).stream()
+            .sorted(comparing(CompanyClosureExcludedPersonEntity::getId))
+            .toList();
+        final List<CompanyClosureExclusion> exclusions = stored.stream()
+            .map(CompanyClosureServiceImpl::toExclusion)
+            .toList();
+        final List<CompanyClosureExclusion> changed = CompanyClosureExclusion.withSelection(exclusions, selectedPersonIds, from);
+        if (changed.equals(exclusions)) {
+            return false;
+        }
+        companyClosureExcludedPersonRepository.deleteAll(stored);
+        final List<CompanyClosureExcludedPersonEntity> entities = changed.stream()
+            .map(exclusion -> toEntity(id, exclusion))
+            .toList();
+        companyClosureExcludedPersonRepository.saveAll(entities);
+        return true;
+    }
+
+    private static CompanyClosureExcludedPersonEntity toEntity(Long closureId, CompanyClosureExclusion exclusion) {
+        final CompanyClosureExcludedPersonEntity entity = new CompanyClosureExcludedPersonEntity();
+        entity.setCompanyClosureId(closureId);
+        entity.setPersonId(exclusion.personId().value());
+        entity.setExcludedFrom(exclusion.from());
+        entity.setExcludedUntil(exclusion.until());
+        return entity;
     }
 
     /**
@@ -205,13 +303,17 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     @Transactional
     public void updateCompanyClosure(Long id, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom,
                                      @Nullable CompanyClosureVersion newVersion, @Nullable Map<Locale, String> names,
-                                     Person modifier) {
+                                     @Nullable Set<PersonId> excludedPersonIds, Person modifier) {
         // the calls run in the transaction of this method, a failing one rolls back the changes of the others
         final boolean versionsChanged = changeVersions(id, changesByOldValidFrom, modifier);
         final boolean versionAdded = newVersion != null
             && addVersion(id, newVersion.period(), newVersion.dayLength(), newVersion.validFrom(), newVersion.vacationTypeId(), modifier);
         if (names != null) {
             rename(id, names, modifier);
+        }
+        if (excludedPersonIds != null) {
+            getEntity(id);
+            selectExcludedPersons(id, excludedPersonIds, LocalDate.now(clock));
         }
         requireNoOverlap(id);
         // once for all changes, and only for changes that passed the check above
@@ -225,8 +327,9 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     public List<CompanyClosureEntry> getCompanyClosureEntries() {
         final LocalDate today = LocalDate.now(clock);
         final Map<Long, List<CompanyClosureVersion>> versionsByClosureId = versionsByClosureId();
+        final Map<Long, List<CompanyClosureExclusion>> exclusionsByClosureId = exclusionsByClosureId();
         return companyClosureRepository.findAll().stream()
-            .map(entity -> entryOf(entity, versionsByClosureId))
+            .map(entity -> entryOf(entity, versionsByClosureId, exclusionsByClosureId))
             .sorted(comparing(entry -> entry.periodAt(today).start()))
             .toList();
     }
@@ -246,9 +349,11 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         }
     }
 
-    private CompanyClosureEntry entryOf(CompanyClosureEntity entity, Map<Long, List<CompanyClosureVersion>> versionsByClosureId) {
+    private CompanyClosureEntry entryOf(CompanyClosureEntity entity, Map<Long, List<CompanyClosureVersion>> versionsByClosureId,
+                                        Map<Long, List<CompanyClosureExclusion>> exclusionsByClosureId) {
         final List<CompanyClosureVersion> versions = versionsByClosureId.getOrDefault(entity.getId(), List.of());
-        return new CompanyClosureEntry(entity.getId(), nameByLocale(entity), namesOf(entity), versions, entity.getLegacyDay());
+        final List<CompanyClosureExclusion> exclusions = exclusionsByClosureId.getOrDefault(entity.getId(), List.of());
+        return new CompanyClosureEntry(entity.getId(), nameByLocale(entity), namesOf(entity), versions, entity.getLegacyDay(), exclusions);
     }
 
     /**
@@ -266,7 +371,8 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
 
     @Override
     @Transactional
-    public Long createCompanyClosure(CompanyClosurePeriod period, Map<Locale, String> names, DayLength dayLength, LocalDate validFrom, @Nullable Long vacationTypeId, Person creator) {
+    public Long createCompanyClosure(CompanyClosurePeriod period, Map<Locale, String> names, DayLength dayLength, LocalDate validFrom,
+                                     @Nullable Long vacationTypeId, Set<PersonId> excludedPersonIds, Person creator) {
         requireNotBeforeCurrentYear(validFrom);
         requireValid(period, dayLength);
         final Map<Locale, String> nameByLocale = requireName(names);
@@ -289,6 +395,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         version.setLastModifiedAt(now);
         version.setLastModifiedBy(creator);
         companyClosureVersionRepository.save(version);
+        selectExcludedPersons(saved.getId(), excludedPersonIds, validFrom);
 
         requireNoOverlap(saved.getId());
         applicationEventPublisher.publishEvent(new CompanyClosureChangedEvent(saved.getId()));
