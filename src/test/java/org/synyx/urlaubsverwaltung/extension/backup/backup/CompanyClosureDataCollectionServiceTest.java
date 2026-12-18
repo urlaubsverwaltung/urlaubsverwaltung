@@ -41,6 +41,8 @@ class CompanyClosureDataCollectionServiceTest {
     @InjectMocks
     private CompanyClosureDataCollectionService sut;
 
+    private static final Person OFFICE = office();
+
     @Mock
     private CompanyClosureImportService companyClosureImportService;
     @Mock
@@ -62,7 +64,7 @@ class CompanyClosureDataCollectionServiceTest {
         versions.get(1).setPeriod(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 31)));
         when(companyClosureImportService.findAllVersions()).thenReturn(versions);
 
-        when(personService.getAllPersonsByIds(List.of())).thenReturn(List.of());
+        when(personService.getAllPersonsByIds(List.of(OFFICE.getIdAsPersonId()))).thenReturn(List.of(OFFICE));
 
         final List<CompanyClosureDTO> actual = sut.collectCompanyClosures();
 
@@ -112,7 +114,7 @@ class CompanyClosureDataCollectionServiceTest {
     private static CompanyClosureVersionEntity changedVersion(Long closureId, DayLength dayLength, LocalDate validFrom) {
         final CompanyClosureVersionEntity entity = version(closureId, dayLength, validFrom);
         entity.setLastModifiedAt(LAST_MODIFIED_AT);
-        entity.setLastModifiedBy(new Person("office", "Muster", "Marlene", "muster@example.org"));
+        entity.setLastModifiedById(OFFICE.getId());
         return entity;
     }
 
@@ -123,5 +125,11 @@ class CompanyClosureDataCollectionServiceTest {
         entity.setDayLength(dayLength);
         entity.setValidFrom(validFrom);
         return entity;
+    }
+
+    private static Person office() {
+        final Person office = new Person("office", "Muster", "Marlene", "muster@example.org");
+        office.setId(42L);
+        return office;
     }
 }

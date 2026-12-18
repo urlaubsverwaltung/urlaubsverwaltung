@@ -12,6 +12,7 @@ import org.synyx.urlaubsverwaltung.period.DateLimits;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonDeletedEvent;
+import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.settings.InitialDefaultSettingsSavedEvent;
 
 import java.time.Clock;
@@ -136,7 +137,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         version.setDayLength(dayLength);
         version.setVacationTypeId(vacationTypeId);
         version.setLastModifiedAt(Instant.now(clock));
-        version.setLastModifiedBy(modifier);
+        version.setLastModifiedById(modifier.getId());
         companyClosureVersionRepository.save(version);
         return true;
     }
@@ -189,7 +190,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
             version.setVacationTypeId(changed.vacationTypeId());
             version.setValidFrom(changed.validFrom());
             version.setLastModifiedAt(now);
-            version.setLastModifiedBy(modifier);
+            version.setLastModifiedById(modifier.getId());
         }
 
         final long distinctValidFroms = versions.stream().map(CompanyClosureVersionEntity::getValidFrom).distinct().count();
@@ -233,9 +234,10 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<Person> lastModifierOfVersionAt(Long id, LocalDate date) {
+    public Optional<PersonId> lastModifierOfVersionAt(Long id, LocalDate date) {
         return versionValidAt(companyClosureVersionRepository.findAll(), id, date)
-            .map(CompanyClosureVersionEntity::getLastModifiedBy);
+            .map(CompanyClosureVersionEntity::getLastModifiedById)
+            .map(PersonId::new);
     }
 
     @Override
@@ -277,7 +279,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         entity.setDayOfMonth(period.start().getDayOfMonth());
         entity.setNameByLocale(nameByLocale);
         entity.setLastModifiedAt(now);
-        entity.setLastModifiedBy(creator);
+        entity.setLastModifiedById(creator.getId());
         final CompanyClosureEntity saved = companyClosureRepository.save(entity);
 
         final CompanyClosureVersionEntity version = new CompanyClosureVersionEntity();
@@ -287,7 +289,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         version.setValidFrom(validFrom);
         version.setVacationTypeId(vacationTypeId);
         version.setLastModifiedAt(now);
-        version.setLastModifiedBy(creator);
+        version.setLastModifiedById(creator.getId());
         companyClosureVersionRepository.save(version);
 
         requireNoOverlap(saved.getId());
@@ -300,7 +302,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
         final CompanyClosureEntity entity = getEntity(id);
         entity.setNameByLocale(nameByLocale);
         entity.setLastModifiedAt(Instant.now(clock));
-        entity.setLastModifiedBy(modifier);
+        entity.setLastModifiedById(modifier.getId());
         companyClosureRepository.save(entity);
     }
 
@@ -318,14 +320,14 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
      */
     @EventListener
     void forgetDeletedModifier(PersonDeletedEvent event) {
-        final Person deletedPerson = event.person();
+        final Long deletedPersonId = event.person().getId();
 
-        final List<CompanyClosureEntity> closures = companyClosureRepository.findByLastModifiedBy(deletedPerson);
-        closures.forEach(closure -> closure.setLastModifiedBy(null));
+        final List<CompanyClosureEntity> closures = companyClosureRepository.findByLastModifiedById(deletedPersonId);
+        closures.forEach(closure -> closure.setLastModifiedById(null));
         companyClosureRepository.saveAll(closures);
 
-        final List<CompanyClosureVersionEntity> versions = companyClosureVersionRepository.findByLastModifiedBy(deletedPerson);
-        versions.forEach(version -> version.setLastModifiedBy(null));
+        final List<CompanyClosureVersionEntity> versions = companyClosureVersionRepository.findByLastModifiedById(deletedPersonId);
+        versions.forEach(version -> version.setLastModifiedById(null));
         companyClosureVersionRepository.saveAll(versions);
     }
 

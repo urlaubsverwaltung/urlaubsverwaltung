@@ -480,7 +480,12 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
             return date -> Optional.of(modifier);
         }
         final Map<Optional<CompanyClosureVersion>, Optional<Person>> modifierByVersion = new HashMap<>();
-        return date -> modifierByVersion.computeIfAbsent(entry.versionAt(date), version -> companyClosureService.lastModifierOfVersionAt(entry.id(), date));
+        return date -> modifierByVersion.computeIfAbsent(entry.versionAt(date), version -> lastModifierOfVersionAt(entry, date));
+    }
+
+    private Optional<Person> lastModifierOfVersionAt(CompanyClosureEntry entry, LocalDate date) {
+        return companyClosureService.lastModifierOfVersionAt(entry.id(), date)
+            .flatMap(personId -> personService.getPersonByID(personId.value()));
     }
 
     /**

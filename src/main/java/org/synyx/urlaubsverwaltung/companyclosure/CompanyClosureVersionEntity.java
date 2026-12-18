@@ -6,11 +6,8 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.SequenceGenerator;
 import org.synyx.urlaubsverwaltung.period.DayLength;
-import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.tenancy.tenant.AbstractTenantAwareEntity;
 
 import java.time.Instant;
@@ -70,9 +67,8 @@ public class CompanyClosureVersionEntity extends AbstractTenantAwareEntity {
     private Instant lastModifiedAt;
 
     @Nullable
-    @ManyToOne
-    @JoinColumn(name = "last_modified_by")
-    private Person lastModifiedBy;
+    @Column(name = "last_modified_by")
+    private Long lastModifiedById;
 
     public Long getId() {
         return id;
@@ -137,12 +133,12 @@ public class CompanyClosureVersionEntity extends AbstractTenantAwareEntity {
     }
 
     @Nullable
-    public Person getLastModifiedBy() {
-        return lastModifiedBy;
+    public Long getLastModifiedById() {
+        return lastModifiedById;
     }
 
-    public void setLastModifiedBy(@Nullable Person lastModifiedBy) {
-        this.lastModifiedBy = lastModifiedBy;
+    public void setLastModifiedById(@Nullable Long lastModifiedById) {
+        this.lastModifiedById = lastModifiedById;
     }
 
     @Override
