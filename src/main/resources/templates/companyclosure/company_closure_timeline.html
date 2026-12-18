@@ -119,6 +119,7 @@
                 th:if="${linked}"
                 th:href="@{/web/company-closure/{id}/edit(id=${change.closureId})}"
                 th:text="${change.name}"
+                data-turbo="false"
                 >Silvester</a
               ><th:block th:if="${not linked}" th:text="${change.name}">Silvester</th:block>:
               <th:block th:replace="~{companyclosure/company_closure_timeline::change-text(${change})}"></th:block>
