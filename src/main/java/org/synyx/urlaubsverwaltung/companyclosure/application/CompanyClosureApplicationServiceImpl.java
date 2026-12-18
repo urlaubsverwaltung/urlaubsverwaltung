@@ -221,6 +221,8 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
         final Map<Person, Locale> localeByPerson = plans.plans().isEmpty() ? Map.of() : userSettingsService.getEffectiveLocale(persons);
         // the remaining vacation days of the following years are updated once for all persons at the end
         final Map<Person, Integer> firstChangedYearByPerson = new LinkedHashMap<>();
+        // the last modifier of a version is the same for every person, it is looked up once per sync
+        final Map<ClosureVersion, Optional<Person>> modifierByVersion = new HashMap<>();
 
         for (PersonPlan personPlan : plans.plans()) {
             if (clearsPersistenceContext) {
@@ -232,7 +234,7 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
             final CompanyClosureEntry entry = personPlan.entry();
             final Person person = personPlan.person();
             final Plan plan = personPlan.plan();
-            final Function<LocalDate, Optional<Person>> modifierOn = modifierOn(entry, modifier);
+            final Function<LocalDate, Optional<Person>> modifierOn = modifierOn(entry, modifier, modifierByVersion);
             final Locale locale = localeByPerson.getOrDefault(person, Locale.GERMAN);
             for (Application application : personPlan.linked()) {
                 if (plan.toCancel().contains(application.getId())) {
@@ -473,14 +475,21 @@ class CompanyClosureApplicationServiceImpl implements CompanyClosureApplicationS
     }
 
     /**
+     * @param modifierByVersion the last modifiers looked up so far, filled by the returned function
      * @return the modifier if given, otherwise the last modifier of the version valid at a date, looked up once per version
      */
-    private Function<LocalDate, Optional<Person>> modifierOn(CompanyClosureEntry entry, @Nullable Person modifier) {
+    private Function<LocalDate, Optional<Person>> modifierOn(CompanyClosureEntry entry, @Nullable Person modifier,
+                                                             Map<ClosureVersion, Optional<Person>> modifierByVersion) {
         if (modifier != null) {
             return date -> Optional.of(modifier);
         }
-        final Map<Optional<CompanyClosureVersion>, Optional<Person>> modifierByVersion = new HashMap<>();
-        return date -> modifierByVersion.computeIfAbsent(entry.versionAt(date), version -> lastModifierOfVersionAt(entry, date));
+        return date -> modifierByVersion.computeIfAbsent(new ClosureVersion(entry.id(), entry.versionAt(date)), version -> lastModifierOfVersionAt(entry, date));
+    }
+
+    /**
+     * Identifies the version of a closure valid at a date, closures may have equal versions.
+     */
+    private record ClosureVersion(Long closureId, Optional<CompanyClosureVersion> version) {
     }
 
     private Optional<Person> lastModifierOfVersionAt(CompanyClosureEntry entry, LocalDate date) {
