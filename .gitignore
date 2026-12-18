@@ -42,3 +42,9 @@ src/test/resources/google_oauth.properties
 
 # ignore chart requirements
 charts/urlaubsverwaltung/charts/
+
+# local issue tracker of the agent skills
+.scratch/
+
+# macOS Finder metadata
+.DS_Store
