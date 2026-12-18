@@ -163,7 +163,9 @@ class ReportingPersonServiceImpl implements ReportingPersonService {
 
     private List<Person> activeIn(List<Person> candidates, DateRange period) {
 
-        if (candidates.isEmpty()) {
+        // an external person is left out of every period, also of those in which they were internal
+        final List<Person> internalCandidates = candidates.stream().filter(person -> !person.isExternal()).toList();
+        if (internalCandidates.isEmpty()) {
             return List.of();
         }
 
@@ -171,11 +173,11 @@ class ReportingPersonServiceImpl implements ReportingPersonService {
         final Instant from = period.startDate().atStartOfDay(zone).toInstant();
         final Instant to = period.endDate().plusDays(1).atStartOfDay(zone).toInstant();
 
-        final List<PersonId> personIds = candidates.stream().map(Person::getIdAsPersonId).toList();
+        final List<PersonId> personIds = internalCandidates.stream().map(Person::getIdAsPersonId).toList();
         final Map<PersonId, List<PersonActivePeriod>> activePeriodsByPersonId =
             personActivePeriodService.getActivePeriodsOverlapping(personIds, from, to);
 
-        return candidates.stream()
+        return internalCandidates.stream()
             .filter(person -> hasActivePeriod(person, activePeriodsByPersonId))
             .toList();
     }

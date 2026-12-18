@@ -134,6 +134,19 @@ class PersonPermissionsViewControllerTest {
     }
 
     @Test
+    void showPersonPermissionsMarksExternalPerson() throws Exception {
+
+        final Person person = new Person();
+        person.setId(1L);
+        person.setPermissions(List.of(USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW));
+        person.setExternal(true);
+        when(personService.getPersonByID(1L)).thenReturn(Optional.of(person));
+
+        perform(get("/web/person/1/permissions"))
+            .andExpect(model().attribute("person", hasProperty("external", is(true))));
+    }
+
+    @Test
     void showPersonPermissionsForUnknownIdThrowsUnknownPersonException() {
         assertThatThrownBy(() ->
             perform(get("/web/person/675/permissions"))
@@ -186,7 +199,7 @@ class PersonPermissionsViewControllerTest {
             .param("permissions[1]", "OFFICE")
         );
 
-        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER, OFFICE)));
+        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER, OFFICE)).withExternal(false));
     }
 
     @Test
@@ -204,7 +217,7 @@ class PersonPermissionsViewControllerTest {
             .param("permissions[1]", "OFFICE")
         );
 
-        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER, OFFICE)));
+        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER, OFFICE)).withExternal(false));
     }
 
     @Test
@@ -239,7 +252,7 @@ class PersonPermissionsViewControllerTest {
         assertThat(captorPermissions).containsExactly(DEPARTMENT_HEAD, SECOND_STAGE_AUTHORITY);
 
         verify(personService).update(new PersonId(1L),
-            PersonUpdate.ofPermissions(List.of(USER, OFFICE, Role.DEPARTMENT_HEAD, Role.SECOND_STAGE_AUTHORITY)));
+            PersonUpdate.ofPermissions(List.of(USER, OFFICE, Role.DEPARTMENT_HEAD, Role.SECOND_STAGE_AUTHORITY)).withExternal(false));
     }
 
     @Test
@@ -262,11 +275,31 @@ class PersonPermissionsViewControllerTest {
             .param("permissions[1]", "ABSENCE_REPORT_VIEW")
         );
 
-        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW)));
+        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW)).withExternal(false));
 
         @SuppressWarnings("unchecked") final ArgumentCaptor<List<PersonPermissionsRoleDto>> permissionsCaptor = ArgumentCaptor.forClass(List.class);
         verify(personMailService).sendPersonGainedMorePermissionsNotification(any(), permissionsCaptor.capture());
         assertThat(permissionsCaptor.getValue()).containsExactly(PersonPermissionsRoleDto.ABSENCE_REPORT_VIEW);
+    }
+
+    @Test
+    void marksPersonAsExternal() throws Exception {
+
+        final Person person = new Person("username", "Meier", "Nina", "nina@example.org");
+        person.setId(1L);
+        person.setPermissions(List.of(USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW));
+
+        when(personService.getPersonByID(1L)).thenReturn(Optional.of(person));
+        when(personService.update(any(), any())).thenReturn(person);
+
+        perform(post("/web/person/1/permissions")
+            .param("id", "1")
+            .param("external", "true")
+            .param("permissions[0]", "USER")
+            .param("permissions[1]", "ABSENCE_REPORT_VIEW")
+        );
+
+        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW)).withExternal(true));
     }
 
     @Test
@@ -288,7 +321,7 @@ class PersonPermissionsViewControllerTest {
             .param("permissions[0]", "USER")
         );
 
-        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER)));
+        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER)).withExternal(false));
         verify(personMailService, never()).sendPersonGainedMorePermissionsNotification(any(), any());
     }
 
@@ -313,7 +346,7 @@ class PersonPermissionsViewControllerTest {
         );
 
         verify(personMailService, never()).sendPersonGainedMorePermissionsNotification(any(), any());
-        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER, OFFICE)));
+        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER, OFFICE)).withExternal(false));
     }
 
     @Test
@@ -335,7 +368,7 @@ class PersonPermissionsViewControllerTest {
             .param("permissions[0]", "INACTIVE")
         );
 
-        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of()));
+        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of()).withExternal(false));
         verify(personMailService, never()).sendPersonGainedMorePermissionsNotification(any(), any());
     }
 
@@ -358,7 +391,7 @@ class PersonPermissionsViewControllerTest {
             .param("permissions[0]", "USER")
         );
 
-        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER)));
+        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER)).withExternal(false));
         verify(personMailService, never()).sendPersonGainedMorePermissionsNotification(any(), any());
     }
 
@@ -442,6 +475,29 @@ class PersonPermissionsViewControllerTest {
     }
 
     @Test
+    void marksPersonAsExternalWhenUiDeactivationIsDisabled() throws Exception {
+
+        personProperties.setUiDeactivationEnabled(false);
+
+        final Person person = new Person("username", "Meier", "Nina", "nina@example.org");
+        person.setId(1L);
+        person.setPermissions(List.of(USER));
+
+        when(personService.getPersonByID(1L)).thenReturn(Optional.of(person));
+        when(personService.update(any(), any())).thenReturn(person);
+
+        // the form sends USER as a hidden field when the person cannot be deactivated
+        perform(post("/web/person/1/permissions")
+            .param("id", "1")
+            .param("external", "true")
+            .param("permissions", "USER")
+            .param("permissions", "ABSENCE_REPORT_VIEW")
+        );
+
+        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW)).withExternal(true));
+    }
+
+    @Test
     void ensureInactivePersonCanStayInactiveWhenUiDeactivationIsDisabled() throws Exception {
 
         personProperties.setUiDeactivationEnabled(false);
@@ -458,7 +514,7 @@ class PersonPermissionsViewControllerTest {
         )
             .andExpect(redirectedUrl("/web/person/1"));
 
-        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of()));
+        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of()).withExternal(false));
     }
 
     @Test
@@ -479,7 +535,7 @@ class PersonPermissionsViewControllerTest {
         )
             .andExpect(redirectedUrl("/web/person/1"));
 
-        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER, OFFICE)));
+        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER, OFFICE)).withExternal(false));
     }
 
     @Test

@@ -74,6 +74,7 @@ class FrameDataProviderTest {
 
         assertThat(modelAndView.getModelMap()).containsEntry("menuGravatarUrl", "https://gravatar.com/avatar/f651d5c5f6f68c5b13f2846da4ea544b");
         assertThat(modelAndView.getModelMap()).containsEntry("userId", 10L);
+        assertThat(modelAndView.getModelMap()).containsEntry("userExternal", false);
         assertThat(modelAndView.getModelMap()).containsEntry("userFirstName", "Marie");
         assertThat(modelAndView.getModelMap()).containsEntry("userLastName", "Reichenbach");
     }
@@ -337,6 +338,33 @@ class FrameDataProviderTest {
                 assertThat(dto.company()).containsExactly(
                     companyApplicationsLink()
                 );
+                assertThat(dto.settings()).isEmpty();
+            });
+    }
+
+    @Test
+    void postHandleNavigationOfExternalPersonHasNothingOfItsOwn() {
+        mockSettings(true, false, false, false);
+
+        final Person person = new Person();
+        person.setId(10L);
+        person.setPermissions(List.of(USER, APPLICATION_REPORT_VIEW, SICK_NOTE_REPORT_VIEW));
+        person.setExternal(true);
+        person.setEmail("person@example.org");
+        when(personService.getSignedInUser()).thenReturn(person);
+
+        final ModelAndView modelAndView = new ModelAndView();
+        modelAndView.setViewName("someView");
+
+        sut.postHandle(new MockHttpServletRequest(), null, null, modelAndView);
+
+        assertThat(modelAndView.getModelMap()).containsEntry("userExternal", true);
+        assertThat(modelAndView.getModelMap().get("navigation"))
+            .isInstanceOfSatisfying(NavigationDto.class, dto -> {
+                assertThat(dto.favorites()).isEmpty();
+                assertThat(dto.basic()).isEmpty();
+                assertThat(dto.company()).extracting(NavigationItemDto::getId)
+                    .containsExactly("company-application-link", "company-sicknote-link");
                 assertThat(dto.settings()).isEmpty();
             });
     }

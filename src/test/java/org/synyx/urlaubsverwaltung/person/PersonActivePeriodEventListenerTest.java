@@ -74,10 +74,11 @@ class PersonActivePeriodEventListenerTest {
         @Test
         void ensureClosesOpenPeriodWhenUserRoleIsRevoked() {
 
-            final PersonPermissionsChangedEvent event = PersonPermissionsChangedEvent.of(
-                person(1L), List.of(USER, Role.OFFICE), List.of()
-            );
+            final Person person = person(1L, false, List.of());
+            when(personService.getPersonByID(1L)).thenReturn(Optional.of(person));
+            when(personActivePeriodService.hasOpenPeriod(new PersonId(1L))).thenReturn(true);
 
+            final PersonPermissionsChangedEvent event = PersonPermissionsChangedEvent.of(person, List.of(USER, Role.OFFICE), List.of());
             sut.on(event);
 
             verify(personActivePeriodService).closeOpenPeriod(new PersonId(1L), event.createdAt());
@@ -86,33 +87,103 @@ class PersonActivePeriodEventListenerTest {
         @Test
         void ensureOpensNewPeriodWhenUserRoleIsGranted() {
 
-            final PersonPermissionsChangedEvent event = PersonPermissionsChangedEvent.of(
-                person(1L), List.of(), List.of(USER)
-            );
+            final Person person = person(1L, false, List.of(USER));
+            when(personService.getPersonByID(1L)).thenReturn(Optional.of(person));
+            when(personActivePeriodService.hasOpenPeriod(new PersonId(1L))).thenReturn(false);
 
+            final PersonPermissionsChangedEvent event = PersonPermissionsChangedEvent.of(person, List.of(), List.of(USER));
             sut.on(event);
 
             verify(personActivePeriodService).openPeriod(new PersonId(1L), event.createdAt());
         }
 
         @Test
-        void ensureDoesNothingWhenUserRoleIsUnaffected() {
+        void ensureDoesNotOpenPeriodWhenExternalPersonGetsAccess() {
 
-            final PersonPermissionsChangedEvent event = PersonPermissionsChangedEvent.of(
-                person(1L), List.of(USER), List.of(USER, Role.OFFICE)
-            );
+            final Person person = person(1L, true, List.of(USER));
+            when(personService.getPersonByID(1L)).thenReturn(Optional.of(person));
+            when(personActivePeriodService.hasOpenPeriod(new PersonId(1L))).thenReturn(false);
 
+            final PersonPermissionsChangedEvent event = PersonPermissionsChangedEvent.of(person, List.of(), List.of(USER));
             sut.on(event);
 
-            verify(personActivePeriodService, never()).openPeriod(new PersonId(1L), event.createdAt());
-            verify(personActivePeriodService, never()).closeOpenPeriod(new PersonId(1L), event.createdAt());
+            verify(personActivePeriodService, never()).openPeriod(any(), any());
+            verify(personActivePeriodService, never()).closeOpenPeriod(any(), any());
         }
 
-        private Person person(long id) {
-            final Person person = new Person("username", "lastName", "firstName", "email@example.org");
-            person.setId(id);
-            return person;
+        @Test
+        void ensureDoesNothingWhenUserRoleIsUnaffected() {
+
+            final Person person = person(1L, false, List.of(USER, Role.OFFICE));
+            when(personService.getPersonByID(1L)).thenReturn(Optional.of(person));
+            when(personActivePeriodService.hasOpenPeriod(new PersonId(1L))).thenReturn(true);
+
+            final PersonPermissionsChangedEvent event = PersonPermissionsChangedEvent.of(person, List.of(USER), List.of(USER, Role.OFFICE));
+            sut.on(event);
+
+            verify(personActivePeriodService, never()).openPeriod(any(), any());
+            verify(personActivePeriodService, never()).closeOpenPeriod(any(), any());
         }
+    }
+
+    @Nested
+    class OnPersonExternalChangedEvent {
+
+        @Test
+        void ensureClosesOpenPeriodWhenActivePersonBecomesExternal() {
+
+            final Instant createdAt = Instant.parse("2026-12-11T10:00:00Z");
+            when(personService.getPersonByID(1L)).thenReturn(Optional.of(person(1L, true, List.of(USER))));
+            when(personActivePeriodService.hasOpenPeriod(new PersonId(1L))).thenReturn(true);
+
+            sut.on(new PersonExternalChangedEvent(1L, true, createdAt));
+
+            verify(personActivePeriodService).closeOpenPeriod(new PersonId(1L), createdAt);
+        }
+
+        @Test
+        void ensureClosesOpenPeriodWhenActivePersonBecomesExternalWithoutAccess() {
+
+            final Instant createdAt = Instant.parse("2026-12-11T10:00:00Z");
+            when(personService.getPersonByID(1L)).thenReturn(Optional.of(person(1L, true, List.of())));
+            when(personActivePeriodService.hasOpenPeriod(new PersonId(1L))).thenReturn(true);
+
+            sut.on(new PersonExternalChangedEvent(1L, true, createdAt));
+
+            verify(personActivePeriodService).closeOpenPeriod(new PersonId(1L), createdAt);
+        }
+
+        @Test
+        void ensureOpensPeriodWhenExternalPersonWithAccessBecomesInternal() {
+
+            final Instant createdAt = Instant.parse("2026-12-11T10:00:00Z");
+            when(personService.getPersonByID(1L)).thenReturn(Optional.of(person(1L, false, List.of(USER))));
+            when(personActivePeriodService.hasOpenPeriod(new PersonId(1L))).thenReturn(false);
+
+            sut.on(new PersonExternalChangedEvent(1L, false, createdAt));
+
+            verify(personActivePeriodService).openPeriod(new PersonId(1L), createdAt);
+        }
+
+        @Test
+        void ensureDoesNotOpenPeriodWhenExternalPersonWithoutAccessBecomesInternal() {
+
+            final Instant createdAt = Instant.parse("2026-12-11T10:00:00Z");
+            when(personService.getPersonByID(1L)).thenReturn(Optional.of(person(1L, false, List.of())));
+            when(personActivePeriodService.hasOpenPeriod(new PersonId(1L))).thenReturn(false);
+
+            sut.on(new PersonExternalChangedEvent(1L, false, createdAt));
+
+            verify(personActivePeriodService, never()).openPeriod(any(), any());
+        }
+    }
+
+    private static Person person(long id, boolean external, List<Role> permissions) {
+        final Person person = new Person("username", "lastName", "firstName", "email@example.org");
+        person.setId(id);
+        person.setExternal(external);
+        person.setPermissions(permissions);
+        return person;
     }
 
     @Nested

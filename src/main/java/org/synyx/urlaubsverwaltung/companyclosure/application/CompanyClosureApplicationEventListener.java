@@ -9,6 +9,7 @@ import org.synyx.urlaubsverwaltung.application.application.ApplicationRevokedEve
 import org.synyx.urlaubsverwaltung.application.application.ApplicationUpdatedEvent;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonCreatedEvent;
+import org.synyx.urlaubsverwaltung.person.PersonExternalChangedEvent;
 import org.synyx.urlaubsverwaltung.person.PersonPermissionsChangedEvent;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNote;
@@ -61,6 +62,13 @@ class CompanyClosureApplicationEventListener {
     @EventListener
     void on(PersonPermissionsChangedEvent event) {
         if (event.grantedPermissions().contains(USER)) {
+            personService.getPersonByID(event.personId()).ifPresent(this::syncFromToday);
+        }
+    }
+
+    @EventListener
+    void on(PersonExternalChangedEvent event) {
+        if (!event.external()) {
             personService.getPersonByID(event.personId()).ifPresent(this::syncFromToday);
         }
     }

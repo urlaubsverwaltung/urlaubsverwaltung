@@ -12,6 +12,7 @@ import org.synyx.urlaubsverwaltung.application.application.ApplicationRevokedEve
 import org.synyx.urlaubsverwaltung.application.application.ApplicationUpdatedEvent;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonCreatedEvent;
+import org.synyx.urlaubsverwaltung.person.PersonExternalChangedEvent;
 import org.synyx.urlaubsverwaltung.person.PersonPermissionsChangedEvent;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.Role;
@@ -85,6 +86,22 @@ class CompanyClosureApplicationEventListenerTest {
     @Test
     void permissionsNotGrantingUserTriggerNothing() {
         sut.on(PersonPermissionsChangedEvent.of(person, List.of(Role.USER), List.of(Role.USER, Role.OFFICE)));
+
+        verifyNoInteractions(service);
+    }
+
+    @Test
+    void personBecomingInternalSyncsFromToday() {
+        when(personService.getPersonByID(1L)).thenReturn(Optional.of(person));
+
+        sut.on(new PersonExternalChangedEvent(1L, false, Instant.now()));
+
+        verify(service).syncPerson(person, TODAY, TODAY, TODAY);
+    }
+
+    @Test
+    void personBecomingExternalTriggersNothing() {
+        sut.on(new PersonExternalChangedEvent(1L, true, Instant.now()));
 
         verifyNoInteractions(service);
     }

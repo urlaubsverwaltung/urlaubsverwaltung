@@ -21,6 +21,7 @@ final class PersonPermissionsMapper {
         personPermissionsDto.setGravatarURL(person.getGravatarURL());
         personPermissionsDto.setEmail(person.getEmail());
         personPermissionsDto.setIsInactive(person.isInactive());
+        personPermissionsDto.setExternal(person.isExternal());
         personPermissionsDto.setPermissions(mapPersonToPermissionsDto(person));
         return personPermissionsDto;
     }

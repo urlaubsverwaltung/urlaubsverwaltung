@@ -107,8 +107,9 @@ public class PersonPermissionsViewController implements HasLaunchpad, HasPersonS
         }
 
         final Collection<Role> oldRoles = List.copyOf(person.getPermissions());
-        final Person updatedPerson = personService.update(person.getIdAsPersonId(),
-            PersonUpdate.ofPermissions(mapPermissionsDtoToRole(personPermissionsDto.getPermissions())));
+        final PersonUpdate personUpdate = PersonUpdate.ofPermissions(mapPermissionsDtoToRole(personPermissionsDto.getPermissions()))
+            .withExternal(personPermissionsDto.isExternal());
+        final Person updatedPerson = personService.update(person.getIdAsPersonId(), personUpdate);
 
         final List<Role> addedPermissions = calculateAddedPermissions(oldRoles, updatedPerson);
         if (!addedPermissions.isEmpty()) {
