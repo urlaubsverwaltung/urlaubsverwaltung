@@ -254,8 +254,8 @@
   }
 }
 
-/* start and end of a period side by side, one below the other in a narrow column. day and month of the start or the
-   end of a period: one group with two fields */
+/* the period with its start and end, one below the other, side by side in the row of the container query below. day
+   and month of the start or the end of a period: one group with two fields */
 .company-closure-period,
 .company-closure-month-day {
   display: flex;
@@ -265,13 +265,109 @@
   min-width: 0;
 }
 
-.company-closure-period__bounds {
+/* the group of a bound is no section of the form: the rules of form.css for a div[role="group"] in the form, a column
+   from label to end, a subgrid of its columns and a margin to the previous group, are undone. the selector outweighs
+   theirs, the bound is styled with it below as well */
+.uv-form .company-closure-period .company-closure-month-day[role="group"] {
+  grid-column: auto;
+  grid-template-columns: none;
+  margin-top: 0;
   display: flex;
-  flex-wrap: wrap;
-  gap: --spacing(4) --spacing(8);
+}
 
-  & > * {
-    flex: 1 1 --spacing(40);
+.company-closure-period__bounds {
+  container: company-closure-period / inline-size;
+}
+
+/* in one column the picker comes first: it is the way for a touch, which narrow screens mostly are */
+.company-closure-period__row {
+  display: flex;
+  flex-direction: column;
+  gap: --spacing(4);
+
+  & > .month-day-period-picker {
+    order: -1;
+  }
+}
+
+/* start, end and the picker in one row once two inputs of a bound fit side by side, the picker beside the inputs */
+@container company-closure-period (width >= 24rem) {
+  /* the rows of both bounds are shared through subgrids, the picker sits in the row of the inputs: an error below an
+     input or a bound makes its own row higher and leaves the inputs and the picker on one line. the rows are legend,
+     label, input, error of an input and error of a bound, an empty row has no height. the gaps of the columns of a
+     bound are margins, a gap would also separate the empty rows */
+  .company-closure-period__row {
+    display: grid;
+    /* the column of the picker is an implicit one: without script the picker is hidden, there is no column and no
+       gap, start and end take the whole width */
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-auto-columns: auto;
+    grid-template-rows: repeat(5, auto);
+    gap: 0 --spacing(6);
+
+    & > .month-day-period-picker {
+      order: 0;
+      grid-row: 3;
+      grid-column: 3;
+    }
+
+    /* the selector of the one that undoes the rules of form.css above, later and as heavy */
+    .uv-form & .company-closure-month-day[role="group"] {
+      display: grid;
+      grid-row: span 5;
+      grid-template-rows: subgrid;
+      gap: 0;
+    }
+
+    .company-closure-month-day__bound {
+      margin-bottom: --spacing(2);
+    }
+
+    .company-closure-month-day__fields {
+      display: grid;
+      grid-row: span 3;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      grid-template-rows: subgrid;
+      gap: 0 --spacing(4);
+    }
+
+    .company-closure-month-day__field {
+      display: grid;
+      grid-row: span 3;
+      grid-template-rows: subgrid;
+      gap: 0;
+    }
+
+    .company-closure-month-day__label {
+      margin-bottom: --spacing(1);
+    }
+
+    /* the gaps of the column layout */
+    .company-closure-month-day__field > .uv-form__input-error {
+      margin-top: --spacing(1);
+    }
+
+    .company-closure-month-day > .uv-form__input-error {
+      margin-top: --spacing(2);
+    }
+  }
+
+  /* as high as the inputs beside it: it stretches to the row of the inputs. its name is read out only */
+  .month-day-period-picker__button {
+    padding-block: 0;
+    padding-inline: --spacing(2.5);
+  }
+
+  .month-day-period-picker__label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+    border-width: 0;
   }
 }
 
@@ -280,10 +376,9 @@
   gap: --spacing(4);
 }
 
-/* a floated legend is an ordinary flex item: it gets the gap and gives the baseline the row label aligns to */
+/* the name of the group of a bound, it gives the baseline the row label aligns to */
 .company-closure-month-day__bound {
-  float: inline-start;
-  /* the size of the form labels, a legend would inherit the larger text size */
+  /* the size of the form labels */
   font-size: 0.875rem;
   line-height: 1.375;
   font-weight: 600;
@@ -372,5 +467,127 @@
   @variant lg {
     /* line of the label (font size * line height) and the gap to its input */
     margin-top: calc(0.875rem * 1.375 + --spacing(1));
+  }
+}
+
+/* the button beside start and end of a period that opens the month to pick them from. a block around it, an inline
+   one would add the space below the baseline to the cell it is aligned in. hidden until the script shows it */
+.month-day-period-picker:not([hidden]) {
+  display: flex;
+}
+
+/* the button beside start and end of a period that opens the month to pick them from */
+.month-day-period-picker__button {
+  gap: --spacing(2);
+}
+
+/* the background of the toggle of duet-date-picker (--duet-color-button) and the border of the inputs beside it, the
+   same on hover and focus */
+.button.month-day-period-picker__button,
+.button.month-day-period-picker__button:is(:active, :focus) {
+  border-color: #ccc;
+  background-color: #eee;
+
+  @variant dark {
+    border-color: var(--color-zinc-600);
+    background-color: var(--color-zinc-800);
+  }
+}
+
+/* below the top the days keep the size they have beside the button, centered in the sheet */
+.month-day-period-picker__header,
+.month-day-period-picker__days {
+  width: min(21rem, 100% - 2 * --spacing(4));
+  margin-inline: auto;
+
+  @media (width >= 36em) {
+    width: auto;
+  }
+}
+
+.month-day-period-picker__instruction {
+  flex: 1;
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+}
+
+.month-day-period-picker__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: --spacing(2);
+}
+
+.month-day-period-picker__month {
+  font-weight: var(--font-weight-semibold);
+}
+
+.month-day-period-picker__nav,
+.month-day-period-picker__day {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-md);
+  color: inherit;
+  background-color: transparent;
+
+  &:hover:not(:disabled) {
+    background-color: var(--color-zinc-100);
+
+    @variant dark {
+      background-color: var(--color-zinc-700);
+    }
+  }
+}
+
+.month-day-period-picker__nav {
+  width: --spacing(11);
+  height: --spacing(11);
+}
+
+/* seven days a row like a week, but without weekdays: they change from year to year. large enough to touch */
+.month-day-period-picker__days {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, --spacing(11)));
+  gap: --spacing(0.5);
+}
+
+.month-day-period-picker__day {
+  width: 100%;
+  aspect-ratio: 1;
+  font-variant-numeric: tabular-nums;
+
+  &:disabled {
+    color: var(--color-zinc-400);
+    text-decoration: line-through;
+    cursor: not-allowed;
+
+    @variant dark {
+      color: var(--color-zinc-500);
+    }
+  }
+
+  &[data-in-range] {
+    border-radius: 0;
+    background-color: var(--color-zinc-200);
+
+    @variant dark {
+      background-color: var(--color-zinc-700);
+    }
+  }
+
+  &[data-start],
+  &[data-end],
+  &[data-start]:hover,
+  &[data-end]:hover {
+    border-radius: var(--radius-md);
+    background-color: var(--color-zinc-900);
+    color: var(--color-white);
+    font-weight: var(--font-weight-semibold);
+
+    @variant dark {
+      background-color: var(--color-zinc-100);
+      color: var(--color-zinc-900);
+    }
   }
 }
