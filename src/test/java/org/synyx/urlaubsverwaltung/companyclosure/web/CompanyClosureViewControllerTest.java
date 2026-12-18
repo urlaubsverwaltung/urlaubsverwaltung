@@ -2,6 +2,8 @@ package org.synyx.urlaubsverwaltung.companyclosure.web;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -119,11 +121,10 @@ class CompanyClosureViewControllerTest {
     }
 
     @Test
-    void listShowsCurrentValueAndHistory() throws Exception {
+    void listShowsTimelineFromTheCurrentYearToTheNextAndTheClosuresToChoose() throws Exception {
         final List<CompanyClosureVersion> christmasEveVersions = List.of(
             new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null),
-            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1)),
-            new CompanyClosureVersion(BETWEEN_THE_YEARS, ZERO, LocalDate.of(2027, JANUARY, 1)));
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1)));
         final List<CompanyClosureVersion> newYearsEveVersions = List.of(new CompanyClosureVersion(NEW_YEARS_EVE, NOON, null));
         final List<CompanyClosureEntry> entries = List.of(
             new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), christmasEveVersions),
@@ -132,20 +133,121 @@ class CompanyClosureViewControllerTest {
 
         final MvcResult result = perform(get("/web/company-closure"))
             .andExpect(view().name("companyclosure/company_closure_list"))
+            .andExpect(model().attribute("closureFilters", List.of(new CompanyClosureFilterDto(1L, "Heiligabend"), new CompanyClosureFilterDto(2L, "Silvester"))))
+            .andExpect(model().attribute("yearRange", List.of()))
+            .andExpect(model().attribute("earlierYearRange", List.of(2025, 2027)))
+            .andExpect(model().attribute("earlierYear", "2025"))
             .andReturn();
 
-        final List<CompanyClosureVersion> christmasEveVersionsLatestFirst = List.of(
-            new CompanyClosureVersion(BETWEEN_THE_YEARS, ZERO, LocalDate.of(2027, JANUARY, 1)),
-            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, JANUARY, 1)),
-            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null));
-        final List<CompanyClosureListDto> expectedCompanyClosures = List.of(
-            new CompanyClosureListDto(1L, CHRISTMAS_EVE, "Heiligabend", FULL, null, christmasEveVersionsLatestFirst),
-            new CompanyClosureListDto(2L, NEW_YEARS_EVE, "Silvester", NOON, null, newYearsEveVersions));
-        assertThat(result.getModelAndView().getModel()).containsEntry("companyClosures", expectedCompanyClosures);
+        assertThat(result.getModelAndView().getModel()).containsEntry("selectedClosureId", null);
+        final List<CompanyClosureTimelineYear> timeline = timelineOf(result);
+        assertThat(timeline).extracting(CompanyClosureTimelineYear::year).containsExactly(2027, 2026);
+        // the change of 1 January 2026 is the first one of this year, the timeline ends with it
+        assertThat(timeline.get(1).entries().getLast()).isInstanceOf(CompanyClosureTimelineEntry.Changes.class);
     }
 
     @Test
-    void listShowsTheTypeValidToday() throws Exception {
+    void listNarrowsTheTimelineToOneClosureAndShowsTheGivenYears() throws Exception {
+        final List<CompanyClosureEntry> entries = List.of(
+            new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null))),
+            new CompanyClosureEntry(2L, locale -> "Silvester", Map.of(), List.of(new CompanyClosureVersion(NEW_YEARS_EVE, NOON, null))));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(entries);
+
+        final MvcResult result = perform(get("/web/company-closure").param("closure", "2").param("year", "2025", "2027"))
+            .andExpect(model().attribute("selectedClosureId", 2L))
+            .andExpect(model().attribute("yearRange", List.of(2025, 2027)))
+            .andExpect(model().attribute("earlierYearRange", List.of(2024, 2027)))
+            .andExpect(model().attribute("earlierYear", "2024"))
+            .andReturn();
+
+        final List<CompanyClosureTimelineYear> timeline = timelineOf(result);
+        assertThat(timeline).extracting(CompanyClosureTimelineYear::year).containsExactly(2027, 2026, 2025);
+        assertThat(timeline)
+            .flatExtracting(CompanyClosureTimelineYear::entries)
+            .filteredOn(CompanyClosureTimelineEntry.Occurrence.class::isInstance)
+            .extracting(entry -> ((CompanyClosureTimelineEntry.Occurrence) entry).name())
+            .containsOnly("Silvester");
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"2027,2024", "2024,2026,2027", "2025,2027,2024"})
+    void listShowsAllYearsFromTheEarliestToTheLatestGivenOne(String years) throws Exception {
+        final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions)));
+
+        final MvcResult result = perform(get("/web/company-closure").param("year", years))
+            .andExpect(model().attribute("yearRange", List.of(2024, 2027)))
+            .andReturn();
+
+        assertThat(timelineOf(result)).extracting(CompanyClosureTimelineYear::year).containsExactly(2027, 2026, 2025, 2024);
+    }
+
+    @Test
+    void listShowsTenYearsAtMostFromTheEarliestGivenOne() throws Exception {
+        final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions)));
+
+        final MvcResult result = perform(get("/web/company-closure").param("year", "2000", "2027"))
+            .andExpect(model().attribute("yearRange", List.of(2000, 2009)))
+            // one year earlier the range ends one year earlier as well
+            .andExpect(model().attribute("earlierYearRange", List.of(1999, 2008)))
+            .andReturn();
+
+        assertThat(timelineOf(result)).extracting(CompanyClosureTimelineYear::year).containsExactly(2009, 2008, 2007, 2006, 2005, 2004, 2003, 2002, 2001, 2000);
+    }
+
+    @Test
+    void listLinksTheEarlierYearWithinTenYears() throws Exception {
+        final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions)));
+
+        perform(get("/web/company-closure").param("year", "2018", "2027"))
+            .andExpect(model().attribute("yearRange", List.of(2018, 2027)))
+            .andExpect(model().attribute("earlierYearRange", List.of(2017, 2026)));
+    }
+
+    @Test
+    void listRendersTheTimelineFrameAloneForATurboFrameRequest() throws Exception {
+        final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions)));
+
+        perform(get("/web/company-closure").param("year", "2025", "2026").header("Turbo-Frame", "frame-company-closure-timeline"))
+            .andExpect(view().name("companyclosure/company_closure_list::#frame-company-closure-timeline"))
+            .andExpect(model().attribute("yearRange", List.of(2025, 2026)));
+    }
+
+    @Test
+    void listRendersTheWholePageForAnotherTurboFrame() throws Exception {
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of());
+
+        perform(get("/web/company-closure").header("Turbo-Frame", "frame-persons-suggestions"))
+            .andExpect(view().name("companyclosure/company_closure_list"));
+    }
+
+    @Test
+    void listShowsTheGivenYearAlone() throws Exception {
+        final List<CompanyClosureVersion> versions = List.of(new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions)));
+
+        final MvcResult result = perform(get("/web/company-closure").param("year", "2020")).andReturn();
+
+        assertThat(timelineOf(result)).extracting(CompanyClosureTimelineYear::year).containsExactly(2020);
+    }
+
+    @Test
+    void listShowsTheYearsUntilTheLatestChange() throws Exception {
+        final List<CompanyClosureVersion> versions = List.of(
+            new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null),
+            new CompanyClosureVersion(CHRISTMAS_EVE, NOON, LocalDate.of(2029, JANUARY, 1)));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(new CompanyClosureEntry(1L, locale -> "Heiligabend", Map.of(), versions)));
+
+        final MvcResult result = perform(get("/web/company-closure")).andReturn();
+
+        assertThat(timelineOf(result)).extracting(CompanyClosureTimelineYear::year).containsExactly(2029, 2028, 2027, 2026);
+    }
+
+    @Test
+    void listShowsTheAbsenceTypeOfTheDays() throws Exception {
         final StaticMessageSource labels = new StaticMessageSource();
         labels.addMessage("application.data.vacationType.companyvacation", GERMAN, "Betriebsurlaub");
         final VacationType<?> companyVacation = ProvidedVacationType.builder(labels).id(42L).messageKey("application.data.vacationType.companyvacation").build();
@@ -155,9 +257,16 @@ class CompanyClosureViewControllerTest {
 
         final MvcResult result = perform(get("/web/company-closure").locale(GERMAN)).andReturn();
 
-        @SuppressWarnings("unchecked")
-        final List<CompanyClosureListDto> companyClosures = (List<CompanyClosureListDto>) result.getModelAndView().getModel().get("companyClosures");
-        assertThat(companyClosures.getFirst().currentVacationTypeName()).isEqualTo("Betriebsurlaub");
+        assertThat(timelineOf(result))
+            .flatExtracting(CompanyClosureTimelineYear::entries)
+            .filteredOn(CompanyClosureTimelineEntry.Occurrence.class::isInstance)
+            .extracting(entry -> ((CompanyClosureTimelineEntry.Occurrence) entry).vacationTypeLabel())
+            .containsOnly("Betriebsurlaub");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<CompanyClosureTimelineYear> timelineOf(MvcResult result) {
+        return (List<CompanyClosureTimelineYear>) result.getModelAndView().getModel().get("timeline");
     }
 
     @Test
@@ -263,6 +372,19 @@ class CompanyClosureViewControllerTest {
 
         // only the versions before the current year are shown read only
         assertThat(result.getModelAndView().getModel()).containsEntry("olderVersions", List.of(new CompanyClosureVersion(CHRISTMAS_EVE, NOON, null)));
+        assertThat(result.getModelAndView().getModel()).containsEntry("currentVersion", versions.get(1));
+        // the timeline places the versions of the form, the latest first like the form keeps them
+        assertThat(result.getModelAndView().getModel()).containsEntry("versionIndexByValidFrom", Map.of(
+            LocalDate.of(2028, JANUARY, 1), 0,
+            LocalDate.of(2027, JANUARY, 1), 1,
+            LocalDate.of(2026, JANUARY, 1), 2));
+        assertThat(timelineOf(result))
+            .flatExtracting(CompanyClosureTimelineYear::entries)
+            .filteredOn(CompanyClosureTimelineEntry.Version.class::isInstance)
+            .containsExactly(
+                new CompanyClosureTimelineEntry.Version(LocalDate.of(2028, JANUARY, 1)),
+                new CompanyClosureTimelineEntry.Version(LocalDate.of(2027, JANUARY, 1)),
+                new CompanyClosureTimelineEntry.Version(LocalDate.of(2026, JANUARY, 1)));
 
         final CompanyClosureFormDto form = (CompanyClosureFormDto) result.getModelAndView().getModel().get("companyClosure");
         assertThat(form.getNames()).containsExactly(

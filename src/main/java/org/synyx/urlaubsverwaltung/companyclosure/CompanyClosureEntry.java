@@ -49,6 +49,16 @@ public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale
     }
 
     /**
+     * @return the days from which the versions after the initial one apply, ascending
+     */
+    public List<LocalDate> validFroms() {
+        return versions.stream()
+            .map(CompanyClosureVersion::validFrom)
+            .filter(Objects::nonNull)
+            .toList();
+    }
+
+    /**
      * @return the version valid at the given date, the last one starting at or before it
      */
     public Optional<CompanyClosureVersion> versionAt(LocalDate date) {
@@ -143,9 +153,7 @@ public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale
     }
 
     private static LocalDate latestValidFrom(CompanyClosureEntry entry, CompanyClosureEntry other, LocalDate from) {
-        return Stream.concat(entry.versions.stream(), other.versions.stream())
-            .map(CompanyClosureVersion::validFrom)
-            .filter(Objects::nonNull)
+        return Stream.concat(entry.validFroms().stream(), other.validFroms().stream())
             .filter(from::isBefore)
             .max(naturalOrder())
             .orElse(from);

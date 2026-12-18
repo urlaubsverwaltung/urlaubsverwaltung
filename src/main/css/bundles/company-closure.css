@@ -1,257 +1,484 @@
 @reference "../config.css";
 
-/* cards below the md viewport breakpoint, rows sharing the columns of this grid from md on */
-.company-closure-list {
-  margin-top: --spacing(8);
-  font-size: var(--text-sm);
-  line-height: var(--text-sm--line-height);
+/* the closures the timeline can be narrowed to: one line scrolling sideways on a narrow screen, wrapped from md on */
+.company-closure-filter {
+  margin-top: --spacing(6);
+}
+
+/* a faded edge tells that more pills are to scroll to. without scroll-driven animations the end fades always, the row
+   ends with room for the fade so the last pill is clear once scrolled to */
+.company-closure-filter__items {
+  --company-closure-filter-fade: --spacing(10);
+  display: flex;
+  gap: --spacing(2);
+  overflow-x: auto;
+  padding-bottom: --spacing(1);
+  padding-inline-end: var(--company-closure-filter-fade);
+  mask-image: linear-gradient(to right, #000 calc(100% - var(--company-closure-filter-fade)), transparent);
 
   @variant md {
-    display: grid;
-    /* date, current day length, name and actions */
-    grid-template-columns: auto auto 1fr auto;
-    column-gap: --spacing(12);
+    flex-wrap: wrap;
+    overflow-x: visible;
+    padding-inline-end: 0;
+    mask-image: none;
   }
 }
 
-/* column titles, only shown with the rows */
-.company-closure-list__head {
-  display: none;
+/* the side fades while there are pills beyond it. a row without overflow has no active timeline, nothing fades */
+@property --company-closure-filter-fade-start {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
 
-  @variant md {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
-    padding: 0 --spacing(3) --spacing(2);
+@property --company-closure-filter-fade-end {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@keyframes company-closure-filter-fade {
+  from {
+    --company-closure-filter-fade-start: 0px;
+    --company-closure-filter-fade-end: var(--company-closure-filter-fade);
+  }
+  10% {
+    --company-closure-filter-fade-start: var(--company-closure-filter-fade);
+  }
+  90% {
+    --company-closure-filter-fade-end: var(--company-closure-filter-fade);
+  }
+  to {
+    --company-closure-filter-fade-start: var(--company-closure-filter-fade);
+    --company-closure-filter-fade-end: 0px;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  .company-closure-filter__items {
+    padding-inline-end: 0;
+    mask-image: linear-gradient(
+      to right,
+      transparent,
+      #000 var(--company-closure-filter-fade-start),
+      #000 calc(100% - var(--company-closure-filter-fade-end)),
+      transparent
+    );
+    animation: company-closure-filter-fade linear both;
+    animation-timeline: scroll(self inline);
+
+    @variant md {
+      mask-image: none;
+      animation: none;
+    }
+  }
+}
+
+.company-closure-filter__item {
+  display: inline-flex;
+  align-items: center;
+  min-height: --spacing(11);
+  padding: 0 --spacing(4);
+  border: 1px solid var(--color-zinc-300);
+  border-radius: calc(infinity * 1px);
+  background-color: var(--color-white);
+  font-size: var(--text-sm);
+  font-weight: var(--font-weight-semibold);
+  white-space: nowrap;
+  color: inherit;
+  text-decoration: none;
+
+  @variant dark {
+    border-color: var(--color-zinc-600);
+    background-color: var(--color-zinc-900);
+  }
+
+  &[aria-current="page"] {
+    border-color: var(--color-zinc-900);
+    background-color: var(--color-zinc-900);
+    color: var(--color-white);
+
+    @variant dark {
+      border-color: var(--color-zinc-100);
+      background-color: var(--color-zinc-100);
+      color: var(--color-zinc-900);
+    }
+  }
+}
+
+/* the timeline of the list and of the form, the latest first. one neutral marker per entry on the line tells past and
+   coming entries apart, the bar of an occurrence shows its absence type like the lists of applications */
+.company-closure-timeline {
+  --company-closure-timeline-ground: var(--color-white);
+  --company-closure-timeline-ink: var(--color-zinc-900);
+  --company-closure-timeline-muted: var(--color-zinc-600);
+  --company-closure-timeline-faint: var(--color-zinc-400);
+  --company-closure-timeline-line: var(--color-zinc-200);
+  /* the middle of the first line of an entry, where its marker sits */
+  --company-closure-timeline-first-line: calc(--spacing(2) + var(--text-sm--line-height) * var(--text-sm) / 2);
+  container: company-closure-timeline / inline-size;
+  margin-top: --spacing(6);
+  font-size: var(--text-sm);
+  line-height: var(--text-sm--line-height);
+
+  @variant dark {
+    --company-closure-timeline-ground: var(--color-zinc-900);
+    --company-closure-timeline-ink: var(--color-zinc-100);
+    --company-closure-timeline-muted: var(--color-zinc-400);
+    --company-closure-timeline-faint: var(--color-zinc-500);
+    --company-closure-timeline-line: var(--color-zinc-700);
+  }
+}
+
+/* in the list each year is a white box of its own. the line runs from edge to edge of a box and on through the gap
+   to the next one, one line through all years. the ground of the markers is the box */
+.company-closure-timeline--boxed {
+  --company-closure-timeline-box-gap: --spacing(4);
+  --company-closure-timeline-box-padding: --spacing(4);
+  /* the line between the boxes, lighter than the line in a box */
+  --company-closure-timeline-connector: color-mix(in srgb, var(--company-closure-timeline-line) 70%, transparent);
+  /* a box is framed like the cards of the statistics: border and slight shadow in the light theme. in the dark theme
+     its ground stands out alone */
+  --company-closure-timeline-box-border: 1px;
+
+  @variant dark {
+    --company-closure-timeline-box-border: 0px;
+  }
+
+  /* the middle of the marker column from the padding edge of a box, where an absolute position starts */
+  --company-closure-timeline-line-x: calc(var(--company-closure-timeline-box-padding) + --spacing(3));
+
+  .company-closure-timeline__year {
+    position: relative;
+    padding: 0 var(--company-closure-timeline-box-padding);
+    border: var(--company-closure-timeline-box-border) solid var(--uv-chart-border);
+    border-radius: var(--radius-lg);
+    background-color: var(--company-closure-timeline-ground);
+    /* shadow-2xs of tailwind, style.css does not contain its variable */
+    box-shadow: 0 1px rgb(0 0 0 / 0.05);
+
+    @variant dark {
+      --company-closure-timeline-ground: var(--color-zinc-800);
+      box-shadow: none;
+    }
+
+    & + .company-closure-timeline__year {
+      margin-top: var(--company-closure-timeline-box-gap);
+    }
+
+    &:not(:last-child)::after {
+      content: "";
+      position: absolute;
+      top: 100%;
+      left: var(--company-closure-timeline-line-x);
+      width: 2px;
+      /* through the bottom border of this box and the top border of the next one, up to the line in it */
+      height: calc(var(--company-closure-timeline-box-gap) + 2 * var(--company-closure-timeline-box-border));
+      translate: -50%;
+      background-color: var(--company-closure-timeline-connector);
+    }
+  }
+}
+
+/* a container query styles the descendants of the timeline, not the timeline itself */
+@container company-closure-timeline (width >= 36rem) {
+  .company-closure-timeline--boxed .company-closure-timeline__year {
+    --company-closure-timeline-line-x: calc(
+      var(--company-closure-timeline-box-padding) + --spacing(44) + --spacing(3) + --spacing(3)
+    );
+  }
+}
+
+/* the date above the entry on a narrow screen, in a column of its own left of the line on a wider one. a year is a row
+   of the same grid, the line goes through it without a gap */
+.company-closure-timeline__entry,
+.company-closure-timeline__year-heading {
+  display: grid;
+  grid-template-columns: --spacing(6) minmax(0, 1fr);
+  grid-template-areas:
+    "marker date"
+    "marker body";
+  column-gap: --spacing(3);
+}
+
+.company-closure-timeline__year-heading {
+  font-size: var(--text-lg);
+  line-height: var(--text-lg--line-height);
+  font-weight: var(--font-weight-bold);
+
+  &::before {
+    content: "";
+    grid-area: marker;
+    justify-self: center;
+    width: 2px;
+    background-color: var(--company-closure-timeline-line);
+  }
+}
+
+.company-closure-timeline__year-label {
+  grid-area: body;
+  padding: --spacing(4) 0 --spacing(2);
+}
+
+/* above its entry the date keeps half the gap between entries to it */
+.company-closure-timeline__date {
+  grid-area: date;
+  padding-top: --spacing(2);
+  padding-bottom: --spacing(2);
+  color: var(--company-closure-timeline-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.company-closure-timeline__body {
+  grid-area: body;
+  min-width: 0;
+  padding-bottom: --spacing(4);
+}
+
+@container company-closure-timeline (width >= 36rem) {
+  .company-closure-timeline__entry,
+  .company-closure-timeline__year-heading {
+    grid-template-columns: --spacing(44) --spacing(6) minmax(0, 1fr);
+    grid-template-areas: "date marker body";
+  }
+
+  .company-closure-timeline__year-label {
+    grid-area: date;
+  }
+
+  .company-closure-timeline__date {
+    padding-bottom: --spacing(4);
+    text-align: right;
+  }
+
+  .company-closure-timeline__body {
+    padding-top: --spacing(2);
+  }
+}
+
+/* the line through all entries and the marker of the entry on it: filled for what is ahead, hollow for the past. the
+   states are data attributes, two class names with "__" in one expression of a template would start preprocessing */
+.company-closure-timeline__marker {
+  grid-area: marker;
+  position: relative;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 50%;
+    width: 2px;
+    translate: -50%;
+    background-color: var(--company-closure-timeline-line);
+  }
+
+  &::after {
+    --size: 10px;
+    content: "";
+    position: absolute;
+    top: calc(var(--company-closure-timeline-first-line) - var(--size) / 2);
+    left: calc(50% - var(--size) / 2);
+    box-sizing: border-box;
+    width: var(--size);
+    height: var(--size);
+    border-radius: calc(infinity * 1px);
+    background-color: var(--company-closure-timeline-ink);
+  }
+}
+
+.company-closure-timeline__marker[data-state="past"]::after,
+.company-closure-timeline__marker--new::after {
+  border: 2px solid var(--company-closure-timeline-faint);
+  background-color: var(--company-closure-timeline-ground);
+}
+
+/* today is no event: the only marker of its kind, larger than the others */
+.company-closure-timeline__marker--today::after {
+  box-shadow:
+    0 0 0 3px var(--company-closure-timeline-ground),
+    0 0 0 5px var(--company-closure-timeline-ink);
+}
+
+/* a change, a diamond: outlined dark when it is ahead, faint when it is past */
+.company-closure-timeline__marker--change::after {
+  border-radius: 1px;
+  border: 2px solid var(--company-closure-timeline-ink);
+  background-color: var(--company-closure-timeline-ground);
+  rotate: 45deg;
+}
+
+.company-closure-timeline__marker--change[data-state="past"]::after {
+  border-color: var(--company-closure-timeline-faint);
+}
+
+.company-closure-timeline__title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 --spacing(2);
+  font-weight: var(--font-weight-semibold);
+  color: var(--company-closure-timeline-ink);
+}
+
+/* today divides the timeline into what is ahead above and the past below: an inverted label on a rule across the
+   entries. its date comes below the label on a narrow screen, the rule stays at the height of the marker */
+.company-closure-timeline__entry--today {
+  grid-template-areas:
+    "marker body"
+    "marker date";
+
+  .company-closure-timeline__date {
+    padding-top: --spacing(2);
+    padding-bottom: --spacing(4);
+  }
+
+  .company-closure-timeline__body {
+    display: flex;
+    align-items: center;
+    gap: --spacing(2);
+    padding-top: --spacing(2);
+    padding-bottom: 0;
+
+    &::after {
+      content: "";
+      flex: 1;
+      height: 2px;
+      background-color: var(--company-closure-timeline-ink);
+    }
+  }
+
+  .company-closure-timeline__title {
+    padding: 0 --spacing(2.5);
+    border-radius: calc(infinity * 1px);
+    background-color: var(--company-closure-timeline-ink);
+    color: var(--company-closure-timeline-ground);
     font-weight: var(--font-weight-bold);
   }
 }
 
-.company-closure-list__items {
-  display: flex;
-  flex-direction: column;
-  row-gap: --spacing(4);
+@container company-closure-timeline (width >= 36rem) {
+  .company-closure-timeline__entry--today {
+    grid-template-areas: "date marker body";
 
-  @variant md {
-    display: grid;
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
-    row-gap: 0;
-  }
-}
-
-/* the details take every column but the one of the actions, which must not be inside the summary */
-.company-closure-list__item {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  column-gap: --spacing(4);
-  padding: --spacing(4);
-  border: 1px solid var(--color-gray-200);
-  border-radius: var(--radius-sm);
-
-  @variant dark {
-    border-color: var(--color-gray-700);
-  }
-
-  @variant md {
-    grid-column: 1 / -1;
-    grid-template-columns: subgrid;
-    /* summary and actions in the first row, the history of an open details in the second. a single row would not
-       grow by the offset of the baseline alignment, and the history would overlap the padding */
-    grid-template-rows: auto auto;
-    /* the rows use the column gap of the surrounding grid */
-    column-gap: normal;
-    /* aligned to the first line of the summary */
-    align-items: baseline;
-    padding: --spacing(3);
-    border-width: 1px 0 0;
-    border-radius: 0;
-    transition: background-color 150ms ease-in-out;
-
-    &:last-child {
-      border-bottom-width: 1px;
+    .company-closure-timeline__date {
+      padding-top: --spacing(2);
+      color: var(--company-closure-timeline-ink);
+      font-weight: var(--font-weight-bold);
     }
 
-    @variant hover {
-      background-color: var(--color-zinc-50);
-
-      @variant dark {
-        background-color: var(--color-zinc-800);
-      }
+    .company-closure-timeline__body {
+      padding-bottom: --spacing(4);
     }
   }
 }
 
-.company-closure-list__details {
-  @variant md {
-    grid-column: 1 / -2;
-    /* an item spanning both rows takes no part in the baseline alignment, its summary does */
-    grid-row: 1 / span 2;
-    align-self: stretch;
-    display: grid;
-    grid-template-columns: subgrid;
-    grid-template-rows: subgrid;
-
-    /* wraps the content of the details in browsers that support it, the history spans the row below the summary
-       and its entries share the columns of the row */
-    &::details-content {
-      grid-column: 1 / -1;
-      grid-row: 2;
-      display: grid;
-      grid-template-columns: subgrid;
-    }
-  }
-}
-
-.company-closure-list__summary {
-  display: flex;
-  flex-direction: column;
-  cursor: pointer;
-  list-style: none;
-
-  &::-webkit-details-marker {
-    display: none;
-  }
-
-  @variant md {
-    grid-column: 1 / -1;
-    grid-row: 1;
-    /* the alignment of the row does not reach into the details, the summary joins it itself */
-    align-self: baseline;
-    display: grid;
-    grid-template-columns: subgrid;
-    align-items: baseline;
-  }
-}
-
-/* the text gives the baseline of the row, the chevron has none */
-.company-closure-list__date {
-  display: flex;
+/* the name of a closure in the list, a link to its form. the pencil stands on the baseline of the name like a letter */
+.company-closure-timeline__edit {
+  display: inline-flex;
   align-items: baseline;
-  gap: --spacing(1);
-  white-space: nowrap;
-  /* the line height stays the one of the heading */
-  font-size: var(--text-sm);
-  font-weight: var(--font-weight-bold);
+  gap: --spacing(1.5);
 }
 
-.company-closure-list__chevron {
-  flex-shrink: 0;
-  align-self: center;
-  transition: rotate 150ms ease-in-out;
+.company-closure-timeline__edit-icon {
+  flex: none;
+  /* the color of the name, not the one of links */
+  color: var(--company-closure-timeline-ink);
+  width: --spacing(3);
+  height: --spacing(3);
+}
 
-  .company-closure-list__details[open] & {
-    rotate: 90deg;
+.company-closure-timeline__detail,
+.company-closure-timeline__changes {
+  color: var(--company-closure-timeline-muted);
+}
+
+/* the bar beside the text of an occurrence, as tall as the text */
+.company-closure-timeline__occurrence {
+  display: flex;
+  gap: --spacing(3);
+}
+
+/* the color box of the lists of applications, stretched to the text instead of sized by a table cell */
+.company-closure-timeline__bar {
+  flex: none;
+  height: auto;
+}
+
+/* days closed without deduction have no absence type, their box is outlined only */
+.company-closure-timeline__bar--without-type {
+  --absence-bar-color: var(--company-closure-timeline-muted);
+}
+
+.company-closure-timeline__occurrence--past {
+  .company-closure-timeline__title {
+    color: var(--company-closure-timeline-muted);
+  }
+
+  .company-closure-timeline__bar {
+    opacity: 0.5;
   }
 }
 
-/* indented to the date, next to the chevron (its width and the gap) */
-.company-closure-list__name,
-.company-closure-list__history {
-  padding-left: --spacing(5);
-
-  @variant md {
-    padding-left: 0;
-  }
-}
-
-/* the card shows the name before the current day length, the row in the column after it */
-.company-closure-list__name {
-  @variant md {
-    grid-column: 3;
-    grid-row: 1;
-  }
-}
-
-.company-closure-list__current {
-  margin-top: --spacing(4);
-  padding-left: --spacing(5);
-
-  @variant md {
-    grid-column: 2;
-    grid-row: 1;
-    margin-top: 0;
-    padding-left: 0;
-  }
-}
-
-.company-closure-list__history {
-  grid-column: 1 / -1;
-  margin-top: --spacing(2);
-
-  @variant md {
-    grid-row: 2;
-    display: grid;
-    grid-template-columns: subgrid;
-    margin-top: --spacing(3);
-    /* the start of an entry below the text of the date, next to the chevron */
-    padding-left: --spacing(5);
-  }
-}
-
-.company-closure-list__history > .company-closure-list__label {
-  @variant md {
-    grid-column: 1 / -1;
-  }
-}
-
-.company-closure-list__versions {
+.company-closure-timeline__changes {
   display: flex;
   flex-direction: column;
-  gap: --spacing(1);
-  margin-top: --spacing(1);
+  gap: --spacing(0.5);
+  margin-top: --spacing(0.5);
+}
 
-  @variant md {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: subgrid;
-    /* the entries use the column gap of the surrounding grid */
-    column-gap: normal;
+/* the timeline goes back in time downwards, the button to the previous year comes at its end, as far from the last
+   year as the years are from each other */
+.company-closure-timeline__previous-year {
+  margin-top: --spacing(4);
+}
+
+/* in the form the timeline takes the columns of label and input, the info column keeps the hints */
+.company-closure-form__timeline {
+  margin-top: 0;
+
+  @variant lg {
+    grid-column: label / span 3;
   }
 }
 
-/* period in the column of the period, day length in the one of the current day length */
-.company-closure-list__version {
-  @variant md {
-    grid-column: 1 / -1;
-    display: grid;
-    grid-template-columns: subgrid;
-  }
+/* the new change has no date, its summary is centered on the marker */
+.company-closure-timeline__new {
+  padding-top: 0;
 }
 
-/* first in the card, in the column of the name in a row */
-.company-closure-list__version-start {
-  @variant md {
-    grid-column: 3;
-    grid-row: 1;
-  }
-}
-
-/* names a value. in a row the column titles do it for sighted users, so the template hides it visually there */
-.company-closure-list__label {
-  font-weight: var(--font-weight-bold);
-}
-
-.company-closure-list__actions {
-  align-self: start;
+.company-closure-timeline__new-summary {
   display: flex;
-  justify-content: flex-end;
+  align-items: center;
+  min-height: --spacing(11);
+  margin-top: calc(var(--company-closure-timeline-first-line) - --spacing(5.5));
+  gap: --spacing(2);
+  font-weight: var(--font-weight-semibold);
+  cursor: pointer;
+}
 
-  @variant md {
-    grid-row: 1;
-    align-self: auto;
+.company-closure-timeline__new-icon {
+  flex: none;
+  width: --spacing(5);
+  height: --spacing(5);
+}
+
+/* a version of the form: framed dashed while it is planned. the one that applies is told by its label and its place
+   below today, not by its frame */
+.company-closure-timeline__version {
+  margin-bottom: --spacing(4);
+  padding: --spacing(3) --spacing(4) --spacing(4);
+  border: 1px solid var(--company-closure-timeline-line);
+  border-radius: var(--radius-lg);
+
+  /* below the label of the version also on large screens, where the form starts its columns */
+  & .company-closure-version {
+    margin-top: --spacing(3);
   }
 }
 
-/* entries of the history in the edit form: the new change, the editable versions and the older ones. a line between
-   two entries, with the row gap of the form on both sides */
-.company-closure-history__entry + .company-closure-history__entry {
-  padding-top: var(--uv-form-row-gap);
-  border-top: 1px solid var(--color-gray-200);
-
-  @variant dark {
-    border-color: var(--color-gray-700);
-  }
+.company-closure-timeline__version[data-state="planned"] {
+  border: 1.5px dashed var(--company-closure-timeline-muted);
 }
 
 /* start and end of a period side by side, one below the other in a narrow column. day and month of the start or the

@@ -25,6 +25,8 @@
   border: var(--border-width) var(--border-style) var(--border-color);
 }
 
+/* outline only, independent of the status of an application */
+.absence-type_color-box--outline,
 .absence-type_color-box-waiting {
   --border-width: 1px;
   --border-style: solid;
@@ -38,6 +40,8 @@
   background: linear-gradient(225deg, var(--absence-bar-color) 50%, transparent 50%);
 }
 
+/* filled, independent of the status of an application */
+.absence-type_color-box--filled,
 .absence-type_color-box-allowed {
   --border-width: 1px;
   --border-style: solid;

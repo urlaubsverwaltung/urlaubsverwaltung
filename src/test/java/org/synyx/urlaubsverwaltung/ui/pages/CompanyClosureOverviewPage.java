@@ -26,16 +26,17 @@ public class CompanyClosureOverviewPage {
     }
 
     /**
-     * @param name name of the closure day as the overview shows it
+     * @param name name of the closure as the timeline shows it, a link to its form at each of its days named with the
+     *             name and the hidden text of its pencil
      */
     public void clickEdit(String name) {
-        page.locator(".company-closure-list__item")
-            .filter(new Locator.FilterOptions().setHas(page.getByText(name, new Page.GetByTextOptions().setExact(true)).first()))
-            .getByRole(LINK, new Locator.GetByRoleOptions().setName("Bearbeiten").setExact(false))
+        closureDays()
+            .getByRole(LINK, new Locator.GetByRoleOptions().setName(name + " Bearbeiten").setExact(true))
+            .first()
             .click();
     }
 
     public Locator closureDays() {
-        return page.locator(".company-closure-list");
+        return page.locator(".company-closure-timeline");
     }
 }

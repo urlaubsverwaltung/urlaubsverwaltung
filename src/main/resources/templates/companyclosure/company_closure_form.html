@@ -154,7 +154,8 @@
           </div>
         </div>
 
-        <!--/* the history of an existing closure: a new change, the ones of this year or later, which can be changed, and older ones */-->
+        <!--/* the history of an existing closure as timeline, the latest first: a new change, the years with the days of
+               the closure and its versions of this year or later, which can be changed, and the older versions */-->
         <div th:if="${companyClosureId != null}" role="group" aria-labelledby="group-companyclosure-history-label">
           <h2 id="group-companyclosure-history-label" class="uv-form-legend" th:text="#{company-closure.data.history}">
             Verlauf
@@ -169,117 +170,194 @@
               </div>
             </div>
 
-            <div class="uv-form__input-row company-closure-history__entry">
-              <p id="newVersion-label" class="uv-form__label" th:text="|#{company-closure.data.newVersion}:|">
-                Neue Änderung
-              </p>
-              <div class="company-closure-version">
-                <div class="company-closure-version__valid-from">
-                  <label for="validFrom" th:text="|#{company-closure.data.validFrom}:|">Gültig ab</label>
-                  <th:block
-                    th:replace="~{companyclosure/company_closure_version_fields::valid-from(path='', id='validFrom', required=false, min=${minValidFrom}, isoValue=${companyClosure.validFromIsoValue})}"
-                  ></th:block>
-                </div>
-                <div class="company-closure-version__period">
-                  <p id="newVersion-period-label" class="uv-form__label" th:text="|#{company-closure.data.period}:|">
-                    Schließzeit
-                  </p>
-                  <th:block
-                    th:replace="~{companyclosure/company_closure_version_fields::period(path='', labelId='newVersion-label newVersion-period-label', hintId=null, required=false)}"
-                  ></th:block>
-                </div>
-                <div class="company-closure-version__day-length">
-                  <th:block
-                    th:replace="~{companyclosure/company_closure_version_fields::day-length(path='', labelId='newVersion-label newVersion-period-label', required=false)}"
-                  ></th:block>
-                </div>
-                <div class="company-closure-version__vacation-type">
-                  <label for="vacationTypeId" class="uv-form__label" th:text="|#{company-closure.data.vacationType}:|">
-                    Abwesenheitsart
-                  </label>
-                  <th:block
-                    th:replace="~{companyclosure/company_closure_version_fields::vacation-type(path='')}"
-                  ></th:block>
-                </div>
-              </div>
-            </div>
-
-            <div
-              th:each="version, versionStat : *{versions}"
-              th:with="
-                path=|versions[${versionStat.index}].|,
-                idPrefix=|versions${versionStat.index}|,
-                labelId=|versions${versionStat.index}-label|
-              "
-              class="uv-form__input-row company-closure-history__entry"
-            >
-              <p
-                th:id="${labelId}"
-                class="uv-form__label uv-form__label--required"
-                th:with="validUntil=${version.originalValidFrom == null ? null : pastValidUntil[version.originalValidFrom]}"
-                th:text="${version.originalValidFrom != null and version.originalValidFrom.isAfter(today)} ? |#{company-closure.data.plannedVersion}:| : (${validUntil == null} ? |#{company-closure.data.currentVersion}:| : |#{company-closure.data.pastVersion(${#temporals.format(validUntil, #messages.msg('pattern.date'))})}:|)"
-              >
-                Geplante Änderung
-              </p>
-              <div class="company-closure-version">
-                <input type="hidden" th:field="*{versions[__${versionStat.index}__].originalValidFrom}" />
-                <div class="company-closure-version__valid-from">
-                  <label th:for="|${idPrefix}.validFrom|" th:text="|#{company-closure.data.validFrom}:|"
-                    >Gültig ab</label
+            <div class="company-closure-timeline company-closure-form__timeline">
+              <ol role="list" class="company-closure-timeline__entries">
+                <li class="company-closure-timeline__entry company-closure-timeline__entry--new">
+                  <span
+                    aria-hidden="true"
+                    class="company-closure-timeline__marker company-closure-timeline__marker--new"
+                  ></span>
+                  <!--/* open while it has a date or errors, it changes nothing without a date */-->
+                  <details
+                    class="company-closure-timeline__body company-closure-timeline__new"
+                    th:open="${companyClosure.validFrom != null or #fields.hasErrors('validFrom') or #fields.hasErrors('period*') or #fields.hasErrors('dayLength') or #fields.hasErrors('vacationTypeId')}"
                   >
-                  <th:block
-                    th:replace="~{companyclosure/company_closure_version_fields::valid-from(path=${path}, id=|${idPrefix}.validFrom|, required=true, min=${minValidFrom}, isoValue=${version.validFromIsoValue})}"
-                  ></th:block>
-                </div>
-                <div class="company-closure-version__period">
-                  <p
-                    th:id="|${idPrefix}-period-label|"
-                    class="uv-form__label uv-form__label--required"
-                    th:text="|#{company-closure.data.period}:|"
-                  >
-                    Schließzeit
-                  </p>
-                  <th:block
-                    th:replace="~{companyclosure/company_closure_version_fields::period(path=${path}, labelId=|${labelId} ${idPrefix}-period-label|, hintId=null, required=true)}"
-                  ></th:block>
-                </div>
-                <div class="company-closure-version__day-length">
-                  <th:block
-                    th:replace="~{companyclosure/company_closure_version_fields::day-length(path=${path}, labelId=|${labelId} ${idPrefix}-period-label|, required=true)}"
-                  ></th:block>
-                </div>
-                <div class="company-closure-version__vacation-type">
-                  <label
-                    th:for="|${idPrefix}.vacationTypeId|"
-                    class="uv-form__label"
-                    th:text="|#{company-closure.data.vacationType}:|"
-                  >
-                    Abwesenheitsart
-                  </label>
-                  <th:block
-                    th:replace="~{companyclosure/company_closure_version_fields::vacation-type(path=${path})}"
-                  ></th:block>
-                </div>
-              </div>
-            </div>
-
-            <div th:if="${not #lists.isEmpty(olderVersions)}" class="uv-form__input-row company-closure-history__entry">
-              <p id="olderVersions-label" class="uv-form__label" th:text="|#{company-closure.data.olderVersions}:|">
-                Vor diesem Jahr
-              </p>
-              <ul role="list" aria-labelledby="olderVersions-label" class="company-closure-version__older">
-                <li th:each="version : ${olderVersions}">
-                  <th:block
-                    th:text="${version.validFrom == null} ? #{company-closure.data.version.start.initial} : #{company-closure.data.version.start(${{version.validFrom}})}"
-                  ></th:block
-                  >:
-                  <th:block
-                    th:replace="~{companyclosure/company_closure_version_fields::period-text(period=${version.period})}"
-                  ></th:block
-                  >,
-                  <th:block th:text="#{|company-closure.dayLength.${version.dayLength}|}"></th:block>
+                    <summary class="company-closure-timeline__new-summary">
+                      <!--/* like the action that creates a closure, the icon tells that the summary opens the fields */-->
+                      <svg th:replace="~{icon/plus-square::svg(className='company-closure-timeline__new-icon')}"></svg>
+                      <span id="newVersion-label" th:text="#{company-closure.data.newVersion}">Neue Änderung</span>
+                    </summary>
+                    <div class="company-closure-version">
+                      <div class="company-closure-version__valid-from">
+                        <label for="validFrom" th:text="|#{company-closure.data.validFrom}:|">Gültig ab</label>
+                        <th:block
+                          th:replace="~{companyclosure/company_closure_version_fields::valid-from(path='', id='validFrom', required=false, min=${minValidFrom}, isoValue=${companyClosure.validFromIsoValue})}"
+                        ></th:block>
+                      </div>
+                      <div class="company-closure-version__period">
+                        <p
+                          id="newVersion-period-label"
+                          class="uv-form__label"
+                          th:text="|#{company-closure.data.period}:|"
+                        >
+                          Schließzeit
+                        </p>
+                        <th:block
+                          th:replace="~{companyclosure/company_closure_version_fields::period(path='', labelId='newVersion-label newVersion-period-label', hintId=null, required=false)}"
+                        ></th:block>
+                      </div>
+                      <div class="company-closure-version__day-length">
+                        <th:block
+                          th:replace="~{companyclosure/company_closure_version_fields::day-length(path='', labelId='newVersion-label newVersion-period-label', required=false)}"
+                        ></th:block>
+                      </div>
+                      <div class="company-closure-version__vacation-type">
+                        <label
+                          for="vacationTypeId"
+                          class="uv-form__label"
+                          th:text="|#{company-closure.data.vacationType}:|"
+                        >
+                          Abwesenheitsart
+                        </label>
+                        <th:block
+                          th:replace="~{companyclosure/company_closure_version_fields::vacation-type(path='')}"
+                        ></th:block>
+                      </div>
+                    </div>
+                  </details>
                 </li>
-              </ul>
+              </ol>
+
+              <section th:each="year : ${timeline}" class="company-closure-timeline__year">
+                <h3 class="company-closure-timeline__year-heading">
+                  <span class="company-closure-timeline__year-label" th:text="${year.year}">2026</span>
+                </h3>
+                <ol role="list" class="company-closure-timeline__entries">
+                  <th:block th:each="entry : ${year.entries}">
+                    <th:block th:if="${entry.kind != 'version'}">
+                      <li
+                        th:replace="~{companyclosure/company_closure_timeline::entry(entry=${entry}, linked=false)}"
+                      ></li>
+                    </th:block>
+                    <!--/* a version of the form, placed by the "valid from" it is stored with */-->
+                    <li
+                      th:if="${entry.kind == 'version' and versionIndexByValidFrom[entry.date] != null}"
+                      th:with="
+                        index=${versionIndexByValidFrom[entry.date]},
+                        version=${companyClosure.versions[index]},
+                        path=|versions[${index}].|,
+                        idPrefix=|versions${index}|,
+                        labelId=|versions${index}-label|,
+                        validUntil=${pastValidUntil[entry.date]},
+                        planned=${entry.date.isAfter(today)}
+                      "
+                      class="company-closure-timeline__entry company-closure-timeline__entry--version"
+                    >
+                      <span
+                        class="company-closure-timeline__date"
+                        th:text="${#temporals.format(entry.date, #messages.msg('company-closure.data.monthDay.pattern'))}"
+                        >1. Januar</span
+                      >
+                      <span
+                        aria-hidden="true"
+                        class="company-closure-timeline__marker company-closure-timeline__marker--change"
+                        th:data-state="${validUntil != null} ? 'past' : 'ahead'"
+                      ></span>
+                      <div
+                        class="company-closure-timeline__body company-closure-timeline__version"
+                        th:data-state="${planned} ? 'planned' : (${validUntil == null} ? 'current' : 'past')"
+                      >
+                        <p
+                          th:id="${labelId}"
+                          class="uv-form__label uv-form__label--required company-closure-timeline__version-label"
+                          th:text="${planned} ? |#{company-closure.data.plannedVersion}:| : (${validUntil == null} ? |#{company-closure.data.currentVersion}:| : |#{company-closure.data.pastVersion(${#temporals.format(validUntil, #messages.msg('pattern.date'))})}:|)"
+                        >
+                          Geplant
+                        </p>
+                        <div class="company-closure-version">
+                          <input type="hidden" th:field="*{versions[__${index}__].originalValidFrom}" />
+                          <div class="company-closure-version__valid-from">
+                            <label th:for="|${idPrefix}.validFrom|" th:text="|#{company-closure.data.validFrom}:|"
+                              >Gültig ab</label
+                            >
+                            <th:block
+                              th:replace="~{companyclosure/company_closure_version_fields::valid-from(path=${path}, id=|${idPrefix}.validFrom|, required=true, min=${minValidFrom}, isoValue=${version.validFromIsoValue})}"
+                            ></th:block>
+                          </div>
+                          <div class="company-closure-version__period">
+                            <p
+                              th:id="|${idPrefix}-period-label|"
+                              class="uv-form__label uv-form__label--required"
+                              th:text="|#{company-closure.data.period}:|"
+                            >
+                              Schließzeit
+                            </p>
+                            <th:block
+                              th:replace="~{companyclosure/company_closure_version_fields::period(path=${path}, labelId=|${labelId} ${idPrefix}-period-label|, hintId=null, required=true)}"
+                            ></th:block>
+                          </div>
+                          <div class="company-closure-version__day-length">
+                            <th:block
+                              th:replace="~{companyclosure/company_closure_version_fields::day-length(path=${path}, labelId=|${labelId} ${idPrefix}-period-label|, required=true)}"
+                            ></th:block>
+                          </div>
+                          <div class="company-closure-version__vacation-type">
+                            <label
+                              th:for="|${idPrefix}.vacationTypeId|"
+                              class="uv-form__label"
+                              th:text="|#{company-closure.data.vacationType}:|"
+                            >
+                              Abwesenheitsart
+                            </label>
+                            <th:block
+                              th:replace="~{companyclosure/company_closure_version_fields::vacation-type(path=${path})}"
+                            ></th:block>
+                          </div>
+                        </div>
+                      </div>
+                    </li>
+                  </th:block>
+                </ol>
+              </section>
+
+              <section th:if="${not #lists.isEmpty(olderVersions)}" class="company-closure-timeline__year">
+                <h3 id="olderVersions-label" class="company-closure-timeline__year-heading">
+                  <span class="company-closure-timeline__year-label" th:text="#{company-closure.data.olderVersions}"
+                    >Vor diesem Jahr</span
+                  >
+                </h3>
+                <ol role="list" class="company-closure-timeline__entries">
+                  <li
+                    th:each="version : ${olderVersions}"
+                    class="company-closure-timeline__entry company-closure-timeline__entry--older"
+                  >
+                    <span
+                      class="company-closure-timeline__date"
+                      th:text="${version.validFrom == null} ? #{company-closure.data.version.start.initial} : #{company-closure.data.version.start(${{version.validFrom}})}"
+                      >von Beginn an</span
+                    >
+                    <span
+                      aria-hidden="true"
+                      class="company-closure-timeline__marker company-closure-timeline__marker--change"
+                      th:data-state="${version == currentVersion} ? 'ahead' : 'past'"
+                    ></span>
+                    <div class="company-closure-timeline__body">
+                      <p class="company-closure-timeline__title">
+                        <th:block
+                          th:replace="~{companyclosure/company_closure_version_fields::period-text(period=${version.period})}"
+                        ></th:block
+                        >, <th:block th:text="#{|company-closure.dayLength.${version.dayLength}|}">ganztägig</th:block>
+                        <span
+                          th:if="${version == currentVersion}"
+                          class="badge"
+                          th:text="#{company-closure.data.currentVersion}"
+                          >Gilt aktuell</span
+                        >
+                      </p>
+                    </div>
+                  </li>
+                </ol>
+              </section>
             </div>
           </div>
         </div>
