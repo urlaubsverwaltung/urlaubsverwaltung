@@ -1,0 +1,73 @@
+<?xml version="1.1" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+  <!-- rendered mails wait here until the outbox job sends them -->
+  <changeSet author="schneider" id="mail-outbox">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <tableExists tableName="mail_outbox"/>
+      </not>
+    </preConditions>
+
+    <createSequence cacheSize="1" cycle="false" dataType="bigint" incrementBy="1" maxValue="9223372036854775807"
+                    minValue="1" sequenceName="mail_outbox_id_seq" startValue="1"/>
+
+    <createTable tableName="mail_outbox">
+      <column name="tenant_id" type="text"/>
+      <column name="id" type="bigint">
+        <constraints primaryKey="true" nullable="false" primaryKeyName="mail_outbox_pkey"/>
+      </column>
+      <column name="sender" type="text">
+        <constraints nullable="false"/>
+      </column>
+      <column name="reply_to" type="text">
+        <constraints nullable="false"/>
+      </column>
+      <column name="recipient" type="text">
+        <constraints nullable="false"/>
+      </column>
+      <column name="subject" type="text">
+        <constraints nullable="false"/>
+      </column>
+      <column name="body" type="text">
+        <constraints nullable="false"/>
+      </column>
+      <column name="created_at" type="timestamptz">
+        <constraints nullable="false"/>
+      </column>
+      <column name="send_after" type="timestamptz">
+        <constraints nullable="false"/>
+      </column>
+    </createTable>
+
+    <createIndex tableName="mail_outbox" indexName="idx_mail_outbox_send_after">
+      <column name="send_after"/>
+    </createIndex>
+
+    <createTable tableName="mail_outbox_attachment">
+      <column name="mail_outbox_id" type="bigint">
+        <constraints nullable="false"/>
+      </column>
+      <column name="position" type="integer">
+        <constraints nullable="false"/>
+      </column>
+      <column name="name" type="text">
+        <constraints nullable="false"/>
+      </column>
+      <column name="content" type="bytea">
+        <constraints nullable="false"/>
+      </column>
+    </createTable>
+
+    <addPrimaryKey tableName="mail_outbox_attachment" columnNames="mail_outbox_id, position"
+                   constraintName="mail_outbox_attachment_pkey"/>
+    <addForeignKeyConstraint baseTableName="mail_outbox_attachment"
+                             baseColumnNames="mail_outbox_id"
+                             constraintName="fk_mail_outbox_attachment_mail_outbox"
+                             referencedTableName="mail_outbox"
+                             referencedColumnNames="id"
+                             onDelete="CASCADE"/>
+  </changeSet>
+</databaseChangeLog>

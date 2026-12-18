@@ -9,6 +9,8 @@ uv:
     fromDisplayName: ${uv.branding.name}
     replyTo: sender@example.org
     replyToDisplayName: ${uv.branding.name}
+    # only the mail ITs send the outbox, the test contexts share one database
+    sendInterval: 1d
   tenant:
     mode: single
 
