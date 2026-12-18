@@ -12,6 +12,7 @@ import org.synyx.urlaubsverwaltung.application.application.Application;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationService;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
 import org.synyx.urlaubsverwaltung.person.Person;
+import org.synyx.urlaubsverwaltung.reporting.ReportingPersonService;
 import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendar;
 import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeCalendarService;
 
@@ -32,7 +33,7 @@ import static org.synyx.urlaubsverwaltung.application.application.ApplicationSta
 @Transactional(readOnly = true)
 public class AbsenceStatisticsService {
 
-    private final AbsenceStatisticsPersons absenceStatisticsPersons;
+    private final ReportingPersonService reportingPersonService;
     private final ApplicationService applicationService;
     private final WorkingTimeCalendarService workingTimeCalendarService;
     private final AccountService accountService;
@@ -40,14 +41,14 @@ public class AbsenceStatisticsService {
     private final Clock clock;
 
     AbsenceStatisticsService(
-        AbsenceStatisticsPersons absenceStatisticsPersons,
+        ReportingPersonService reportingPersonService,
         ApplicationService applicationService,
         WorkingTimeCalendarService workingTimeCalendarService,
         AccountService accountService,
         VacationDaysService vacationDaysService,
         Clock clock
     ) {
-        this.absenceStatisticsPersons = absenceStatisticsPersons;
+        this.reportingPersonService = reportingPersonService;
         this.applicationService = applicationService;
         this.workingTimeCalendarService = workingTimeCalendarService;
         this.accountService = accountService;
@@ -64,12 +65,12 @@ public class AbsenceStatisticsService {
      */
     public AbsenceStatistics createStatistics(Year year, Person signedInUser) {
 
-        final List<Person> persons = absenceStatisticsPersons.relevantPersons(signedInUser, year);
+        final DateRange yearRange = DateRange.ofYear(year);
+
+        final List<Person> persons = reportingPersonService.getAbsenceReportingPersons(signedInUser, yearRange);
         if (persons.isEmpty()) {
             return new AbsenceStatistics(year, Map.of(), VacationDaysTaken.calculate(asOfDate(year), Map.of()));
         }
-
-        final DateRange yearRange = DateRange.ofYear(year);
 
         final List<Application> applications =
             applicationService.getApplicationsForACertainPeriodAndStatus(yearRange.startDate(), yearRange.endDate(), persons, activeStatuses());

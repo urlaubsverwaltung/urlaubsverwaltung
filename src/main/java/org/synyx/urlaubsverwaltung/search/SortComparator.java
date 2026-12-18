@@ -7,9 +7,11 @@ import org.springframework.data.domain.Sort;
 import java.beans.PropertyDescriptor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
+import java.text.Collator;
 import java.util.Comparator;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Function;
 
 import static java.lang.invoke.MethodHandles.lookup;
@@ -22,6 +24,13 @@ import static org.slf4j.LoggerFactory.getLogger;
 public class SortComparator<T> implements Comparator<T> {
 
     private static final Logger LOG = getLogger(lookup().lookupClass());
+
+    // like a database collation: ignores case and puts letters with accents or umlauts next to their base letter
+    private static final Collator COLLATOR = Collator.getInstance(Locale.ROOT);
+
+    static {
+        COLLATOR.setStrength(Collator.SECONDARY);
+    }
 
     private final Comparator<T> comparator;
 
@@ -81,7 +90,7 @@ public class SortComparator<T> implements Comparator<T> {
 
         if (properties.size() == 1) {
             if (value instanceof String string) {
-                value = string.toLowerCase();
+                value = COLLATOR.getCollationKey(string);
             }
             return value instanceof Comparable ? (Comparable<? super Comparable>) value : null;
         }
