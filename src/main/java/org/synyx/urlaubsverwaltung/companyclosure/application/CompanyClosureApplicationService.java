@@ -15,8 +15,8 @@ public interface CompanyClosureApplicationService {
 
     /**
      * Syncs the applications of all active persons for one closure, e.g. after it was saved. Cancels applications that
-     * no longer match from today on. Meant for a transaction of its own: it clears the persistence context before each
-     * person, so a caller in the same transaction must not hold entities it still changes.
+     * no longer match from today on. It clears the persistence context before each person, so a caller in the same
+     * transaction, e.g. the save of the closure, must not hold entities it still changes.
      *
      * @param closureId  identifies the closure
      * @param modifier   person who saved the closure, applier and canceller of the changed applications
