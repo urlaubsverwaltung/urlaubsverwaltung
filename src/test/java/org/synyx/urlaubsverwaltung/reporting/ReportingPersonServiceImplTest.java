@@ -36,6 +36,7 @@ import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -91,6 +92,19 @@ class ReportingPersonServiceImplTest {
         final List<Person> persons = sut.getAbsenceReportingPersons(office, period("2026-03-01", "2026-03-31"));
 
         assertThat(persons).containsExactlyInAnyOrder(office, leaver);
+    }
+
+    @Test
+    void officeGetsNoExternalPersonEvenForAPeriodInWhichTheyWereInternal() {
+
+        final Person office = person(1, USER, OFFICE);
+        final Person external = person(2, USER);
+        external.setExternal(true);
+        when(personService.getAllPersons()).thenReturn(List.of(office, external));
+        givenActiveInPeriod(office);
+
+        assertThat(sut.getAbsenceReportingPersons(office, period("2026-03-01", "2026-03-31"))).containsExactly(office);
+        verify(personActivePeriodService).getActivePeriodsOverlapping(eq(List.of(office.getIdAsPersonId())), any(), any());
     }
 
     @Test
