@@ -19,6 +19,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureExclusion;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService;
@@ -161,7 +162,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         final Year latest = yearsGiven ? Year.of(max(years)) : lastYearOf(shownEntries, currentYear);
         final Year to = earliestOf(latest, lastShownYearFrom(from));
         final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(shownEntries, from, to, today,
-            vacationTypesById(), locale, false);
+            vacationTypesById(), excludedPersonNames(shownEntries), locale, false);
         final List<CompanyClosureFilterDto> filters = entries.stream()
             .map(entry -> toFilter(entry, locale))
             .toList();
@@ -485,12 +486,28 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         final Year currentYear = Year.from(today);
         final List<CompanyClosureEntry> entries = List.of(entry);
         final Year to = lastYearOf(entries, currentYear);
+        // the form shows the versions only, the excluded persons have a group of their own
         final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(entries, currentYear, to, today,
-            vacationTypesById(), locale, true);
+            vacationTypesById(), Map.of(), locale, true);
         model.addAttribute("timeline", timeline);
         final CompanyClosureFormDto form = (CompanyClosureFormDto) model.getAttribute(COMPANY_CLOSURE);
         model.addAttribute("versionIndexByValidFrom", versionIndexByValidFrom(form));
         addFormModel(model, locale, vacationTypesOf(entry));
+    }
+
+    /**
+     * @return the names of the persons the closures exclude now or did exclude, by id
+     */
+    private Map<PersonId, String> excludedPersonNames(List<CompanyClosureEntry> entries) {
+        final Set<PersonId> personIds = entries.stream()
+            .flatMap(entry -> entry.exclusions().stream())
+            .map(CompanyClosureExclusion::personId)
+            .collect(toSet());
+        if (personIds.isEmpty()) {
+            return Map.of();
+        }
+        return personService.getAllPersonsByIds(personIds).stream()
+            .collect(toMap(Person::getIdAsPersonId, Person::getNiceName));
     }
 
     /**

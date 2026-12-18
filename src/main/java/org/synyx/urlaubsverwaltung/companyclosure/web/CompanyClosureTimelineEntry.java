@@ -10,8 +10,8 @@ import java.time.MonthDay;
 import java.util.List;
 
 /**
- * An entry of the timeline of company closures: days of a closure, changes of closures, today or, in the form of a
- * closure, a version that can be changed. The template tells them apart by {@link #kind()}.
+ * An entry of the timeline of company closures: days of a closure, changes of closures or of their excluded persons,
+ * today or, in the form of a closure, a version that can be changed. The template tells them apart by {@link #kind()}.
  */
 sealed interface CompanyClosureTimelineEntry {
 
@@ -104,11 +104,33 @@ sealed interface CompanyClosureTimelineEntry {
      *                                  for days closed without deduction
      * @param vacationTypeLabel         label of the absence type of the version
      * @param previousVacationTypeLabel label of the absence type before
+     * @param personNames               the names of the persons excluded or included again, sorted, empty for a
+     *                                  change of a version
      */
-    record Change(Long closureId, String name, ChangeKind kind, CompanyClosurePeriod period,
-                  @Nullable CompanyClosurePeriod previousPeriod, DayLength dayLength,
+    record Change(Long closureId, String name, ChangeKind kind, @Nullable CompanyClosurePeriod period,
+                  @Nullable CompanyClosurePeriod previousPeriod, @Nullable DayLength dayLength,
                   @Nullable DayLength previousDayLength, boolean typeChanged, @Nullable String vacationTypeLabel,
-                  @Nullable String previousVacationTypeLabel) {
+                  @Nullable String previousVacationTypeLabel, List<String> personNames) {
+
+        /**
+         * The change of one closure by one of its versions.
+         */
+        Change(Long closureId, String name, ChangeKind kind, CompanyClosurePeriod period,
+               @Nullable CompanyClosurePeriod previousPeriod, DayLength dayLength,
+               @Nullable DayLength previousDayLength, boolean typeChanged, @Nullable String vacationTypeLabel,
+               @Nullable String previousVacationTypeLabel) {
+            this(closureId, name, kind, period, previousPeriod, dayLength, previousDayLength, typeChanged,
+                vacationTypeLabel, previousVacationTypeLabel, List.of());
+        }
+
+        /**
+         * The persons a closure no longer or again applies to from a day on.
+         *
+         * @param kind {@link ChangeKind#EXCLUDED} or {@link ChangeKind#INCLUDED}
+         */
+        static Change ofPersons(Long closureId, String name, ChangeKind kind, List<String> personNames) {
+            return new Change(closureId, name, kind, null, null, null, null, false, null, null, personNames);
+        }
     }
 
     enum ChangeKind {
@@ -123,6 +145,14 @@ sealed interface CompanyClosureTimelineEntry {
         /**
          * a version changing period, day length or absence type
          */
-        CHANGED
+        CHANGED,
+        /**
+         * persons the closure no longer applies to from the day on
+         */
+        EXCLUDED,
+        /**
+         * persons the closure applies to again from the day on, their exclusion ended the day before
+         */
+        INCLUDED
     }
 }
