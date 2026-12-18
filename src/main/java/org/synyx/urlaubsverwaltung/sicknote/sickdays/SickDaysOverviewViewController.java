@@ -18,6 +18,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
 import org.synyx.urlaubsverwaltung.person.PersonService;
+import org.synyx.urlaubsverwaltung.reporting.ReportingPersonService;
 import org.synyx.urlaubsverwaltung.search.HasPersonSearch;
 import org.synyx.urlaubsverwaltung.search.PageableSearchQuery;
 import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
@@ -64,6 +65,7 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
 
     private final SickDaysStatisticsService sickDaysStatisticsService;
     private final PersonService personService;
+    private final ReportingPersonService reportingPersonService;
     private final DateFormatAware dateFormatAware;
     private final PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier;
     private final DataWebProperties dataWebProperties;
@@ -72,6 +74,7 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
     SickDaysOverviewViewController(
         SickDaysStatisticsService sickDaysStatisticsService,
         PersonService personService,
+        ReportingPersonService reportingPersonService,
         DateFormatAware dateFormatAware,
         PersonSearchUiFragmentSupplier personSearchUiFragmentSupplier,
         DataWebProperties dataWebProperties,
@@ -79,6 +82,7 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
     ) {
         this.sickDaysStatisticsService = sickDaysStatisticsService;
         this.personService = personService;
+        this.reportingPersonService = reportingPersonService;
         this.dateFormatAware = dateFormatAware;
         this.personSearchUiFragmentSupplier = personSearchUiFragmentSupplier;
         this.dataWebProperties = dataWebProperties;
@@ -96,7 +100,7 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
         return personSearchUiFragmentSupplier;
     }
 
-    @PreAuthorize("hasAnyAuthority('OFFICE', 'SICK_NOTE_VIEW', 'DEPARTMENT_HEAD', 'SECOND_STAGE_AUTHORITY')")
+    @PreAuthorize("hasAnyAuthority('OFFICE', 'SICK_NOTE_VIEW', 'DEPARTMENT_HEAD', 'SECOND_STAGE_AUTHORITY', 'SICK_NOTE_REPORT_VIEW')")
     @GetMapping("/sickdays")
     public String periodsSickNotes(
         @RequestParam(value = "from", defaultValue = "") String from,
@@ -146,11 +150,10 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
         }
 
         final PageImpl<SickDaysOverviewDto> statisticsPage = new PageImpl<>(sickDaysOverviewDtos, pageable, sickDaysStatisticsPage.getTotalElements());
-        final List<QueryParam> pageLinkParameters = new ArrayList<>(List.of(
-            new QueryParam("from", from),
-            new QueryParam("to", to),
-            new QueryParam(SEARCH_PARAM, query)
-        ));
+        final List<QueryParam> pageLinkParameters = new ArrayList<>();
+        pageLinkParameters.add(new QueryParam("from", from));
+        pageLinkParameters.add(new QueryParam("to", to));
+        pageLinkParameters.add(new QueryParam(SEARCH_PARAM, query));
         if (bem) {
             pageLinkParameters.add(new QueryParam("bem", "true"));
         }
@@ -158,7 +161,7 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
 
         model.addAttribute("statisticsPagination", new PaginationDto<>(statisticsPage, pageLinkPrefix, dataWebProperties.getPageable()));
         model.addAttribute("paginationPageNumbers", IntStream.range(0, sickDaysStatisticsPage.getTotalPages()).boxed().toList());
-        model.addAttribute("sortQuery", pageable.getSort().stream().map(order -> order.getProperty() + "," + order.getDirection()).collect(joining("&")));
+        model.addAttribute("sortQuery", pageable.getSort().stream().map(SickDaysOverviewViewController::sortQueryOf).collect(joining("&")));
 
         final HtmlSelectDto sortSelectDto = sortSelectDto(pageable.getSort());
         model.addAttribute("sortSelect", sortSelectDto);
@@ -175,6 +178,9 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
         model.addAttribute("bemPeriodHint", bemPeriodHint(period, today));
 
         model.addAttribute("showPersonnelNumberColumn", personnelNumberAvailable(sickDaysStatisticsPage.getContent()));
+
+        final List<Person> persons = sickDaysStatisticsPage.stream().map(SickDaysDetailedStatistics::getPerson).toList();
+        model.addAttribute("personIdsWithOverview", reportingPersonService.getIdsOfPersonsWithOverview(signedInUser, persons));
 
         final boolean turboFrameRequested = "frame-statistics".equals(turboFrame);
         if (turboFrameRequested) {
@@ -203,6 +209,10 @@ public class SickDaysOverviewViewController implements HasLaunchpad, HasPersonSe
             return "sicknotes.daysOverview.bem.periodNotTheLastTwelveMonths";
         }
         return null;
+    }
+
+    private static String sortQueryOf(Sort.Order order) {
+        return order.getProperty() + "," + order.getDirection();
     }
 
     private static HtmlSelectDto sortSelectDto(Sort originalPersonSort) {

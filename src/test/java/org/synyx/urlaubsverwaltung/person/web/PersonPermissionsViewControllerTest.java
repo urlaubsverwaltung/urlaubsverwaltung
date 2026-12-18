@@ -243,6 +243,56 @@ class PersonPermissionsViewControllerTest {
     }
 
     @Test
+    void grantsAbsenceReportingAndNotifiesThePersonOfIt() throws Exception {
+
+        final Person person = new Person("username", "Meier", "Nina", "nina@example.org");
+        person.setId(1L);
+        person.setPermissions(List.of(USER));
+
+        final Person updatedPerson = new Person("username", "Meier", "Nina", "nina@example.org");
+        updatedPerson.setId(1L);
+        updatedPerson.setPermissions(List.of(USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW));
+
+        when(personService.getPersonByID(1L)).thenReturn(Optional.of(person));
+        when(personService.update(any(), any())).thenReturn(updatedPerson);
+
+        perform(post("/web/person/1/permissions")
+            .param("id", "1")
+            .param("permissions[0]", "USER")
+            .param("permissions[1]", "ABSENCE_REPORT_VIEW")
+        );
+
+        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW)));
+
+        @SuppressWarnings("unchecked") final ArgumentCaptor<List<PersonPermissionsRoleDto>> permissionsCaptor = ArgumentCaptor.forClass(List.class);
+        verify(personMailService).sendPersonGainedMorePermissionsNotification(any(), permissionsCaptor.capture());
+        assertThat(permissionsCaptor.getValue()).containsExactly(PersonPermissionsRoleDto.ABSENCE_REPORT_VIEW);
+    }
+
+    @Test
+    void revokesAbsenceReporting() throws Exception {
+
+        final Person person = new Person("username", "Meier", "Nina", "nina@example.org");
+        person.setId(1L);
+        person.setPermissions(List.of(USER, Role.APPLICATION_REPORT_VIEW, Role.SICK_NOTE_REPORT_VIEW));
+
+        final Person updatedPerson = new Person("username", "Meier", "Nina", "nina@example.org");
+        updatedPerson.setId(1L);
+        updatedPerson.setPermissions(List.of(USER));
+
+        when(personService.getPersonByID(1L)).thenReturn(Optional.of(person));
+        when(personService.update(any(), any())).thenReturn(updatedPerson);
+
+        perform(post("/web/person/1/permissions")
+            .param("id", "1")
+            .param("permissions[0]", "USER")
+        );
+
+        verify(personService).update(new PersonId(1L), PersonUpdate.ofPermissions(List.of(USER)));
+        verify(personMailService, never()).sendPersonGainedMorePermissionsNotification(any(), any());
+    }
+
+    @Test
     void ensureNotToSendNotificationOnRemovedPermissions() throws Exception {
 
         final Person person = new Person("username", "Meier", "Nina", "nina@example.org");

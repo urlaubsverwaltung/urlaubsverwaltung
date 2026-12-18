@@ -4,9 +4,12 @@ import org.springframework.data.domain.Page;
 import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonPageable;
+import org.synyx.urlaubsverwaltung.person.Role;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNotePermissionEvaluator;
 
+import java.util.Collection;
 import java.util.List;
+import java.util.Set;
 
 /**
  * Resolves the persons a signed-in person may evaluate in the absence reporting of a period, e.g. in statistics and
@@ -22,8 +25,8 @@ public interface ReportingPersonService {
      * Returns the persons whose absences the signed-in person may evaluate for the given period.
      *
      * <p>
-     * Office and boss evaluate every person, a department head or second stage authority the members of their
-     * departments.
+     * Office, boss and a person with {@link Role#APPLICATION_REPORT_VIEW} evaluate every person, a department head or
+     * second stage authority the members of their departments.
      *
      * @param signedInUser person requesting the reporting
      * @param period       period of the reporting
@@ -47,8 +50,9 @@ public interface ReportingPersonService {
      * Returns the persons whose sick notes the signed-in person may evaluate for the given period.
      *
      * <p>
-     * Every person is only evaluated by whom {@link SickNotePermissionEvaluator#isAllowedToViewSickNotesOfAllPersons}
-     * allows, a department head or second stage authority evaluates the members of their departments.
+     * Every person is evaluated by a person with {@link Role#SICK_NOTE_REPORT_VIEW} and by whom
+     * {@link SickNotePermissionEvaluator#isAllowedToViewSickNotesOfAllPersons} allows, a department head or second stage
+     * authority evaluates the members of their departments.
      *
      * @param signedInUser person requesting the reporting
      * @param period       period of the reporting
@@ -67,4 +71,15 @@ public interface ReportingPersonService {
      * @return the requested page of persons
      */
     Page<Person> getSickNoteReportingPersons(Person signedInUser, DateRange period, PersonPageable pageable, String query);
+
+    /**
+     * The ids of the given reporting persons whose overview the signed-in user may open. The reporting permissions
+     * list every person, but open only the overview of the user and of the persons the user may access otherwise,
+     * e.g. as department head.
+     *
+     * @param signedInUser     the person who reads the reporting
+     * @param reportingPersons persons the reporting lists to the signed-in user
+     * @return ids of the persons whose overview the signed-in user may open
+     */
+    Set<Long> getIdsOfPersonsWithOverview(Person signedInUser, Collection<Person> reportingPersons);
 }

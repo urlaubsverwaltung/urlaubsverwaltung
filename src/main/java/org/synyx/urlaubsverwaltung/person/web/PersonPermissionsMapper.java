@@ -61,6 +61,10 @@ final class PersonPermissionsMapper {
                     mappedToRoles.add(Role.APPLICATION_CANCEL);
                     mappedToRoles.add(Role.APPLICATION_CANCELLATION_REQUESTED);
                 }
+                case ABSENCE_REPORT_VIEW -> {
+                    mappedToRoles.add(Role.APPLICATION_REPORT_VIEW);
+                    mappedToRoles.add(Role.SICK_NOTE_REPORT_VIEW);
+                }
             }
         });
 
@@ -80,6 +84,8 @@ final class PersonPermissionsMapper {
                     mappedToRolesDto.add(PersonPermissionsRoleDto.SICK_NOTE_VIEW_ADD_EDIT);
                 case APPLICATION_ADD, APPLICATION_CANCEL, APPLICATION_CANCELLATION_REQUESTED, APPLICATION_EDIT ->
                     mappedToRolesDto.add(PersonPermissionsRoleDto.APPLICATION_ADD_CANCEL_EDIT);
+                case APPLICATION_REPORT_VIEW, SICK_NOTE_REPORT_VIEW ->
+                    mappedToRolesDto.add(PersonPermissionsRoleDto.ABSENCE_REPORT_VIEW);
             }
         });
 

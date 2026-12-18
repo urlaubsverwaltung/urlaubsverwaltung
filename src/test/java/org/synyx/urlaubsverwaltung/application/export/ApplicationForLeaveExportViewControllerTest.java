@@ -1,10 +1,15 @@
 package org.synyx.urlaubsverwaltung.application.export;
 
+import ch.qos.logback.classic.Logger;
+import ch.qos.logback.classic.spi.ILoggingEvent;
+import ch.qos.logback.core.read.ListAppender;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.slf4j.LoggerFactory;
 import org.springframework.context.support.StaticMessageSource;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.data.domain.PageImpl;
@@ -34,10 +39,12 @@ import java.util.Optional;
 import java.util.SortedMap;
 import java.util.TreeMap;
 
+import static ch.qos.logback.classic.Level.INFO;
 import static java.math.BigDecimal.TEN;
 import static java.time.Month.AUGUST;
 import static java.time.Month.JANUARY;
 import static java.util.Locale.JAPANESE;
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -62,10 +69,26 @@ class ApplicationForLeaveExportViewControllerTest {
 
     private static final Clock clock = Clock.systemUTC();
 
+    private Logger logger;
+    private ListAppender<ILoggingEvent> logs;
+
     @BeforeEach
     void setUp() {
         sut = new ApplicationForLeaveExportViewController(personService, applicationForLeaveExportService,
             applicationForLeaveCsvExportService, dateFormatAware, clock);
+
+        logger = (Logger) LoggerFactory.getLogger(ApplicationForLeaveExportViewController.class);
+        // because of global test logging level WARN
+        logger.setLevel(INFO);
+        logs = new ListAppender<>();
+        logs.start();
+        logger.addAppender(logs);
+    }
+
+    @AfterEach
+    void tearDown() {
+        logger.detachAppender(logs);
+        logger.setLevel(null);
     }
 
     @Test
@@ -83,6 +106,8 @@ class ApplicationForLeaveExportViewControllerTest {
                 .param("to", "01.01.2023")
         )
             .andExpect(status().isBadRequest());
+
+        assertThat(logs.list).isEmpty();
     }
 
     @Test
@@ -132,6 +157,10 @@ class ApplicationForLeaveExportViewControllerTest {
             .param("to", "01.08.2019"))
             .andExpect(status().isOk())
             .andExpect(content().string("csv-resource"));
+
+        assertThat(logs.list)
+            .extracting(ILoggingEvent::getFormattedMessage)
+            .containsExactly("CSV export \"absences\" by person 1 for 2019-01-01..2019-08-01, 1 rows");
     }
 
     @Test

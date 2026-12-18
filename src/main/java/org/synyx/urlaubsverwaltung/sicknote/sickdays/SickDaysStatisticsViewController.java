@@ -1,5 +1,6 @@
 package org.synyx.urlaubsverwaltung.sicknote.sickdays;
 
+import org.slf4j.Logger;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.core.io.ByteArrayResource;
 import org.springframework.data.domain.Page;
@@ -30,8 +31,10 @@ import java.time.Year;
 import java.util.Locale;
 
 import static java.lang.Integer.MAX_VALUE;
+import static java.lang.invoke.MethodHandles.lookup;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.temporal.TemporalAdjusters.lastDayOfYear;
+import static org.slf4j.LoggerFactory.getLogger;
 import static org.springframework.http.HttpStatus.OK;
 import static org.synyx.urlaubsverwaltung.period.DateLimits.exceedsMaximumRequestedDuration;
 
@@ -41,6 +44,8 @@ import static org.synyx.urlaubsverwaltung.period.DateLimits.exceedsMaximumReques
 @Controller
 @RequestMapping("/web/sickdays/statistics")
 class SickDaysStatisticsViewController {
+
+    private static final Logger LOG = getLogger(lookup().lookupClass());
 
     private final SickDaysStatisticsService sickDaysStatisticsService;
     private final SickDaysDetailedStatisticsCsvExportService sickDaysDetailedStatisticsCsvExportService;
@@ -63,7 +68,7 @@ class SickDaysStatisticsViewController {
         this.clock = clock;
     }
 
-    @PreAuthorize("hasAnyAuthority('OFFICE', 'SICK_NOTE_VIEW', 'DEPARTMENT_HEAD', 'SECOND_STAGE_AUTHORITY')")
+    @PreAuthorize("hasAnyAuthority('OFFICE', 'SICK_NOTE_VIEW', 'DEPARTMENT_HEAD', 'SECOND_STAGE_AUTHORITY', 'SICK_NOTE_REPORT_VIEW')")
     @GetMapping("/download")
     public ResponseEntity<ByteArrayResource> downloadCSV(
         @RequestParam(value = "from", defaultValue = "") String from,
@@ -90,6 +95,7 @@ class SickDaysStatisticsViewController {
             sickDaysStatisticsService.getAll(signedInUser, period.startDate(), period.endDate(), pageableSearchQuery);
 
         final CSVFile csvFile = sickDaysDetailedStatisticsCsvExportService.generateCSV(period, locale, sickDaysStatisticsPage.getContent());
+        LOG.info("CSV export \"sickdays\" by person {} for {}..{}, {} rows", signedInUser.getId(), period.startDate(), period.endDate(), sickDaysStatisticsPage.getContent().size());
 
         final HttpHeaders headers = new HttpHeaders();
         headers.setContentType(new MediaType("text", "csv", UTF_8));

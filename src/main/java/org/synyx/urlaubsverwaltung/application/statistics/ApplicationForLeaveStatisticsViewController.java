@@ -2,6 +2,7 @@ package org.synyx.urlaubsverwaltung.application.statistics;
 
 import de.focus_shift.launchpad.api.HasLaunchpad;
 import jakarta.servlet.http.HttpServletResponse;
+import org.slf4j.Logger;
 import org.springframework.boot.data.autoconfigure.web.DataWebProperties;
 import org.springframework.context.MessageSource;
 import org.springframework.core.io.ByteArrayResource;
@@ -26,6 +27,7 @@ import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.PersonSortProperty;
+import org.synyx.urlaubsverwaltung.reporting.ReportingPersonService;
 import org.synyx.urlaubsverwaltung.search.HasPersonSearch;
 import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
 import org.synyx.urlaubsverwaltung.search.PersonSuggestionUrlStrategy;
@@ -43,13 +45,21 @@ import java.time.Year;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.IntStream;
 
+import static org.synyx.urlaubsverwaltung.person.Role.APPLICATION_REPORT_VIEW;
+import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
+import static org.synyx.urlaubsverwaltung.person.Role.DEPARTMENT_HEAD;
+import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
+import static org.synyx.urlaubsverwaltung.person.Role.SECOND_STAGE_AUTHORITY;
 import static java.lang.Integer.MAX_VALUE;
+import static java.lang.invoke.MethodHandles.lookup;
 import static java.net.URLEncoder.encode;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.time.temporal.TemporalAdjusters.lastDayOfYear;
 import static java.util.stream.Collectors.joining;
+import static org.slf4j.LoggerFactory.getLogger;
 import static org.springframework.http.HttpStatus.OK;
 import static org.springframework.util.StringUtils.hasText;
 import static org.synyx.urlaubsverwaltung.application.statistics.ApplicationForLeaveStatisticsMapper.mapToApplicationForLeaveStatisticsDto;
@@ -63,9 +73,12 @@ import static org.synyx.urlaubsverwaltung.web.html.PaginationPageLinkBuilder.bui
 @RequestMapping({"/web/application/statistics", "/web/persons/me/applications/statistics"})
 class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPersonSearch {
 
+    private static final Logger LOG = getLogger(lookup().lookupClass());
+
     private static final String SEARCH_PARAM = "query";
 
     private final PersonService personService;
+    private final ReportingPersonService reportingPersonService;
     private final ApplicationForLeaveStatisticsServiceImpl applicationForLeaveStatisticsService;
     private final ApplicationForLeaveStatisticsCsvExportService applicationForLeaveStatisticsCsvExportService;
     private final VacationTypeService vacationTypeService;
@@ -76,13 +89,15 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
     private final Clock clock;
 
     ApplicationForLeaveStatisticsViewController(
-        PersonService personService, ApplicationForLeaveStatisticsServiceImpl applicationForLeaveStatisticsService,
+        PersonService personService, ReportingPersonService reportingPersonService,
+        ApplicationForLeaveStatisticsServiceImpl applicationForLeaveStatisticsService,
         ApplicationForLeaveStatisticsCsvExportService applicationForLeaveStatisticsCsvExportService,
         VacationTypeService vacationTypeService, DateFormatAware dateFormatAware,
         PersonSearchUiFragmentSupplier personSearchTemplateSupplier,
         DataWebProperties dataWebProperties, MessageSource messageSource, Clock clock
     ) {
         this.personService = personService;
+        this.reportingPersonService = reportingPersonService;
         this.applicationForLeaveStatisticsService = applicationForLeaveStatisticsService;
         this.applicationForLeaveStatisticsCsvExportService = applicationForLeaveStatisticsCsvExportService;
         this.vacationTypeService = vacationTypeService;
@@ -114,10 +129,11 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
         Model model, Locale locale
     ) {
         final FilterPeriod period = toFilterPeriod(from, to, locale);
-        final String pageLinkPrefix = buildPageLinkPrefix(pageable, List.of(
+        final List<QueryParam> pageLinkParameters = List.of(
             new QueryParam("from", period.getStartDateIsoValue()),
             new QueryParam("to", period.getEndDateIsoValue())
-        ));
+        );
+        final String pageLinkPrefix = buildPageLinkPrefix(pageable, pageLinkParameters);
 
         final HtmlSelectDto sortSelectDto = sortSelectDto(pageable.getSort());
         model.addAttribute("sortSelect", sortSelectDto);
@@ -145,6 +161,9 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
         final List<ApplicationForLeaveStatisticsDto> statisticsDtos = personsPage.stream()
             .map(applicationForLeaveStatistics -> mapToApplicationForLeaveStatisticsDto(applicationForLeaveStatistics, locale, messageSource)).toList();
 
+        final List<Person> persons = personsPage.stream().map(ApplicationForLeaveStatistics::getPerson).toList();
+        final Set<Long> personIdsWithOverview = reportingPersonService.getIdsOfPersonsWithOverview(signedInUser, persons);
+
         final boolean showPersonnelNumberColumn = statisticsDtos.stream()
             .anyMatch(statisticsDto -> hasText(statisticsDto.getPersonnelNumber()));
 
@@ -153,12 +172,15 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
 
         model.addAttribute("statisticsPagination", statisticsPagination);
         model.addAttribute("paginationPageNumbers", IntStream.range(0, personsPage.getTotalPages()).boxed().toList());
-        model.addAttribute("sortQuery", pageable.getSort().stream().map(order -> order.getProperty() + "," + order.getDirection()).collect(joining("&")));
+        model.addAttribute("sortQuery", pageable.getSort().stream().map(ApplicationForLeaveStatisticsViewController::sortQueryOf).collect(joining("&")));
         model.addAttribute("period", period);
         model.addAttribute("from", period.startDate());
         model.addAttribute("to", period.endDate());
         model.addAttribute("statistics", statisticsDtos);
+        model.addAttribute("personIdsWithOverview", personIdsWithOverview);
         model.addAttribute("showPersonnelNumberColumn", showPersonnelNumberColumn);
+        // same roles as the download of the absences, see ApplicationForLeaveExportViewController
+        model.addAttribute("canExportAbsences", signedInUser.hasAnyRole(OFFICE, BOSS, DEPARTMENT_HEAD, SECOND_STAGE_AUTHORITY, APPLICATION_REPORT_VIEW));
         model.addAttribute("vacationTypes", vacationTypeDtos(locale));
 
         final boolean turboFrameRequested = "frame-statistics".equals(turboFrame);
@@ -199,6 +221,7 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
         final List<ApplicationForLeaveStatistics> statistics = statisticsPage.getContent();
 
         final CSVFile csvFile = applicationForLeaveStatisticsCsvExportService.generateCSV(period, locale, statistics);
+        LOG.info("CSV export \"application-statistics\" by person {} for {}..{}, {} rows", signedInUser.getId(), period.startDate(), period.endDate(), statistics.size());
 
         final HttpHeaders headers = new HttpHeaders();
         headers.setContentType(new MediaType("text", "csv", UTF_8));
@@ -230,6 +253,10 @@ class ApplicationForLeaveStatisticsViewController implements HasLaunchpad, HasPe
         final LocalDate startDate = dateFormatAware.parse(startDateString, locale).orElse(firstDayOfYear);
         final LocalDate endDate = dateFormatAware.parse(endDateString, locale).orElseGet(() -> firstDayOfYear.with(lastDayOfYear()));
         return new FilterPeriod(startDate, endDate);
+    }
+
+    private static String sortQueryOf(Sort.Order order) {
+        return order.getProperty() + "," + order.getDirection();
     }
 
     private static HtmlSelectDto sortSelectDto(Sort originalPersonSort) {

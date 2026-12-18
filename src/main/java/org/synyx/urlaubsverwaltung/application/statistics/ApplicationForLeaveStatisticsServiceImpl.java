@@ -32,6 +32,7 @@ import java.util.stream.StreamSupport;
 import static java.time.temporal.TemporalAdjusters.firstDayOfYear;
 import static java.time.temporal.TemporalAdjusters.lastDayOfYear;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.activeStatuses;
+import static org.synyx.urlaubsverwaltung.person.Role.APPLICATION_REPORT_VIEW;
 import static org.synyx.urlaubsverwaltung.person.Role.BOSS;
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 
@@ -174,7 +175,7 @@ public class ApplicationForLeaveStatisticsServiceImpl implements ApplicationForL
 
     private Page<Person> getAllRelevantPersons(Person person, FilterPeriod filterPeriod, PersonPageRequest pageRequest, String query) {
 
-        if (person.hasRole(OFFICE) || person.hasRole(BOSS) || person.isDepartmentPrivileged()) {
+        if (person.hasAnyRole(OFFICE, BOSS, APPLICATION_REPORT_VIEW) || person.isDepartmentPrivileged()) {
             final DateRange period = new DateRange(filterPeriod.startDate(), filterPeriod.endDate());
             return reportingPersonService.getAbsenceReportingPersons(person, period, pageRequest, query);
         }
