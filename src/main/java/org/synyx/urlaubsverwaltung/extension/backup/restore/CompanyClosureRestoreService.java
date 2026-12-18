@@ -95,9 +95,10 @@ class CompanyClosureRestoreService {
     /**
      * The person may be deleted or missing in the backup, the closure is restored without its last modifier then.
      */
-    private Person findLastModifier(String externalId) {
+    private @Nullable Long findLastModifier(@Nullable String externalId) {
         return Optional.ofNullable(externalId)
             .flatMap(personService::getPersonByUsername)
+            .map(Person::getId)
             .orElse(null);
     }
 }

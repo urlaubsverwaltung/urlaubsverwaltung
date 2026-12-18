@@ -59,7 +59,7 @@ class CompanyClosureServiceImplTest {
     private static final CompanyClosurePeriod CHRISTMAS_EVE_PERIOD = CompanyClosurePeriod.of(CHRISTMAS_EVE);
     private static final CompanyClosurePeriod BETWEEN_THE_YEARS = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 27), MonthDay.of(DECEMBER, 30));
     private static final Long CHRISTMAS_EVE_ID = 1L;
-    private static final Person MODIFIER = new Person("office", "Muster", "Marlene", "muster@example.org");
+    private static final Person MODIFIER = modifier();
 
     private CompanyClosureServiceImpl sut;
 
@@ -360,7 +360,7 @@ class CompanyClosureServiceImplTest {
 
         assertThat(existing.getDayLength()).isEqualTo(FULL);
         assertThat(existing.getLastModifiedAt()).isEqualTo(Instant.parse("2026-11-06T00:00:00Z"));
-        assertThat(existing.getLastModifiedBy()).isEqualTo(MODIFIER);
+        assertThat(existing.getLastModifiedById()).isEqualTo(MODIFIER.getId());
         verify(companyClosureVersionRepository).save(existing);
         verify(applicationEventPublisher).publishEvent(new CompanyClosureChangedEvent(CHRISTMAS_EVE_ID));
     }
@@ -421,10 +421,10 @@ class CompanyClosureServiceImplTest {
     void lastModifierOfVersionAtIsTheOneOfTheVersionValidAtTheDate() {
         final CompanyClosureVersionEntity initial = version(NOON, null);
         final CompanyClosureVersionEntity changed = version(FULL, LocalDate.of(2026, NOVEMBER, 6));
-        changed.setLastModifiedBy(MODIFIER);
+        changed.setLastModifiedById(MODIFIER.getId());
         when(companyClosureVersionRepository.findAll()).thenReturn(List.of(initial, changed));
 
-        assertThat(sut.lastModifierOfVersionAt(CHRISTMAS_EVE_ID, LocalDate.of(2026, DECEMBER, 24))).contains(MODIFIER);
+        assertThat(sut.lastModifierOfVersionAt(CHRISTMAS_EVE_ID, LocalDate.of(2026, DECEMBER, 24))).contains(MODIFIER.getIdAsPersonId());
         assertThat(sut.lastModifierOfVersionAt(CHRISTMAS_EVE_ID, LocalDate.of(2026, NOVEMBER, 5))).isEmpty();
     }
 
@@ -437,23 +437,23 @@ class CompanyClosureServiceImplTest {
         final ArgumentCaptor<CompanyClosureVersionEntity> versionCaptor = ArgumentCaptor.forClass(CompanyClosureVersionEntity.class);
         verify(companyClosureVersionRepository).save(versionCaptor.capture());
         assertThat(versionCaptor.getValue())
-            .extracting(CompanyClosureVersionEntity::getLastModifiedAt, CompanyClosureVersionEntity::getLastModifiedBy)
-            .containsExactly(Instant.parse("2026-11-06T00:00:00Z"), MODIFIER);
+            .extracting(CompanyClosureVersionEntity::getLastModifiedAt, CompanyClosureVersionEntity::getLastModifiedById)
+            .containsExactly(Instant.parse("2026-11-06T00:00:00Z"), MODIFIER.getId());
     }
 
     @Test
     void forgetsDeletedModifierAndKeepsTheClosures() {
         final CompanyClosureEntity closure = christmasEveEntity();
-        closure.setLastModifiedBy(MODIFIER);
+        closure.setLastModifiedById(MODIFIER.getId());
         final CompanyClosureVersionEntity version = version(FULL, LocalDate.of(2026, NOVEMBER, 6));
-        version.setLastModifiedBy(MODIFIER);
-        when(companyClosureRepository.findByLastModifiedBy(MODIFIER)).thenReturn(List.of(closure));
-        when(companyClosureVersionRepository.findByLastModifiedBy(MODIFIER)).thenReturn(List.of(version));
+        version.setLastModifiedById(MODIFIER.getId());
+        when(companyClosureRepository.findByLastModifiedById(MODIFIER.getId())).thenReturn(List.of(closure));
+        when(companyClosureVersionRepository.findByLastModifiedById(MODIFIER.getId())).thenReturn(List.of(version));
 
         sut.forgetDeletedModifier(new PersonDeletedEvent(MODIFIER));
 
-        assertThat(closure.getLastModifiedBy()).isNull();
-        assertThat(version.getLastModifiedBy()).isNull();
+        assertThat(closure.getLastModifiedById()).isNull();
+        assertThat(version.getLastModifiedById()).isNull();
         verify(companyClosureRepository).saveAll(List.of(closure));
         verify(companyClosureVersionRepository).saveAll(List.of(version));
         verify(companyClosureRepository, never()).delete(any());
@@ -508,8 +508,8 @@ class CompanyClosureServiceImplTest {
             .extracting(CompanyClosureEntity::getMonth, CompanyClosureEntity::getDayOfMonth, CompanyClosureEntity::getNameByLocale, CompanyClosureEntity::getMessageKey)
             .containsExactly(12, 27, Map.of(GERMAN, "Zwischen den Jahren"), null);
         assertThat(entityCaptor.getValue())
-            .extracting(CompanyClosureEntity::getLastModifiedAt, CompanyClosureEntity::getLastModifiedBy)
-            .containsExactly(Instant.parse("2026-11-06T00:00:00Z"), MODIFIER);
+            .extracting(CompanyClosureEntity::getLastModifiedAt, CompanyClosureEntity::getLastModifiedById)
+            .containsExactly(Instant.parse("2026-11-06T00:00:00Z"), MODIFIER.getId());
 
         final ArgumentCaptor<CompanyClosureVersionEntity> versionCaptor = ArgumentCaptor.forClass(CompanyClosureVersionEntity.class);
         verify(companyClosureVersionRepository).save(versionCaptor.capture());
@@ -517,8 +517,8 @@ class CompanyClosureServiceImplTest {
             .extracting(CompanyClosureVersionEntity::getCompanyClosureId, CompanyClosureVersionEntity::getPeriod, CompanyClosureVersionEntity::getDayLength, CompanyClosureVersionEntity::getValidFrom)
             .containsExactly(2L, BETWEEN_THE_YEARS, FULL, validFrom);
         assertThat(versionCaptor.getValue())
-            .extracting(CompanyClosureVersionEntity::getLastModifiedAt, CompanyClosureVersionEntity::getLastModifiedBy)
-            .containsExactly(Instant.parse("2026-11-06T00:00:00Z"), MODIFIER);
+            .extracting(CompanyClosureVersionEntity::getLastModifiedAt, CompanyClosureVersionEntity::getLastModifiedById)
+            .containsExactly(Instant.parse("2026-11-06T00:00:00Z"), MODIFIER.getId());
 
         verify(applicationEventPublisher).publishEvent(new CompanyClosureChangedEvent(2L));
     }
@@ -590,9 +590,9 @@ class CompanyClosureServiceImplTest {
 
         assertThat(planned)
             .extracting(CompanyClosureVersionEntity::getPeriod, CompanyClosureVersionEntity::getDayLength, CompanyClosureVersionEntity::getValidFrom,
-                CompanyClosureVersionEntity::getLastModifiedAt, CompanyClosureVersionEntity::getLastModifiedBy)
-            .containsExactly(BETWEEN_THE_YEARS, FULL, LocalDate.of(2027, JULY, 1), Instant.parse("2026-11-06T00:00:00Z"), MODIFIER);
-        assertThat(initial.getLastModifiedBy()).isNull();
+                CompanyClosureVersionEntity::getLastModifiedAt, CompanyClosureVersionEntity::getLastModifiedById)
+            .containsExactly(BETWEEN_THE_YEARS, FULL, LocalDate.of(2027, JULY, 1), Instant.parse("2026-11-06T00:00:00Z"), MODIFIER.getId());
+        assertThat(initial.getLastModifiedById()).isNull();
         assertThat(initial.getLastModifiedAt()).isNull();
     }
 
@@ -613,8 +613,8 @@ class CompanyClosureServiceImplTest {
         final ArgumentCaptor<CompanyClosureVersionEntity> versionCaptor = ArgumentCaptor.forClass(CompanyClosureVersionEntity.class);
         verify(companyClosureVersionRepository).save(versionCaptor.capture());
         assertThat(versionCaptor.getValue())
-            .extracting(CompanyClosureVersionEntity::getDayLength, CompanyClosureVersionEntity::getValidFrom, CompanyClosureVersionEntity::getLastModifiedBy)
-            .containsExactly(ZERO, LocalDate.of(2026, DECEMBER, 1), MODIFIER);
+            .extracting(CompanyClosureVersionEntity::getDayLength, CompanyClosureVersionEntity::getValidFrom, CompanyClosureVersionEntity::getLastModifiedById)
+            .containsExactly(ZERO, LocalDate.of(2026, DECEMBER, 1), MODIFIER.getId());
         assertThat(christmasEve.getNameByLocale()).isEqualTo(Map.of(GERMAN, "Weihnachten"));
         verify(applicationEventPublisher).publishEvent(new CompanyClosureChangedEvent(CHRISTMAS_EVE_ID));
     }
@@ -642,7 +642,7 @@ class CompanyClosureServiceImplTest {
 
         assertThat(christmasEve.getNameByLocale()).isEqualTo(Map.of(GERMAN, "Weihnachten", ENGLISH, "Christmas"));
         assertThat(christmasEve.getLastModifiedAt()).isEqualTo(Instant.parse("2026-11-06T00:00:00Z"));
-        assertThat(christmasEve.getLastModifiedBy()).isEqualTo(MODIFIER);
+        assertThat(christmasEve.getLastModifiedById()).isEqualTo(MODIFIER.getId());
         assertThat(christmasEve.getMessageKey()).isEqualTo("companyclosure.name.christmasEve");
         verify(companyClosureRepository).save(christmasEve);
     }
@@ -737,5 +737,11 @@ class CompanyClosureServiceImplTest {
         version.setDayLength(dayLength);
         version.setValidFrom(validFrom);
         return version;
+    }
+
+    private static Person modifier() {
+        final Person modifier = new Person("office", "Muster", "Marlene", "muster@example.org");
+        modifier.setId(42L);
+        return modifier;
     }
 }

@@ -318,7 +318,8 @@ class CompanyClosureApplicationServiceImplTest {
         final Person anne = person(1L);
         givenClosureAndTypes();
         givenWorkingMondayToFriday(List.of(anne));
-        when(companyClosureService.lastModifierOfVersionAt(eq(1L), any(LocalDate.class))).thenReturn(Optional.of(modifier));
+        when(companyClosureService.lastModifierOfVersionAt(eq(1L), any(LocalDate.class))).thenReturn(Optional.of(modifier.getIdAsPersonId()));
+        when(personService.getPersonByID(10L)).thenReturn(Optional.of(modifier));
 
         sut.syncAll();
 

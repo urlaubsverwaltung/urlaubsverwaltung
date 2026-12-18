@@ -3,6 +3,7 @@ package org.synyx.urlaubsverwaltung.companyclosure;
 import org.jspecify.annotations.Nullable;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
+import org.synyx.urlaubsverwaltung.person.PersonId;
 
 import java.time.LocalDate;
 import java.util.Collection;
@@ -58,10 +59,10 @@ public interface CompanyClosureService {
     /**
      * @param id   identifies the closure
      * @param date a date the version is valid at
-     * @return the person who changed the version of the closure valid at the date last, empty if nobody changed it,
+     * @return the id of the person who changed the version of the closure valid at the date last, empty if nobody changed it,
      * e.g. a default, or there is no version at the date
      */
-    Optional<Person> lastModifierOfVersionAt(Long id, LocalDate date);
+    Optional<PersonId> lastModifierOfVersionAt(Long id, LocalDate date);
 
     /**
      * Locks the closures until the end of the current transaction, a concurrent transaction locking one of them waits
