@@ -54,7 +54,7 @@ describe("useMedia", () => {
     expect(actual.matches.value).toBe(false);
     expect(mockMediaQueryList.addEventListener).toHaveBeenCalledWith("change", expect.any(Function));
 
-    simulateQueryMatchesChange(true);
+    simulateQueryMatchesChange();
     expect(actual.matches.value).toBe(true);
   });
 
@@ -68,7 +68,7 @@ describe("useMedia", () => {
 
     expect(mockMediaQueryList.addListener).toHaveBeenCalled();
 
-    simulateQueryMatchesChange(true);
+    simulateQueryMatchesChange();
     expect(actual.matches.value).toBe(true);
   });
 
@@ -89,8 +89,8 @@ describe("useMedia", () => {
     expect(actual).toHaveProperty("matches");
   });
 
-  function simulateQueryMatchesChange(matches) {
-    mockMediaQueryList.matches = matches;
+  function simulateQueryMatchesChange() {
+    mockMediaQueryList.matches = true;
     for (const callback of changeListeners) {
       callback();
     }

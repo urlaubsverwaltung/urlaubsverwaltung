@@ -980,7 +980,7 @@ describe("create-datepicker", () => {
 
           await renderCurrentDatepickerMonth();
 
-          const element = getDatepickerDayElement("24. Dezember");
+          const element = getChristmasEveDayElement();
           expect(element.querySelector("span.datepicker-day-public-holiday-full")).toBeDefined();
         });
 
@@ -994,7 +994,7 @@ describe("create-datepicker", () => {
 
           await renderCurrentDatepickerMonth();
 
-          const element = getDatepickerDayElement("24. Dezember");
+          const element = getChristmasEveDayElement();
           expect(element.querySelector("span.datepicker-day-public-holiday-full")).toBeDefined();
         });
 
@@ -1008,7 +1008,7 @@ describe("create-datepicker", () => {
 
           await renderCurrentDatepickerMonth();
 
-          const element = getDatepickerDayElement("24. Dezember");
+          const element = getChristmasEveDayElement();
           expect(element.querySelector("span.datepicker-day-public-holiday-full")).toBeDefined();
         });
       });
@@ -1050,7 +1050,7 @@ describe("create-datepicker", () => {
 
           await renderCurrentDatepickerMonth();
 
-          const element = getDatepickerDayElement("24. Dezember");
+          const element = getChristmasEveDayElement();
           expect(element.classList).toContain("datepicker-day");
 
           expect(element.classList).toContain("datepicker-day-absence-full");
@@ -1078,7 +1078,7 @@ describe("create-datepicker", () => {
 
           await renderCurrentDatepickerMonth();
 
-          const element = getDatepickerDayElement("24. Dezember");
+          const element = getChristmasEveDayElement();
           expect(element.classList).toContain("datepicker-day");
 
           expect(element.classList).not.toContain("datepicker-day-absence-full");
@@ -1106,7 +1106,7 @@ describe("create-datepicker", () => {
 
           await renderCurrentDatepickerMonth();
 
-          const element = getDatepickerDayElement("24. Dezember");
+          const element = getChristmasEveDayElement();
           expect(element.classList).toContain("datepicker-day");
 
           expect(element.classList).not.toContain("datepicker-day-absence-full");
@@ -1160,7 +1160,7 @@ describe("create-datepicker", () => {
 
           await renderCurrentDatepickerMonth();
 
-          const element = getDatepickerDayElement("24. Dezember");
+          const element = getChristmasEveDayElement();
           expect(element.classList).toContain("datepicker-day");
 
           expect(element.classList).toContain("datepicker-day-absence-full");
@@ -1188,7 +1188,7 @@ describe("create-datepicker", () => {
 
           await renderCurrentDatepickerMonth();
 
-          const element = getDatepickerDayElement("24. Dezember");
+          const element = getChristmasEveDayElement();
           expect(element.classList).toContain("datepicker-day");
 
           expect(element.classList).not.toContain("datepicker-day-absence-full");
@@ -1216,7 +1216,7 @@ describe("create-datepicker", () => {
 
           await renderCurrentDatepickerMonth();
 
-          const element = getDatepickerDayElement("24. Dezember");
+          const element = getChristmasEveDayElement();
           expect(element.classList).toContain("datepicker-day");
 
           expect(element.classList).not.toContain("datepicker-day-absence-full");
@@ -1270,7 +1270,7 @@ describe("create-datepicker", () => {
 
           await renderCurrentDatepickerMonth();
 
-          const element = getDatepickerDayElement("24. Dezember");
+          const element = getChristmasEveDayElement();
           expect(element.classList).toContain("datepicker-day");
           expect(element.classList).toContain("datepicker-day-sick-note-full");
           expect(element.classList).not.toContain("datepicker-day-sick-note-morning");
@@ -1289,7 +1289,7 @@ describe("create-datepicker", () => {
 
           await renderCurrentDatepickerMonth();
 
-          const element = getDatepickerDayElement("24. Dezember");
+          const element = getChristmasEveDayElement();
           expect(element.classList).toContain("datepicker-day");
           expect(element.classList).not.toContain("datepicker-day-sick-note-full");
           expect(element.classList).toContain("datepicker-day-sick-note-morning");
@@ -1308,7 +1308,7 @@ describe("create-datepicker", () => {
 
           await renderCurrentDatepickerMonth();
 
-          const element = getDatepickerDayElement("24. Dezember");
+          const element = getChristmasEveDayElement();
           expect(element.classList).toContain("datepicker-day");
           expect(element.classList).not.toContain("datepicker-day-sick-note-full");
           expect(element.classList).not.toContain("datepicker-day-sick-note-morning");
@@ -1345,7 +1345,7 @@ describe("create-datepicker", () => {
 
         await renderCurrentDatepickerMonth();
 
-        const element = getDatepickerDayElement("24. Dezember");
+        const element = getChristmasEveDayElement();
         expect(element.classList).toContain("datepicker-day");
         expect(element.closest("button").querySelector("svg")).toBeTruthy();
       });
@@ -1383,7 +1383,7 @@ describe("create-datepicker", () => {
         document.querySelector("button.duet-date__toggle").click();
         await new Promise((resolve) => setTimeout(resolve, 20));
 
-        const element = getDatepickerDayElement("24. Dezember");
+        const element = getChristmasEveDayElement();
         expect(element.querySelectorAll("[data-uv-icon]")).toHaveLength(1);
         expect(element.querySelectorAll("svg")).toHaveLength(1);
       });
@@ -1459,13 +1459,13 @@ function renderCurrentDatepickerMonth() {
   return new Promise((resolve) => setTimeout(resolve, 0));
 }
 
-function getDatepickerDayElement(dateString) {
+function getChristmasEveDayElement() {
   for (let span of document.querySelectorAll(".duet-date__vhidden")) {
-    if (span.textContent === dateString) {
+    if (span.textContent === "24. Dezember") {
       return span.parentNode;
     }
   }
-  throw new Error("could not find date element for dateString=" + dateString);
+  throw new Error("could not find date element for 24. Dezember");
 }
 
 function fireEvent(element, event) {

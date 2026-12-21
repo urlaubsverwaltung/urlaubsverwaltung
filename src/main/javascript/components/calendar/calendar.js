@@ -144,7 +144,7 @@ const View = (function () {
     button: '<button class="{{css}}">{{text}}</button>',
 
     month:
-      '<div class="calendar-month-container {{css}}" data-datepicker-month="{{month}}" data-datepicker-year="{{year}}"><p id="calendar-month-{{month}}" class="calendar-month-caption">{{caption}}</p><ol class="calendar-month-grid m-0 p-0 list-none grid" style="grid-template-columns: repeat(7, 1fr);" aria-describedby="calendar calendar-month-{{month}}">{{weekdays}}{{weeks}}</ol></div>',
+      '<div class="calendar-month-container" data-datepicker-month="{{month}}" data-datepicker-year="{{year}}"><p id="calendar-month-{{month}}" class="calendar-month-caption">{{caption}}</p><ol class="calendar-month-grid m-0 p-0 list-none grid" style="grid-template-columns: repeat(7, 1fr);" aria-describedby="calendar calendar-month-{{month}}">{{weekdays}}{{weeks}}</ol></div>',
 
     // {{0}}......{{6}}
     weekdays: `{{${[0, 1, 2, 3, 4, 5, 6].join("}}{{")}}}`,
@@ -215,12 +215,11 @@ const View = (function () {
     });
   }
 
-  function renderMonth(date, cssClasses) {
+  function renderMonth(date) {
     const m = getMonth(date);
     let d = startOfMonth(date);
 
     return render(TMPL.month, {
-      css: cssClasses || "",
       caption: format(d, "MMMM yyyy"),
       month: getMonth(d),
       year: getYear(d),

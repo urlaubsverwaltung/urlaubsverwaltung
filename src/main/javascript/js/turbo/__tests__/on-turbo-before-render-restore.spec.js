@@ -21,8 +21,8 @@ describe("on-turbo-before-render-restore", function () {
     document.dispatchEvent(new CustomEvent("turbo:visit", { detail: { action } }));
   }
 
-  function turboBeforeRender(newBody = document.createElement("body")) {
-    const event = new CustomEvent("turbo:before-render", { detail: { newBody } });
+  function turboBeforeRender() {
+    const event = new CustomEvent("turbo:before-render", { detail: { newBody: document.createElement("body") } });
     document.dispatchEvent(event);
     return event;
   }

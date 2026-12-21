@@ -5,7 +5,8 @@ describe("department-picker", function () {
     document.body.replaceChildren();
   });
 
-  function render({ all = false, selected = [], departments = ["Admins", "Marketing", "Vertrieb"] } = {}) {
+  function render({ all = false, selected = [] } = {}) {
+    const departments = ["Admins", "Marketing", "Vertrieb"];
     document.body.innerHTML = `
       <form id="host">
         <uv-department-picker>

@@ -40,10 +40,8 @@ describe("language-picker", function () {
       dispatchOn(localeDe, "focusout");
     });
 
-    function dispatchOn(element, type, extra = {}) {
-      const event = new Event(type, { bubbles: true, ...extra });
-      Object.assign(event, extra);
-      element.dispatchEvent(event);
+    function dispatchOn(element, type) {
+      element.dispatchEvent(new Event(type, { bubbles: true }));
     }
 
     function keyup(key) {

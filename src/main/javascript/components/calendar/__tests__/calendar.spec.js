@@ -95,7 +95,7 @@ describe("calendar", () => {
   it("clicking on an empty day in the past redirects to new application", async () => {
     // today is 2017-12-01
     mockDate(1_512_130_448_379);
-    mockEmptyYear(42, 2017);
+    mockEmptyYear(2017);
 
     await calendarTestSetup();
 
@@ -555,8 +555,8 @@ describe("calendar", () => {
       let popover;
       let popoverLeft;
 
-      async function openPopoverAt(date) {
-        await clickDayWithAbsences(date, weekends);
+      async function openPopoverAtFirstRow() {
+        await clickDayWithAbsences("2017-12-16", weekends);
 
         for (const [rowDate, top] of Object.entries(rowTops)) {
           document.querySelector(
@@ -575,19 +575,19 @@ describe("calendar", () => {
         popover.matches = (selector) => selector === ":popover-open" || matches(selector);
       }
 
-      // the popover is light dismissed between pointerdown and click, it opens at the clicked day again
-      function clickDay(date, { popoverLeftAfter }) {
+      // the popover is light dismissed between pointerdown and click, it opens 40px further right at the clicked day
+      function clickDay(date) {
         const day = document.querySelector(`.datepicker-day[data-datepicker-date="${CSS.escape(date)}"]`);
         day.dispatchEvent(new Event("pointerdown", { bubbles: true }));
-        popoverLeft = popoverLeftAfter;
+        popoverLeft = 40;
         day.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
         day.click();
       }
 
       it("to another day of the same row", async () => {
-        await openPopoverAt("2017-12-16");
+        await openPopoverAtFirstRow();
 
-        clickDay("2017-12-17", { popoverLeftAfter: 40 });
+        clickDay("2017-12-17");
 
         expect(popover.animate).toHaveBeenCalledWith([{ translate: "-40px 0px" }, { translate: "0 0" }], {
           duration: 150,
@@ -596,18 +596,18 @@ describe("calendar", () => {
       });
 
       it("not to a day of another row", async () => {
-        await openPopoverAt("2017-12-16");
+        await openPopoverAtFirstRow();
 
-        clickDay("2017-12-23", { popoverLeftAfter: 40 });
+        clickDay("2017-12-23");
 
         expect(popover.animate).not.toHaveBeenCalled();
       });
 
       it("not when the popover was closed", async () => {
-        await openPopoverAt("2017-12-16");
+        await openPopoverAtFirstRow();
         popover.matches = () => false;
 
-        clickDay("2017-12-17", { popoverLeftAfter: 40 });
+        clickDay("2017-12-17");
 
         expect(popover.animate).not.toHaveBeenCalled();
       });
@@ -617,9 +617,9 @@ describe("calendar", () => {
           matches: query === "(prefers-reduced-motion: reduce)",
           addEventListener: vi.fn(),
         }));
-        await openPopoverAt("2017-12-16");
+        await openPopoverAtFirstRow();
 
-        clickDay("2017-12-17", { popoverLeftAfter: 40 });
+        clickDay("2017-12-17");
 
         expect(popover.animate).not.toHaveBeenCalled();
       });
@@ -634,8 +634,8 @@ describe("calendar", () => {
         to: "2017-12-15",
       };
 
-      function clickDay(date) {
-        const day = document.querySelector(`.datepicker-day[data-datepicker-date="${CSS.escape(date)}"]`);
+      function clickOtherDay() {
+        const day = document.querySelector(`.datepicker-day[data-datepicker-date="2017-12-14"]`);
         day.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
         day.click();
         return day;
@@ -663,7 +663,7 @@ describe("calendar", () => {
           { ...vacation, date: "2017-12-15" },
         ]);
 
-        const otherDay = clickDay("2017-12-14");
+        const otherDay = clickOtherDay();
 
         expect(day.getAttribute("title")).toBe("Erholungsurlaub");
         expect(otherDay.hasAttribute("title")).toBe(false);
@@ -674,7 +674,7 @@ describe("calendar", () => {
           { ...vacation, date: "2017-12-14" },
           { ...vacation, date: "2017-12-15" },
         ]);
-        const otherDay = clickDay("2017-12-14");
+        const otherDay = clickOtherDay();
 
         const popover = document.querySelector("#calendar-day-popover");
         popover.matches = (selector) => selector === ":popover-open";
@@ -892,11 +892,11 @@ describe("calendar", () => {
     test("click", async () => {
       // 01.12.2017
       mockDate(1_512_130_448_379);
-      mockEmptyYear(42, 2017);
-      mockEmptyYear(42, 2018);
+      mockEmptyYear(2017);
+      mockEmptyYear(2018);
 
       await calendarTestSetup();
-      renderCalendar(createHolidayService({ webPrefix: "", apiPrefix: "", personId: 42 }));
+      renderCalendar(createHolidayService({ webPrefix: "", personId: 42 }));
 
       document.querySelector(buttonSelector).click();
 
@@ -940,11 +940,11 @@ describe("calendar", () => {
 
         fetchMock.route(`/persons/42/blackout-periods?from=2017-01-01&to=2017-12-31`, { blackoutPeriods: [] });
 
-        mockEmptyYear(42, 2018);
+        mockEmptyYear(2018);
 
         await calendarTestSetup();
 
-        renderCalendar(createHolidayService({ webPrefix: "", apiPrefix: "", personId: 42 }));
+        renderCalendar(createHolidayService({ webPrefix: "", personId: 42 }));
 
         const button = document.querySelector(buttonSelector);
         expect(button).toBeTruthy();
@@ -1729,7 +1729,7 @@ describe("calendar", () => {
       ],
     });
 
-    mockEmptyYear(42, 2017);
+    mockEmptyYear(2017);
 
     await calendarTestSetup();
 
@@ -1765,7 +1765,7 @@ describe("calendar", () => {
     // today is 2017-12-01, the calendar shows 2017-08 to 2018-05, next adds 2018-06
     mockDate(1_512_130_448_379);
 
-    mockEmptyYear(42, 2017);
+    mockEmptyYear(2017);
     fetchMock.route(
       "/persons/42/absences?from=2018-01-01&to=2018-12-31&absence-types=vacation%2Csick_note%2Cno_workday",
       { absences: [] },
@@ -1776,7 +1776,7 @@ describe("calendar", () => {
     });
 
     await calendarTestSetup();
-    renderCalendar(createHolidayService({ webPrefix: "", apiPrefix: "", personId: 42 }));
+    renderCalendar(createHolidayService({ webPrefix: "", personId: 42 }));
 
     document.querySelector(".datepicker-next").click();
 
@@ -1835,7 +1835,7 @@ describe("calendar", () => {
   it("mergesCompanyClosuresIntoPublicHolidayMarkers", async () => {
     // today is 2017-12-01
     mockDate(1_512_130_448_379);
-    mockEmptyYear(42, 2017);
+    mockEmptyYear(2017);
     fetchMock.removeRoutes({ names: ["company-closures-fallback"] });
     fetchMock.route("/company-closures?from=2017-01-01&to=2017-12-31", {
       companyClosures: [{ date: "2017-12-24", description: "Heiligabend", dayLength: 0.5, absencePeriodName: "NOON" }],
@@ -1903,7 +1903,8 @@ describe("calendar", () => {
     expect(holidayService.isBlackoutPeriod(parseISO("2017-12-15"))).toBe(true);
   });
 
-  function mockEmptyYear(personId, year) {
+  function mockEmptyYear(year) {
+    const personId = 42;
     fetchMock.route(
       `/persons/${personId}/absences?from=${year}-01-01&to=${year}-12-31&absence-types=vacation%2Csick_note%2Cno_workday`,
       {
@@ -1920,8 +1921,8 @@ describe("calendar", () => {
     });
   }
 
-  function createHolidayService({ webPrefix = "", apiPrefix = "", personId = 1 } = {}) {
-    return Urlaubsverwaltung.HolidayService.create(webPrefix, apiPrefix, personId);
+  function createHolidayService({ webPrefix = "", personId = 1 } = {}) {
+    return Urlaubsverwaltung.HolidayService.create(webPrefix, "", personId);
   }
 
   function renderCalendar(holidayService, { canApplyForLeave = true, allowHalfDays = true } = {}) {

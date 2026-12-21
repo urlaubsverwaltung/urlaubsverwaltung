@@ -135,18 +135,17 @@ describe("apexOptionsWithPersistence", () => {
   });
 });
 
-function buildOptions({ type = "bar", series = [{ name: "a" }, { name: "b" }] } = {}) {
+function buildOptions({ type = "bar" } = {}) {
   return {
     chart: { type },
-    series,
+    series: [{ name: "a" }, { name: "b" }],
   };
 }
 
-function buildPersistenceOptions(overrides = {}) {
+function buildPersistenceOptions() {
   return {
     version: VERSION,
     key: "my-chart",
     getId: (entry) => entry.name,
-    ...overrides,
   };
 }
