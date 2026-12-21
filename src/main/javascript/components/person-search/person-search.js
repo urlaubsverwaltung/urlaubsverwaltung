@@ -70,7 +70,7 @@ export class PersonSearch extends HTMLElement {
     };
 
     const handleThisKeydown = (event) => {
-      if (event.key !== "ArrowDown" && event.key !== "ArrowUp" && event.key !== "Escape") {
+      if (!["ArrowDown", "ArrowUp", "Escape"].includes(event.key)) {
         return;
       }
 
