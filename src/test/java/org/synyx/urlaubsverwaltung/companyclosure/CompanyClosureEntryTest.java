@@ -50,6 +50,17 @@ class CompanyClosureEntryTest {
     }
 
     @Test
+    void validFromsLeaveOutTheInitialVersion() {
+        final CompanyClosureEntry sut = entry(
+            new CompanyClosureVersion(BETWEEN_THE_YEARS, FULL, null),
+            new CompanyClosureVersion(BETWEEN_THE_YEARS, ZERO, LocalDate.of(2026, JANUARY, 1)),
+            new CompanyClosureVersion(OVER_NEW_YEAR, FULL, LocalDate.of(2027, JANUARY, 1)));
+
+        final List<LocalDate> actual = sut.validFroms();
+        assertThat(actual).containsExactly(LocalDate.of(2026, JANUARY, 1), LocalDate.of(2027, JANUARY, 1));
+    }
+
+    @Test
     void occurrenceYearOfNewYearDaysIsYearBefore() {
         final CompanyClosureEntry sut = entry(new CompanyClosureVersion(OVER_NEW_YEAR, FULL, null));
 

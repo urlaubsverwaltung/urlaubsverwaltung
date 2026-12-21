@@ -11,6 +11,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.server.ResponseStatusException;
@@ -42,6 +43,9 @@ import java.util.Map;
 import java.util.Objects;
 
 import static java.util.Comparator.comparing;
+import static java.util.Collections.max;
+import static java.util.Collections.min;
+import static java.util.Comparator.naturalOrder;
 import static java.util.Comparator.nullsLast;
 import static java.util.Comparator.reverseOrder;
 import static java.util.function.Function.identity;
@@ -55,6 +59,7 @@ import static org.synyx.urlaubsverwaltung.period.DayLength.MORNING;
 import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
 import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 import static org.synyx.urlaubsverwaltung.security.SecurityRules.IS_BOSS_OR_OFFICE;
+import static org.synyx.urlaubsverwaltung.web.HotwiredTurboConstants.TURBO_FRAME_HEADER;
 
 /**
  * Controller to manage company closures ("Betriebsruhe") - yearly recurring periods in which the company is closed
@@ -68,6 +73,14 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     private static final String REDIRECT_TO_LIST = "redirect:/web/company-closure";
     private static final String COMPANY_CLOSURE = "companyClosure";
     private static final String MIN_VALID_FROM = "minValidFrom";
+    /**
+     * the most years the timeline of the list shows at once, a manipulated url cannot make it render more
+     */
+    private static final int MAX_SHOWN_YEARS = 10;
+    /**
+     * id of the turbo-frame of the list with the filter, the timeline and the link to the year before it
+     */
+    private static final String TIMELINE_TURBO_FRAME = "frame-company-closure-timeline";
     /**
      * The options of the form in the order they are shown: in two columns the half days share the first one.
      */
@@ -110,19 +123,94 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         return personSearchUiFragmentSupplier;
     }
 
+    /**
+     * Shows the closures from the point of view of time: the days they close and the changes of their versions, the
+     * latest first.
+     *
+     * @param closureId the closure to show alone, all closures without one
+     * @param years     the earliest and the latest of them are the range of years to show, all years between them
+     *                  included, e.g. {@code year=2024&year=2027} or {@code year=2024,2027}. Without years the range
+     *                  goes from the current year to the next one or to the year of the latest change. The range
+     *                  ends after {@value #MAX_SHOWN_YEARS} years at the latest, counted from its earliest year.
+     */
     @PreAuthorize(IS_BOSS_OR_OFFICE)
     @GetMapping
-    public String showCompanyClosures(Model model, Locale locale) {
+    public String showCompanyClosures(@RequestParam(name = "closure", required = false) Long closureId,
+                                      @RequestParam(name = "year", required = false) List<Integer> years,
+                                      @RequestHeader(name = TURBO_FRAME_HEADER, required = false) String turboFrame,
+                                      Model model, Locale locale) {
 
         final LocalDate today = LocalDate.now(clock);
-        final Map<Long, String> vacationTypeLabels = vacationTypeService.getAllVacationTypes().stream()
-            .collect(toMap(VacationType::getId, type -> type.getLabel(locale)));
-        final List<CompanyClosureListDto> companyClosures = companyClosureService.getCompanyClosureEntries().stream()
-            .map(entry -> toListDto(entry, locale, today, vacationTypeLabels))
+        final Year currentYear = Year.from(today);
+        final List<CompanyClosureEntry> entries = companyClosureService.getCompanyClosureEntries();
+        final List<CompanyClosureEntry> shownEntries = entries.stream()
+            .filter(entry -> isShown(entry, closureId))
             .toList();
-        model.addAttribute("companyClosures", companyClosures);
+        final boolean yearsGiven = years != null && !years.isEmpty();
+        final Year from = yearsGiven ? Year.of(min(years)) : currentYear;
+        final Year latest = yearsGiven ? Year.of(max(years)) : lastYearOf(shownEntries, currentYear);
+        final Year to = earliestOf(latest, lastShownYearFrom(from));
+        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(shownEntries, from, to, today,
+            vacationTypesById(), locale, false);
+        final List<CompanyClosureFilterDto> filters = entries.stream()
+            .map(entry -> toFilter(entry, locale))
+            .toList();
 
+        model.addAttribute("timeline", timeline);
+        model.addAttribute("closureFilters", filters);
+        model.addAttribute("selectedClosureId", closureId);
+        // the range of the url to keep when choosing another closure, none keeps the default range of that closure
+        model.addAttribute("yearRange", yearsGiven ? List.of(from.getValue(), to.getValue()) : List.of());
+        final Year earlierYear = from.minusYears(1);
+        model.addAttribute("earlierYearRange", List.of(earlierYear.getValue(), earliestOf(to, lastShownYearFrom(earlierYear)).getValue()));
+        // as text, a number argument of a message gets a grouping separator, e.g. "2.025"
+        model.addAttribute("earlierYear", earlierYear.toString());
+
+        if (TIMELINE_TURBO_FRAME.equals(turboFrame)) {
+            return "companyclosure/company_closure_list::#" + TIMELINE_TURBO_FRAME;
+        }
         return "companyclosure/company_closure_list";
+    }
+
+    /**
+     * @return the last year of a range of at most {@value #MAX_SHOWN_YEARS} years starting with the given one
+     */
+    private static Year lastShownYearFrom(Year from) {
+        return from.plusYears(MAX_SHOWN_YEARS - 1L);
+    }
+
+    private static Year earliestOf(Year year, Year other) {
+        return year.isBefore(other) ? year : other;
+    }
+
+    private static boolean isShown(CompanyClosureEntry entry, Long closureId) {
+        return closureId == null || entry.id().equals(closureId);
+    }
+
+    private static CompanyClosureFilterDto toFilter(CompanyClosureEntry entry, Locale locale) {
+        return new CompanyClosureFilterDto(entry.id(), entry.name(locale));
+    }
+
+    /**
+     * @return the year after the current one, or the year of the latest change if it is later
+     */
+    private static Year lastYearOf(List<CompanyClosureEntry> entries, Year currentYear) {
+        final Year nextYear = currentYear.plusYears(1);
+        return entries.stream()
+            .map(CompanyClosureEntry::validFroms)
+            .flatMap(List::stream)
+            .map(Year::from)
+            .filter(nextYear::isBefore)
+            .max(naturalOrder())
+            .orElse(nextYear);
+    }
+
+    /**
+     * @return every absence type by its id, also inactive ones a version may still refer to
+     */
+    private Map<Long, VacationType<?>> vacationTypesById() {
+        return vacationTypeService.getAllVacationTypes().stream()
+            .collect(toMap(VacationType::getId, identity()));
     }
 
     @PreAuthorize(IS_BOSS_OR_OFFICE)
@@ -318,18 +406,37 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         final LocalDate today = LocalDate.now(clock);
         model.addAttribute("today", today);
         model.addAttribute("pastValidUntil", pastValidUntil(entry, today));
+        model.addAttribute("currentVersion", entry.versionAt(today).orElse(null));
+        final Year currentYear = Year.from(today);
+        final List<CompanyClosureEntry> entries = List.of(entry);
+        final Year to = lastYearOf(entries, currentYear);
+        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(entries, currentYear, to, today,
+            vacationTypesById(), locale, true);
+        model.addAttribute("timeline", timeline);
+        final CompanyClosureFormDto form = (CompanyClosureFormDto) model.getAttribute(COMPANY_CLOSURE);
+        model.addAttribute("versionIndexByValidFrom", versionIndexByValidFrom(form));
         addFormModel(model, locale, vacationTypesOf(entry));
+    }
+
+    /**
+     * The timeline places the versions by the "valid from" they are stored with, the form keeps it while it is changed.
+     *
+     * @return the index of each version of the form by the "valid from" it is stored with
+     */
+    private static Map<LocalDate, Integer> versionIndexByValidFrom(CompanyClosureFormDto form) {
+        final List<CompanyClosureVersionFormDto> versions = form.getVersions();
+        final Map<LocalDate, Integer> indexByValidFrom = new HashMap<>();
+        for (int index = 0; index < versions.size(); index++) {
+            indexByValidFrom.put(versions.get(index).getOriginalValidFrom(), index);
+        }
+        return indexByValidFrom;
     }
 
     /**
      * @return the last day of each version that a later one has replaced by today, by its "valid from"
      */
     private static Map<LocalDate, LocalDate> pastValidUntil(CompanyClosureEntry entry, LocalDate today) {
-        final List<LocalDate> validFroms = entry.versions().stream()
-            .map(CompanyClosureVersion::validFrom)
-            .filter(Objects::nonNull)
-            .sorted()
-            .toList();
+        final List<LocalDate> validFroms = entry.validFroms();
         final Map<LocalDate, LocalDate> validUntil = new HashMap<>();
         for (int i = 1; i < validFroms.size() && !validFroms.get(i).isAfter(today); i++) {
             validUntil.put(validFroms.get(i - 1), validFroms.get(i).minusDays(1));
@@ -417,16 +524,6 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     }
 
     /**
-     * @return the versions sorted by {@code validFrom}, the latest first and the initial version without
-     * {@code validFrom} last
-     */
-    private static List<CompanyClosureVersion> latestFirst(List<CompanyClosureVersion> versions) {
-        return versions.stream()
-            .sorted(comparing(CompanyClosureVersion::validFrom, nullsLast(reverseOrder())))
-            .toList();
-    }
-
-    /**
      * @return one name per supported language: the names given by a user, the translations of a closure provided
      * by the application that has not been renamed
      */
@@ -444,11 +541,6 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
 
     private static CompanyClosureNameFormDto emptyNameForm(SupportedLanguages language) {
         return new CompanyClosureNameFormDto(language.getLocale(), "");
-    }
-
-    private static CompanyClosureListDto toListDto(CompanyClosureEntry entry, Locale locale, LocalDate today, Map<Long, String> vacationTypeLabels) {
-        final String vacationTypeName = entry.vacationTypeIdAt(today).map(vacationTypeLabels::get).orElse(null);
-        return new CompanyClosureListDto(entry.id(), entry.periodAt(today), entry.name(locale), entry.dayLengthAt(today), vacationTypeName, latestFirst(entry.versions()));
     }
 
     private static Map<Locale, String> nameByLocaleOf(CompanyClosureEntry entry) {

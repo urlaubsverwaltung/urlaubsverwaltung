@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Timeline of company closures</title>
+  </head>
+  <body>
+    <!--/* the timeline of the list: the years, the latest first, each with its entries */-->
+    <div th:fragment="timeline(years)" class="company-closure-timeline company-closure-timeline--boxed">
+      <section th:each="year : ${years}" class="company-closure-timeline__year">
+        <h2 class="company-closure-timeline__year-heading">
+          <span class="company-closure-timeline__year-label" th:text="${year.year}">2026</span>
+        </h2>
+        <ol role="list" class="company-closure-timeline__entries">
+          <!--/* th:replace comes before th:each on the same element, the iteration needs an element of its own */-->
+          <th:block th:each="entry : ${year.entries}">
+            <li th:replace="~{companyclosure/company_closure_timeline::entry(entry=${entry}, linked=true)}"></li>
+          </th:block>
+        </ol>
+      </section>
+    </div>
+
+    <!--/* one entry of the timeline but a version of the form, which renders those itself. linked tells whether the
+           names link to the form of their closure */-->
+    <li
+      th:fragment="entry(entry, linked)"
+      class="company-closure-timeline__entry"
+      th:classappend="|company-closure-timeline__entry--${entry.kind}|"
+      th:with="monthDayPattern=#{company-closure.data.monthDay.pattern}"
+    >
+      <!--/* today */-->
+      <th:block th:if="${entry.kind == 'today'}">
+        <span class="company-closure-timeline__date" th:text="${#temporals.format(entry.date, monthDayPattern)}"
+          >15. Dezember</span
+        >
+        <span
+          aria-hidden="true"
+          class="company-closure-timeline__marker company-closure-timeline__marker--today"
+        ></span>
+        <div class="company-closure-timeline__body">
+          <p class="company-closure-timeline__title" th:text="#{company-closure.timeline.today}">Heute</p>
+        </div>
+      </th:block>
+
+      <!--/* the days of a closure, with the color of their absence type as the lists of applications show it */-->
+      <th:block th:if="${entry.kind == 'occurrence'}">
+        <span class="company-closure-timeline__date"
+          ><th:block
+            th:replace="~{companyclosure/company_closure_version_fields::period-text(period=${entry.period})}"
+          ></th:block
+        ></span>
+        <span
+          aria-hidden="true"
+          class="company-closure-timeline__marker"
+          th:data-state="${entry.past} ? 'past' : 'ahead'"
+        ></span>
+        <div
+          class="company-closure-timeline__body company-closure-timeline__occurrence"
+          th:classappend="${entry.past} ? 'company-closure-timeline__occurrence--past'"
+        >
+          <span
+            aria-hidden="true"
+            class="absence-type_color-box company-closure-timeline__bar"
+            th:classappend="${entry.vacationTypeColor == null} ? 'absence-type_color-box--outline company-closure-timeline__bar--without-type' : 'absence-type_color-box--filled'"
+            th:styleappend="${entry.vacationTypeColor != null} ? |--absence-bar-color: var(--absence-color-${entry.vacationTypeColor});|"
+          ></span>
+          <div>
+            <p class="company-closure-timeline__title">
+              <!--/*
+                the pencil tells that the name opens the form, its text tells screen readers the same.
+                data-turbo="false" loads the form as a page, inside the turbo-frame of the list the link would load
+                it into the frame otherwise.
+              */-->
+              <a
+                th:if="${linked}"
+                th:href="@{/web/company-closure/{id}/edit(id=${entry.closureId})}"
+                class="company-closure-timeline__edit"
+                data-turbo="false"
+              >
+                <span th:text="${entry.name}">Heiligabend</span>
+                <svg th:replace="~{icon/pencil::svg(className='company-closure-timeline__edit-icon')}"></svg>
+                <span class="sr-only" th:text="#{action.edit}">Bearbeiten</span>
+              </a>
+              <th:block th:if="${not linked}" th:text="${entry.name}">Heiligabend</th:block>
+              <span th:if="${entry.ongoing}" class="badge" th:text="#{company-closure.timeline.ongoing}"
+                >läuft gerade</span
+              >
+            </p>
+            <p class="company-closure-timeline__detail">
+              <th:block th:text="#{|company-closure.dayLength.${entry.dayLength}|}">ganztägig</th:block> ·
+              <th:block th:text="${entry.vacationTypeLabel} ?: #{company-closure.timeline.withoutDeduction}"
+                >Erholungsurlaub</th:block
+              >
+            </p>
+          </div>
+        </div>
+      </th:block>
+
+      <!--/* the changes of all closures taking effect on one day */-->
+      <th:block th:if="${entry.kind == 'changes'}" th:with="count=${#lists.size(entry.changes)}">
+        <span class="company-closure-timeline__date" th:text="${#temporals.format(entry.date, monthDayPattern)}"
+          >1. Januar</span
+        >
+        <span
+          aria-hidden="true"
+          class="company-closure-timeline__marker company-closure-timeline__marker--change"
+          th:data-state="${entry.past} ? 'past' : 'ahead'"
+        ></span>
+        <div class="company-closure-timeline__body">
+          <p
+            class="company-closure-timeline__title"
+            th:text="${count == 1} ? (${entry.past} ? #{company-closure.timeline.change} : #{company-closure.timeline.change.planned}) : (${entry.past} ? #{company-closure.timeline.changes(${count})} : #{company-closure.timeline.changes.planned(${count})})"
+          >
+            Geplante Änderung
+          </p>
+          <ul role="list" class="company-closure-timeline__changes">
+            <li th:each="change : ${entry.changes}">
+              <a
+                th:if="${linked}"
+                th:href="@{/web/company-closure/{id}/edit(id=${change.closureId})}"
+                th:text="${change.name}"
+                data-turbo="false"
+                >Silvester</a
+              ><th:block th:if="${not linked}" th:text="${change.name}">Silvester</th:block>:
+              <th:block th:replace="~{companyclosure/company_closure_timeline::change-text(${change})}"></th:block>
+            </li>
+          </ul>
+        </div>
+      </th:block>
+    </li>
+
+    <!--/* what a version changes, e.g. "ganztägig statt nachmittags" */-->
+    <th:block th:fragment="change-text(change)">
+      <th:block th:if="${change.kind.name() == 'NEW'}"
+        ><th:block th:text="#{company-closure.timeline.change.new}">neu</th:block>,
+        <th:block
+          th:replace="~{companyclosure/company_closure_version_fields::period-text(period=${change.period})}"
+        ></th:block
+        >, <th:block th:text="#{|company-closure.dayLength.${change.dayLength}|}">ganztägig</th:block>,
+        <th:block th:text="${change.vacationTypeLabel} ?: #{company-closure.timeline.withoutDeduction}"
+          >ohne Urlaubsabzug</th:block
+        ></th:block
+      >
+      <th:block th:if="${change.kind.name() == 'DROPPED'}" th:text="#{company-closure.timeline.change.dropped}"
+        >entfällt</th:block
+      >
+      <th:block th:if="${change.kind.name() == 'CHANGED'}"
+        ><th:block th:if="${change.previousPeriod != null}"
+          ><th:block
+            th:replace="~{companyclosure/company_closure_version_fields::period-text(period=${change.period})}"
+          ></th:block>
+          <th:block th:text="#{company-closure.timeline.change.instead}">statt</th:block>
+          <th:block
+            th:replace="~{companyclosure/company_closure_version_fields::period-text(period=${change.previousPeriod})}"
+          ></th:block></th:block
+        ><th:block th:if="${change.previousDayLength != null}"
+          ><th:block th:if="${change.previousPeriod != null}">, </th:block
+          ><th:block th:text="#{|company-closure.dayLength.${change.dayLength}|}">ganztägig</th:block>
+          <th:block th:text="#{company-closure.timeline.change.instead}">statt</th:block>
+          <th:block th:text="#{|company-closure.dayLength.${change.previousDayLength}|}"
+            >nachmittags</th:block
+          ></th:block
+        ><th:block th:if="${change.typeChanged}"
+          ><th:block th:if="${change.previousPeriod != null or change.previousDayLength != null}">, </th:block
+          ><th:block th:text="${change.vacationTypeLabel} ?: #{company-closure.timeline.withoutDeduction}"
+            >Erholungsurlaub</th:block
+          >
+          <th:block th:text="#{company-closure.timeline.change.instead}">statt</th:block>
+          <th:block th:text="${change.previousVacationTypeLabel} ?: #{company-closure.timeline.withoutDeduction}"
+            >ohne Urlaubsabzug</th:block
+          ></th:block
+        ></th:block
+      >
+    </th:block>
+  </body>
+</html>
