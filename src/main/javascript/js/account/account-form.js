@@ -25,19 +25,14 @@ form.addEventListener("change", function enabledDisableVacationDaysExpireElement
     const override = formData.get("overrideVacationDaysExpire");
     const locally = formData.get("doRemainingVacationDaysExpireLocally");
 
-    if ((override === "true" && locally === "true") || (override !== "true" && isFieldsetGloballyEnabled)) {
-      fieldset.removeAttribute("disabled");
-    } else {
-      fieldset.setAttribute("disabled", "");
-    }
+    fieldset.toggleAttribute(
+      "disabled",
+      !((override === "true" && locally === "true") || (override !== "true" && isFieldsetGloballyEnabled)),
+    );
 
     const radioButtons = document.querySelectorAll("[name='doRemainingVacationDaysExpireLocally']");
     for (const button of radioButtons) {
-      if (override === "true") {
-        button.removeAttribute("disabled");
-      } else {
-        button.setAttribute("disabled", "");
-      }
+      button.toggleAttribute("disabled", override !== "true");
     }
   }
 });

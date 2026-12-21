@@ -97,11 +97,7 @@ function hydrateDatepicker(duetDateElement, options) {
   mutation(duetDateElement.querySelector(".duet-date__input"))
     .attributeChanged(["readonly"])
     .subscribe(function (event) {
-      if (event.target.hasAttribute("readonly")) {
-        duetDateElement.setAttribute("readonly", "");
-      } else {
-        duetDateElement.removeAttribute("readonly");
-      }
+      duetDateElement.toggleAttribute("readonly", event.target.hasAttribute("readonly"));
     });
 
   const monthElement = duetDateElement.querySelector(".duet-date__select--month");

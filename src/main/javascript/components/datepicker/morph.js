@@ -34,6 +34,8 @@ export function morphKeepingDatepickers(currentElement, newElement) {
     // links a validation error to the input actually focused by the user
     const pickerInput = datepicker.querySelector("input.duet-date__input");
     for (const attributeName of ERROR_ATTRIBUTES) {
+      // copies the value, which toggleAttribute cannot
+      // eslint-disable-next-line unicorn/prefer-toggle-attribute
       if (dateInput.hasAttribute(attributeName)) {
         pickerInput?.setAttribute(attributeName, dateInput.getAttribute(attributeName));
       } else {

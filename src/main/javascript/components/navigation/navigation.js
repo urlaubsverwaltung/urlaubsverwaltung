@@ -235,11 +235,7 @@ function setupNavResizeHandle() {
     html.style.setProperty("--nav-width", `${width}px`);
     // flip the layout attribute at the midpoint for live feedback; tooltips are
     // intentionally left untouched here and reconciled once on release
-    if (width < midpoint) {
-      html.setAttribute(NAV_COLLAPSED_ATTR, "");
-    } else {
-      html.removeAttribute(NAV_COLLAPSED_ATTR);
-    }
+    html.toggleAttribute(NAV_COLLAPSED_ATTR, width < midpoint);
   }
 
   handle.addEventListener("pointermove", function (event) {
