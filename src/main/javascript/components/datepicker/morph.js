@@ -23,23 +23,25 @@ export function morphKeepingDatepickers(currentElement, newElement) {
   for (const datepicker of currentElement.querySelectorAll("duet-date-picker[identifier]")) {
     // the picker was created from the input with this id
     const dateInput = newElement.querySelector(`input[id="${CSS.escape(datepicker.getAttribute("identifier"))}"]`);
-    if (dateInput) {
-      // the classes of the server side input say whether the date is selected and whether it has an error
-      const hydrated = datepicker.classList.contains(HYDRATED_CLASS);
-      datepicker.className = dateInput.className;
-      datepicker.classList.toggle(HYDRATED_CLASS, hydrated);
-      // links a validation error to the input actually focused by the user
-      const pickerInput = datepicker.querySelector("input.duet-date__input");
-      for (const attributeName of ERROR_ATTRIBUTES) {
-        if (dateInput.hasAttribute(attributeName)) {
-          pickerInput?.setAttribute(attributeName, dateInput.getAttribute(attributeName));
-        } else {
-          pickerInput?.removeAttribute(attributeName);
-        }
-      }
-      datepickers.push(datepicker);
-      dateInput.remove();
+    if (!dateInput) {
+      continue;
     }
+
+    // the classes of the server side input say whether the date is selected and whether it has an error
+    const hydrated = datepicker.classList.contains(HYDRATED_CLASS);
+    datepicker.className = dateInput.className;
+    datepicker.classList.toggle(HYDRATED_CLASS, hydrated);
+    // links a validation error to the input actually focused by the user
+    const pickerInput = datepicker.querySelector("input.duet-date__input");
+    for (const attributeName of ERROR_ATTRIBUTES) {
+      if (dateInput.hasAttribute(attributeName)) {
+        pickerInput?.setAttribute(attributeName, dateInput.getAttribute(attributeName));
+      } else {
+        pickerInput?.removeAttribute(attributeName);
+      }
+    }
+    datepickers.push(datepicker);
+    dateInput.remove();
   }
 
   Idiomorph.morph(currentElement, newElement, {
