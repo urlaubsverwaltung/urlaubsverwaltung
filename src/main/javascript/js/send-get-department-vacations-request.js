@@ -73,11 +73,7 @@ function createListItemsForVacation(vacation, isNewPerson) {
     vacationItem.innerHTML = `<span class="text-emerald-500 absolute -ml-5" title="${globalThis.uv.i18n["application.status.allowed"]}">${icons.check}</span>`;
   }
 
-  let dateInformation = `${startDate} - ${endDate}`;
-  if (startDate === endDate) {
-    dateInformation = `${startDate}`;
-  }
-  vacationItem.append(dateInformation);
+  vacationItem.append(startDate === endDate ? startDate : `${startDate} - ${endDate}`);
   items.push(vacationItem);
 
   return items;
