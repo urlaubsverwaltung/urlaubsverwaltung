@@ -121,7 +121,7 @@ export const HolidayService = (function () {
 
   const HALVES = { FULL: ["MORNING", "NOON"], MORNING: ["MORNING"], NOON: ["NOON"] };
 
-  const isLoaded = (cacheKey, year) => Boolean(_CACHE[cacheKey]?.[year]);
+  const isLoaded = (cacheKey, year) => Object.hasOwn(_CACHE[cacheKey] ?? {}, year);
 
   // the years of the vacation or sick note whose absences or public holidays are not loaded yet
   function missingYearsOf(absence) {
@@ -589,12 +589,12 @@ export const HolidayService = (function () {
     fetchAndCache: function (endpoint, year, parameters, cacheKey, cacheHandler) {
       _CACHE[cacheKey] ||= {};
 
-      if (_CACHE[cacheKey][year]) {
+      if (Object.hasOwn(_CACHE[cacheKey], year)) {
         return Promise.resolve(_CACHE[cacheKey][year]);
       }
 
       _PENDING[cacheKey] ||= {};
-      if (_PENDING[cacheKey][year]) {
+      if (Object.hasOwn(_PENDING[cacheKey], year)) {
         return _PENDING[cacheKey][year];
       }
 

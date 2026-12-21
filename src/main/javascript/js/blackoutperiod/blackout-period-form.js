@@ -282,7 +282,7 @@ export function initImpact(root, dates) {
   form.addEventListener("change", update);
   document.addEventListener("duetChange", (event) => {
     const name = event.target.getAttribute?.("name");
-    if (!(name in currentDates)) {
+    if (!Object.hasOwn(currentDates, name)) {
       return;
     }
 

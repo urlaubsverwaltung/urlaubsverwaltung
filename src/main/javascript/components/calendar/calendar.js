@@ -886,7 +886,7 @@ const Controller = (function () {
   }
 
   function select(element, select) {
-    if (!element.dataset[DATA.selectable]) {
+    if (!element.dataset.datepickerSelectable) {
       return;
     }
 
