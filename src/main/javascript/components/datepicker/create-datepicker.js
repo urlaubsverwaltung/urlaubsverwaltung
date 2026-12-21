@@ -117,7 +117,8 @@ function hydrateDatepicker(duetDateElement, options) {
     const firstDayOfDatepicker = formatISO(startOfWeek(parseISO(firstDayOfMonth), { weekStartsOn: 1 }), {
       representation: "date",
     });
-    const lastDayOfDatepicker = formatISO(endOfWeek(endOfMonth(parseISO(firstDayOfMonth)), { weekStartsOn: 1 }), {
+    const lastDayOfMonth = endOfMonth(parseISO(firstDayOfMonth));
+    const lastDayOfDatepicker = formatISO(endOfWeek(lastDayOfMonth, { weekStartsOn: 1 }), {
       representation: "date",
     });
 

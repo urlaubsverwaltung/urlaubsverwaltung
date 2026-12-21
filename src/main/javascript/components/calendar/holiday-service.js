@@ -600,10 +600,11 @@ export const HolidayService = (function () {
         return _PENDING[cacheKey][year];
       }
 
-      const firstDayOfYear = formatISO(startOfYear(parse(String(year), "yyyy", new Date())), {
+      const dateOfYear = parse(String(year), "yyyy", new Date());
+      const firstDayOfYear = formatISO(startOfYear(dateOfYear), {
         representation: "date",
       });
-      const lastDayOfYear = formatISO(endOfYear(parse(String(year), "yyyy", new Date())), {
+      const lastDayOfYear = formatISO(endOfYear(dateOfYear), {
         representation: "date",
       });
 
