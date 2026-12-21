@@ -63,10 +63,10 @@ export const HolidayService = (function () {
   }
 
   function cacheAbsences(year) {
-    const absenceCache = (_CACHE["absences"] = _CACHE["absences"] || {});
+    const absenceCache = (_CACHE["absences"] ||= {});
 
     return function (data) {
-      absenceCache[year] = absenceCache[year] || [];
+      absenceCache[year] ||= [];
       barExtents = [];
 
       for (let absence of data.absences) {
@@ -76,10 +76,10 @@ export const HolidayService = (function () {
   }
 
   function cachePublicHoliday(year) {
-    const publicHolidayCache = (_CACHE["publicHoliday"] = _CACHE["publicHoliday"] || {});
+    const publicHolidayCache = (_CACHE["publicHoliday"] ||= {});
 
     return function (data) {
-      publicHolidayCache[year] = publicHolidayCache[year] || [];
+      publicHolidayCache[year] ||= [];
       barExtents = [];
 
       for (let publicHoliday of data.publicHolidays) {
@@ -90,7 +90,7 @@ export const HolidayService = (function () {
 
   // own cache, so a failed request is retried and never hides the public holidays (or the other way round)
   function cacheCompanyClosures(year) {
-    const companyClosureCache = (_CACHE["companyClosure"] = _CACHE["companyClosure"] || {});
+    const companyClosureCache = (_CACHE["companyClosure"] ||= {});
 
     return function (data) {
       companyClosureCache[year] = data.companyClosures;
@@ -99,10 +99,10 @@ export const HolidayService = (function () {
   }
 
   function cacheBlackoutPeriods(year) {
-    const blackoutPeriodCache = (_CACHE["blackoutPeriod"] = _CACHE["blackoutPeriod"] || {});
+    const blackoutPeriodCache = (_CACHE["blackoutPeriod"] ||= {});
 
     return function (data) {
-      blackoutPeriodCache[year] = blackoutPeriodCache[year] || [];
+      blackoutPeriodCache[year] ||= [];
 
       for (let blackoutPeriod of data.blackoutPeriods) {
         blackoutPeriodCache[year].push(blackoutPeriod);
@@ -587,13 +587,13 @@ export const HolidayService = (function () {
     @returns {Promise}
     */
     fetchAndCache: function (endpoint, year, parameters, cacheKey, cacheHandler) {
-      _CACHE[cacheKey] = _CACHE[cacheKey] || {};
+      _CACHE[cacheKey] ||= {};
 
       if (_CACHE[cacheKey][year]) {
         return Promise.resolve(_CACHE[cacheKey][year]);
       }
 
-      _PENDING[cacheKey] = _PENDING[cacheKey] || {};
+      _PENDING[cacheKey] ||= {};
       if (_PENDING[cacheKey][year]) {
         return _PENDING[cacheKey][year];
       }
