@@ -20,9 +20,7 @@ describe("send-get-days-request", function () {
 
   afterEach(function () {
     document.documentElement.removeAttribute("lang");
-    while (document.body.firstChild) {
-      document.body.firstChild.remove();
-    }
+    document.body.replaceChildren();
     fetchMock.removeRoutes();
     fetchMock.clearHistory();
     vi.clearAllMocks();

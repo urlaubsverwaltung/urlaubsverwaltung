@@ -17,7 +17,7 @@ describe("sick-notes-statistics", function () {
   beforeEach(function () {
     vi.resetModules();
 
-    globalThis.localStorage.clear();
+    localStorage.clear();
     globalThis.uv = { userId: "user-1" };
 
     chartInstances = [];
@@ -44,10 +44,10 @@ describe("sick-notes-statistics", function () {
   });
 
   afterEach(function () {
-    document.body.innerHTML = "";
+    document.body.replaceChildren();
     delete globalThis.sicknoteStatistic;
     delete globalThis.uv;
-    globalThis.localStorage.clear();
+    localStorage.clear();
   });
 
   function setSicknoteStatistic(overrides) {
@@ -293,7 +293,7 @@ describe("sick-notes-statistics", function () {
     });
 
     it("restores a line the user hid before the reload", async function () {
-      globalThis.localStorage.setItem(
+      localStorage.setItem(
         "uv:chart-series-visibility:user-1:sicknote-statistics-sick-rate",
         JSON.stringify({ version: new Date("2026-08-05").toISOString(), hiddenIds: ["sick-rate-compare"] }),
       );

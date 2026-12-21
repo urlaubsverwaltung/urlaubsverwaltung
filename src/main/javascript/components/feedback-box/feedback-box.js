@@ -13,7 +13,9 @@ export class UVFeedbackBox extends HTMLDivElement {
     // wait for finished transition or a max value
     // THEN remove the element from DOM.
 
-    /** @type number */
+    /**
+    @type number
+    */
     let duration = 0; // use 0 as fallback
 
     // computedStyleMap may not be supported -> catch and use default
@@ -21,7 +23,9 @@ export class UVFeedbackBox extends HTMLDivElement {
       // custom property name must match the CSS, can be controlled via inline style in HTML
       const unparsedValue = this.computedStyleMap().get("--uv-feedback-transition-duration");
       if (unparsedValue) {
-        /** @type string */
+        /**
+        @type string
+        */
         const a = unparsedValue[0];
         duration = a.endsWith("ms") ? Number.parseInt(a) : Number.parseFloat(a) * 1000;
       }

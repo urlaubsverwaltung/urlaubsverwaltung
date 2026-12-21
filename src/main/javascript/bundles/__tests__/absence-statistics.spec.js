@@ -42,7 +42,7 @@ describe("absence-statistics", function () {
   });
 
   afterEach(function () {
-    document.body.innerHTML = "";
+    document.body.replaceChildren();
     delete globalThis.absenceStatistics;
   });
 

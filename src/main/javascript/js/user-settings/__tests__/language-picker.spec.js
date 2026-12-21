@@ -138,7 +138,7 @@ describe("language-picker", function () {
     });
 
     afterEach(function () {
-      document.body.innerHTML = "";
+      document.body.replaceChildren();
       sessionStorage.clear();
     });
 

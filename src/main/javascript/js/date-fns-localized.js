@@ -6,16 +6,14 @@ const subtag = globalThis.uv.language.slice(3);
 function loadLocale() {
   switch (language) {
     case "de": {
-      if (subtag.startsWith("AT")) {
-        return import("date-fns/locale/de-AT").then(({ deAT }) => setLocale(deAT));
-      }
-      return import("date-fns/locale/de").then(({ de }) => setLocale(de));
+      return subtag.startsWith("AT")
+        ? import("date-fns/locale/de-AT").then(({ deAT }) => setLocale(deAT))
+        : import("date-fns/locale/de").then(({ de }) => setLocale(de));
     }
     case "en": {
-      if (subtag.startsWith("GB")) {
-        return import("date-fns/locale/en-GB").then(({ enGB }) => setLocale(enGB));
-      }
-      return Promise.resolve();
+      return subtag.startsWith("GB")
+        ? import("date-fns/locale/en-GB").then(({ enGB }) => setLocale(enGB))
+        : Promise.resolve();
     }
     case "el": {
       return import("date-fns/locale/el").then(({ el }) => setLocale(el));

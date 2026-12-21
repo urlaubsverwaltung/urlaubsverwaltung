@@ -2,8 +2,8 @@ import { Calendar } from "./calendar";
 import { HolidayService } from "./holiday-service";
 
 /**
- * @export
- */
+@export
+*/
 globalThis.Urlaubsverwaltung = {
   Calendar: Calendar,
   HolidayService: HolidayService,

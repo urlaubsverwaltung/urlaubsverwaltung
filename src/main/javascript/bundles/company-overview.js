@@ -51,10 +51,12 @@ frame?.addEventListener("turbo:before-frame-render", (event) => {
 
             return false;
           }
-          if (oldNode.matches?.("[data-animate-number]")) {
-            pendingNumbers.push([oldNode, oldNode.textContent, newNode.textContent]);
-            return false;
+          if (!oldNode.matches?.("[data-animate-number]")) {
+            return;
           }
+
+          pendingNumbers.push([oldNode, oldNode.textContent, newNode.textContent]);
+          return false;
         },
       },
     });
@@ -72,12 +74,12 @@ frame?.addEventListener("turbo:before-frame-render", (event) => {
 });
 
 /**
- *
- * @param {HTMLElement} element
- * @param {string} oldValue
- * @param {string} toValue
- * @param {number} [duration]
- */
+
+@param {HTMLElement} element
+@param {string} oldValue
+@param {string} toValue
+@param {number} [duration]
+*/
 function animateNumber(element, oldValue, toValue, duration = 300) {
   const from = parseLocaleNumber(oldValue);
   const to = parseLocaleNumber(toValue);

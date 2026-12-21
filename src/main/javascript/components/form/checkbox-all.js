@@ -14,16 +14,18 @@ export class CheckboxAll extends HTMLInputElement {
         if (this === event.target) {
           const checkboxes = [...form.querySelectorAll("input[type='checkbox']")];
           for (let checkbox of checkboxes) {
-            if (checkbox !== this && checkbox.getAttribute("id") !== ignore) {
-              checkbox.checked = event.target.checked;
-              checkbox.dispatchEvent(new Event("change", { bubbles: true }));
+            if (checkbox === this || checkbox.getAttribute("id") === ignore) {
+              continue;
             }
+
+            checkbox.checked = event.target.checked;
+            checkbox.dispatchEvent(new Event("change", { bubbles: true }));
           }
         } else {
           if (event.target.checked) {
             const checkboxes = [...form.querySelectorAll("input[type='checkbox']")];
-            const allChecked = checkboxes.every((checkbox) => checkbox === this || checkbox.checked);
-            if (allChecked) {
+            const isAllChecked = checkboxes.every((checkbox) => checkbox === this || checkbox.checked);
+            if (isAllChecked) {
               this.checked = true;
             }
           } else {

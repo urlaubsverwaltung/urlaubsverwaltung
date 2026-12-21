@@ -57,7 +57,7 @@ onTurboBeforeRenderRestore(function (event) {
     // the cached turbo snapshot does not contain the "previous" value but the already changed one.
     // (form submit and rendering happens on submit-click AFTER selecting a date. snapshot is created on form submit.)
     const name = duetDatePicker.getAttribute("name");
-    const value = new URLSearchParams(globalThis.location.search).get(name) ?? initialValues.get(name) ?? "";
+    const value = new URLSearchParams(location.search).get(name) ?? initialValues.get(name) ?? "";
     duetDatePicker.setAttribute("value", value);
 
     waitForDatePickerHydration(duetDatePicker).then(() => {

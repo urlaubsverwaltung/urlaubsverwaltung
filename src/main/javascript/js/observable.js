@@ -1,13 +1,13 @@
 /**
- * @typedef {{ value: *, subscribe: (callback) => () => void }} observable
- */
+@typedef {{ value: *, subscribe: (callback) => () => void }} observable
+*/
 
 /**
- * Creates an observable container object.
- *
- * @param {*} initial
- * @return {observable}
- */
+Creates an observable container object.
+
+@param {*} initial
+@return {observable}
+*/
 export function observable(initial) {
   let value = initial;
   let subscriptions = [];

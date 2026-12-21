@@ -6,7 +6,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   const { personId, webPrefix, apiPrefix, canApplyForLeave, allowHalfDays, i18n: i18nMessages } = globalThis.uv;
 
   const i18n = (key) => i18nMessages?.[key] ?? `/i18n:${key}/`;
-  const getUrlParameter = (name) => new URL(globalThis.location).searchParams.get(name);
+  const getUrlParameter = (name) => new URL(location).searchParams.get(name);
 
   const initCalendar = async () => {
     const yearParameter = getUrlParameter("year");

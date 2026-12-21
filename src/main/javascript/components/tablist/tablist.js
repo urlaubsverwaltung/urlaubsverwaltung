@@ -12,7 +12,9 @@
  */
 
 document.addEventListener("click", function (event) {
-  /** @type Element  */
+  /**
+  @type Element
+  */
   const target = event.target;
   const tabList = target.closest("[role=tablist]");
   if (tabList) {
@@ -40,17 +42,17 @@ document.addEventListener("click", function (event) {
 });
 
 /**
- * @param {HTMLElement} tabList
- * @return {HTMLElement[]}
- */
+@param {HTMLElement} tabList
+@return {HTMLElement[]}
+*/
 function getTabs(tabList) {
   return [...tabList.querySelectorAll("[role=tab]")];
 }
 
 /**
- * @param {HTMLElement} tabList
- * @return {HTMLElement[]}
- */
+@param {HTMLElement} tabList
+@return {HTMLElement[]}
+*/
 function getTabPanels(tabList) {
   return [...tabList.querySelectorAll("[role=tab]")]
     .map((tab) => tab.getAttribute("aria-controls"))

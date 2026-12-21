@@ -73,10 +73,12 @@ class ColorPicker extends HTMLDivElement {
       // focusable/reachable by assistive tech, so mark it inert - role="option" isn't allowed
       // to have focusable content
       optionInput.inert = true;
-      if (optionInput.checked) {
-        selectedId = id;
-        this.#focusedElementIndex = index;
+      if (!optionInput.checked) {
+        continue;
       }
+
+      selectedId = id;
+      this.#focusedElementIndex = index;
     }
     this.#dialog.setAttribute("role", "listbox");
     if (selectedId) {
@@ -129,49 +131,55 @@ class ColorPicker extends HTMLDivElement {
     };
 
     const handleKeyDown = (event) => {
-      if (document.activeElement === this) {
-        // toggle dialog with keyboard
-        // closing it with 'Escape' is handled globally
-        if (event.key === "Enter") {
-          if (this.#open) {
-            // update selected color
-            for (let index = 0; index < this.#colorOptions.length; index++) {
-              const colorOption = this.#colorOptions[index];
-              const colorInput = colorOption.querySelector("input");
-              const selected = index === this.#focusedElementIndex;
-              colorInput.checked = selected;
-              if (selected) {
-                this.#value = colorInput.value;
-                this.#renderSelectedColor();
-              }
-            }
-            // close dialog
-            delete this.dataset.open;
-          } else {
-            this.dataset.open = "";
-          }
-        }
+      if (document.activeElement !== this) {
+        return;
+      }
 
-        if (event.key === "ArrowDown" || event.key === "ArrowUp") {
-          event.preventDefault();
-          if (this.#open) {
-            // enable keyboard navigation through color options
-            // only when dialog has been opened before
-            if (event.key === "ArrowDown") {
-              if (this.#focusedElementIndex < this.#colorOptions.length - 1) {
-                this.#focusedElementIndex++;
-                this.#renderFocusedElement();
-              }
-            } else if (event.key === "ArrowUp" && this.#focusedElementIndex > 0) {
-              this.#focusedElementIndex--;
-              this.#renderFocusedElement();
+      // toggle dialog with keyboard
+      // closing it with 'Escape' is handled globally
+      if (event.key === "Enter") {
+        if (this.#open) {
+          // update selected color
+          for (let index = 0; index < this.#colorOptions.length; index++) {
+            const colorOption = this.#colorOptions[index];
+            const colorInput = colorOption.querySelector("input");
+            const isSelected = index === this.#focusedElementIndex;
+            colorInput.checked = isSelected;
+            if (!isSelected) {
+              continue;
             }
-          } else {
-            // open dialog with arrow keys
-            this.dataset.open = "";
+
+            this.#value = colorInput.value;
+            this.#renderSelectedColor();
+          }
+          // close dialog
+          delete this.dataset.open;
+        } else {
+          this.dataset.open = "";
+        }
+      }
+
+      if (!(event.key === "ArrowDown" || event.key === "ArrowUp")) {
+        return;
+      }
+
+      event.preventDefault();
+      if (this.#open) {
+        // enable keyboard navigation through color options
+        // only when dialog has been opened before
+        if (event.key === "ArrowDown") {
+          if (this.#focusedElementIndex < this.#colorOptions.length - 1) {
+            this.#focusedElementIndex++;
             this.#renderFocusedElement();
           }
+        } else if (event.key === "ArrowUp" && this.#focusedElementIndex > 0) {
+          this.#focusedElementIndex--;
+          this.#renderFocusedElement();
         }
+      } else {
+        // open dialog with arrow keys
+        this.dataset.open = "";
+        this.#renderFocusedElement();
       }
     };
 
@@ -218,8 +226,8 @@ class ColorPicker extends HTMLDivElement {
   #renderSelectedColor() {
     for (let index = 0; index < this.#colorOptions.length; index++) {
       const colorOption = this.#colorOptions[index];
-      const selected = colorOption.querySelector("input").value === this.#value;
-      if (selected) {
+      const isSelected = colorOption.querySelector("input").value === this.#value;
+      if (isSelected) {
         this.#dialog.setAttribute("aria-activedescendant", colorOption.getAttribute("id"));
         break;
       }

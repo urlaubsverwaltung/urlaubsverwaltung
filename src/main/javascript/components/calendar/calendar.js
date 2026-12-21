@@ -99,7 +99,7 @@ function formatPeriodDay(date) {
 
 function parseISO(dateStringValue) {
   // date-fns v2.x returned Date(NaN) previously. so just keep using this for falsy argument...
-  return dateStringValue ? dateFnsParseISO(dateStringValue) : new Date(Number.NaN);
+  return dateStringValue ? dateFnsParseISO(dateStringValue) : new Date(NaN);
 }
 
 const Assertion = (function () {
@@ -111,7 +111,9 @@ const Assertion = (function () {
       return isWeekend(date);
     },
     isPast: function (date) {
-      /* NOTE: Today is not in the past! */
+      /*
+      NOTE: Today is not in the past!
+      */
       return !isToday(date) && isPast(date);
     },
   };
@@ -393,10 +395,9 @@ const View = (function () {
         // when first of month is sunday -> col_start == 7 otherwise the day value. monday is the first column
         const gridColumnStart = date.getDate() === 1 ? (day === 0 ? 7 : day) : 0;
         return `grid-column-start: ${gridColumnStart};`;
-      } else {
-        // every other day just follows the flow
-        return ``;
       }
+      // every other day just follows the flow
+      return ``;
     }
 
     const blackoutPeriodDescription = holidayService.getBlackoutPeriodDescription(date);
@@ -589,17 +590,21 @@ const View = (function () {
   function withoutTooltip(dayElement) {
     hideTooltip();
     const text = dayElement.dataset.title ?? dayElement.getAttribute("title");
-    if (text) {
-      disposeTooltip(dayElement);
-      dayWithoutTooltip = { element: dayElement, text };
+    if (!text) {
+      return;
     }
+
+    disposeTooltip(dayElement);
+    dayWithoutTooltip = { element: dayElement, text };
   }
 
   function restoreTooltip() {
-    if (dayWithoutTooltip) {
-      prepareTooltip(dayWithoutTooltip.element, { text: dayWithoutTooltip.text });
-      dayWithoutTooltip = undefined;
+    if (!dayWithoutTooltip) {
+      return;
     }
+
+    prepareTooltip(dayWithoutTooltip.element, { text: dayWithoutTooltip.text });
+    dayWithoutTooltip = undefined;
   }
 
   const View = {
@@ -732,14 +737,16 @@ const Controller = (function () {
 
       const start = selectionFrom();
       const end = selectionTo();
-      if (!isValidDate(start) || !isValidDate(end) || !isWithinInterval(dateThis, { start, end })) {
-        clearSelection();
-
-        view.getRootElement().dataset[DATA.selected] = dateThis;
-
-        selectionFrom(dateThis);
-        selectionTo(dateThis);
+      if (isValidDate(start) && isValidDate(end) && isWithinInterval(dateThis, { start, end })) {
+        return;
       }
+
+      clearSelection();
+
+      view.getRootElement().dataset[DATA.selected] = dateThis;
+
+      selectionFrom(dateThis);
+      selectionTo(dateThis);
     },
 
     mouseup: function () {
@@ -825,7 +832,7 @@ const Controller = (function () {
   // the browser back button restores the shown months instead of the ones around today
   function rememberShownMonths(firstMonth) {
     // in the url, not in history.state: turbo replaces the whole history.state on page load
-    const url = new URL(globalThis.location);
+    const url = new URL(location);
     // the reference date is the fifth of the shown months, see renderCalendar
     url.searchParams.set("calendarMonth", format(addMonths(firstMonth, 4), "yyyy-MM"));
     history.replaceState(history.state, "", url);
@@ -869,11 +876,11 @@ const Controller = (function () {
     const endIsValid = isValidDate(end);
 
     for (let dayElement of document.querySelectorAll(`.${CSS.day}`)) {
-      if (!startIsValid || !endIsValid) {
-        select(dayElement, false);
-      } else {
+      if (startIsValid && endIsValid) {
         const date = parseISO(dayElement.dataset[DATA.date]);
         select(dayElement, isWithinInterval(date, { start, end }));
+      } else {
+        select(dayElement, false);
       }
     }
   }

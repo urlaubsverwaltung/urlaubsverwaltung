@@ -62,14 +62,14 @@ function formatIsoDate(isoDate) {
 }
 
 /**
- * Shows the selection of a scope (`data-blackout-scope-selection="<scope>"`) only while the radio
- * `data-blackout-scope="<scope>"` with value "false" ("selected …" instead of "all") is chosen.
- * The selection inside is kept while it is hidden, so choosing "selected …" again restores it.
- */
+Shows the selection of a scope (`data-blackout-scope-selection="<scope>"`) only while the radio
+`data-blackout-scope="<scope>"` with value "false" ("selected …" instead of "all") is chosen.
+The selection inside is kept while it is hidden, so choosing "selected …" again restores it.
+*/
 export function initScopeSelections(root) {
   for (const selection of root.querySelectorAll("[data-blackout-scope-selection]")) {
     const scope = selection.dataset.blackoutScopeSelection;
-    for (const radio of root.querySelectorAll(`[data-blackout-scope='${scope}']`)) {
+    for (const radio of root.querySelectorAll(`[data-blackout-scope='${CSS.escape(scope)}']`)) {
       radio.addEventListener("change", () => {
         selection.hidden = radio.value === "true";
       });
@@ -78,8 +78,8 @@ export function initScopeSelections(root) {
 }
 
 /**
- * The department selection: chips of the selected departments, a search and buttons to select all or none.
- */
+The department selection: chips of the selected departments, a search and buttons to select all or none.
+*/
 export function initDepartmentPicker(root) {
   const picker = root.querySelector("[data-blackout-departments]");
   if (!picker) {
@@ -145,12 +145,12 @@ export function initDepartmentPicker(root) {
 }
 
 /**
- * Describes who cannot request which vacation types in which period and lists the affected persons,
- * updated with every change of the form.
- *
- * @param root element containing the form
- * @param dates initial ISO dates `{ startDate, endDate }`, updated by the `duetChange` events of the datepickers
- */
+Describes who cannot request which vacation types in which period and lists the affected persons,
+updated with every change of the form.
+
+@param root element containing the form
+@param dates initial ISO dates `{ startDate, endDate }`, updated by the `duetChange` events of the datepickers
+*/
 export function initImpact(root, dates) {
   const impact = root.querySelector("[data-blackout-impact]");
   if (!impact) {
@@ -166,10 +166,12 @@ export function initImpact(root, dates) {
   const personRows = [...impact.querySelectorAll("[data-blackout-person]")];
   const conflictsFrame = impact.querySelector("[data-blackout-conflicts-frame]");
   const currentDates = { ...dates };
-  let expanded = false;
+  let isExpanded = false;
 
-  const checkedValue = (name) => form.querySelector(`input[name='${name}']:checked`)?.value;
-  const checkedBoxes = (name) => [...form.querySelectorAll(`input[type='checkbox'][name='${name}']:checked`)];
+  const checkedValue = (name) => form.querySelector(`input[name='${CSS.escape(name)}']:checked`)?.value;
+  const checkedBoxes = (name) => [
+    ...form.querySelectorAll(`input[type='checkbox'][name='${CSS.escape(name)}']:checked`),
+  ];
 
   const period = () => {
     const start = formatIsoDate(currentDates.startDate);
@@ -215,12 +217,12 @@ export function initImpact(root, dates) {
       loadConflicts();
     }
 
-    const companyWide = checkedValue("companyWide") !== "false";
-    const allVacationTypes = checkedValue("allVacationTypes") !== "false";
+    const isCompanyWide = checkedValue("companyWide") !== "false";
+    const isAllVacationTypes = checkedValue("allVacationTypes") !== "false";
     const departments = checkedBoxes("departmentIds");
     const vacationTypes = checkedBoxes("vacationTypeIds");
 
-    if ((!companyWide && departments.length === 0) || (!allVacationTypes && vacationTypes.length === 0)) {
+    if ((!isCompanyWide && departments.length === 0) || (!isAllVacationTypes && vacationTypes.length === 0)) {
       showOnlyText("blackoutperiod.impact.incomplete");
       return;
     }
@@ -229,7 +231,7 @@ export function initImpact(root, dates) {
     const departmentIds = new Set(departments.map((checkbox) => checkbox.value));
     const affected = personRows.filter(
       // thymeleaf omits the attribute of a person without departments
-      (row) => companyWide || (row.dataset.departmentIds ?? "").split(" ").some((id) => departmentIds.has(id)),
+      (row) => isCompanyWide || (row.dataset.departmentIds ?? "").split(" ").some((id) => departmentIds.has(id)),
     );
     if (affected.length === 0) {
       showOnlyText("blackoutperiod.impact.nobody");
@@ -240,12 +242,12 @@ export function initImpact(root, dates) {
       row.hidden = true;
     }
     for (const [index, row] of affected.entries()) {
-      row.hidden = !expanded && index >= PERSONS_SHOWN_COLLAPSED;
+      row.hidden = !isExpanded && index >= PERSONS_SHOWN_COLLAPSED;
     }
     personsHeading.textContent = message("blackoutperiod.impact.persons.heading", affected.length);
     personsToggle.parentElement.hidden = affected.length <= PERSONS_SHOWN_COLLAPSED;
-    personsToggle.setAttribute("aria-expanded", String(expanded));
-    personsToggle.textContent = expanded
+    personsToggle.setAttribute("aria-expanded", String(isExpanded));
+    personsToggle.textContent = isExpanded
       ? text("blackoutperiod.impact.persons.less")
       : message("blackoutperiod.impact.persons.more", affected.length - PERSONS_SHOWN_COLLAPSED);
 
@@ -253,14 +255,14 @@ export function initImpact(root, dates) {
       affected.length === 1 ? "blackoutperiod.impact.persons.one" : "blackoutperiod.impact.persons.other",
       affected.length,
     );
-    const who = companyWide
+    const who = isCompanyWide
       ? message("blackoutperiod.impact.who.companyWide", persons)
       : message(
           "blackoutperiod.impact.who.departments",
           persons,
           joinWithAnd(departments.map((checkbox) => checkbox.dataset.label)),
         );
-    const what = allVacationTypes
+    const what = isAllVacationTypes
       ? text("blackoutperiod.impact.vacationTypes.all")
       : joinWithAnd(
           vacationTypes.map((checkbox) => message("blackoutperiod.impact.vacationType", checkbox.dataset.label)),
@@ -280,13 +282,15 @@ export function initImpact(root, dates) {
   form.addEventListener("change", update);
   document.addEventListener("duetChange", (event) => {
     const name = event.target.getAttribute?.("name");
-    if (name in currentDates) {
-      currentDates[name] = event.detail.value;
-      update();
+    if (!(name in currentDates)) {
+      return;
     }
+
+    currentDates[name] = event.detail.value;
+    update();
   });
   personsToggle.addEventListener("click", () => {
-    expanded = !expanded;
+    isExpanded = !isExpanded;
     update();
   });
   update();

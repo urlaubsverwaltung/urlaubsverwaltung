@@ -7,28 +7,34 @@ export class PersonSearch extends HTMLElement {
   #cleanup = () => {};
   #popoverVisible = false;
 
-  /** @type HTMLInputElement */
+  /**
+  @type HTMLInputElement
+  */
   get #searchInput() {
     return this.querySelector("input[type=search]");
   }
 
-  /** @type HTMLButtonElement */
+  /**
+  @type HTMLButtonElement
+  */
   get #submitButton() {
     return this.querySelector("[type=submit]");
   }
 
-  /** @type HTMLElement */
+  /**
+  @type HTMLElement
+  */
   get #statusRegion() {
     return this.querySelector("[data-person-search-status]");
   }
 
   connectedCallback() {
-    let loading = false;
+    let isLoading = false;
 
     this.addEventListener("submit", () => {
-      loading = true;
+      isLoading = true;
       setTimeout(() => {
-        if (loading) {
+        if (isLoading) {
           this.#submitButton.classList.add("button--loading");
         }
       }, 100);
@@ -44,39 +50,42 @@ export class PersonSearch extends HTMLElement {
     // show popover on initial submit.
     // subsequent renders can be ignored since content is updated, not the popover itself.
     const handleFrameRender = (event) => {
-      loading = false;
+      isLoading = false;
       this.#submitButton.classList.remove("button--loading");
-      if (event.target.matches("[id=frame-persons-suggestions]")) {
-        if (!this.#popoverVisible) {
-          this.#showSuggestionsPopover();
-        }
-        this.#announceResultCount();
+      if (!event.target.matches("[id=frame-persons-suggestions]")) {
+        return;
       }
+
+      if (!this.#popoverVisible) {
+        this.#showSuggestionsPopover();
+      }
+      this.#announceResultCount();
     };
 
     // suggestion popover should not be closed
     // when a suggestion link is supposed to be clicked
-    let pointerdownSuggestionLink = false;
+    let isPointerdownSuggestionLink = false;
 
     /**
-     *
-     * @param {PointerEvent} event
-     */
+    @param {PointerEvent} event
+    */
     const handleGlobalPointerdown = (event) => {
-      /** @type HTMLElement */
+      /**
+      @type HTMLElement
+      */
       const target = event.target;
-      pointerdownSuggestionLink = Boolean(target.closest("a") && this.contains(target));
+      isPointerdownSuggestionLink = Boolean(target.closest("a") && this.contains(target));
     };
 
     const handleGlobalPointerup = () => {
-      pointerdownSuggestionLink = false;
+      isPointerdownSuggestionLink = false;
     };
 
     /**
-     * @param {FocusEvent} event
-     */
+    @param {FocusEvent} event
+    */
     const handleThisFocusout = (event) => {
-      if (!pointerdownSuggestionLink && !this.contains(event.relatedTarget)) {
+      if (!isPointerdownSuggestionLink && !this.contains(event.relatedTarget)) {
         this.#hideSuggestionsPopover();
       }
     };
@@ -144,14 +153,18 @@ export class PersonSearch extends HTMLElement {
   }
 
   #showSuggestionsPopover() {
-    /** @type HTMLDialogElement */
+    /**
+    @type HTMLDialogElement
+    */
     const popover = this.querySelector("[popover]");
     popover.showPopover();
     this.#popoverVisible = true;
   }
 
   #hideSuggestionsPopover() {
-    /** @type HTMLDialogElement */
+    /**
+    @type HTMLDialogElement
+    */
     const popover = this.querySelector("[popover]");
     popover.hidePopover();
     this.#popoverVisible = false;

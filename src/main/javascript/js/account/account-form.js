@@ -13,7 +13,7 @@ createDatepicker("#expiryDate", { urlPrefix, getPersonId });
 
 const form = document.querySelector("#holiday-account-settings-form");
 const fieldset = document.querySelector("#remaining-vacation-days-expire-fieldset");
-const fieldsetGloballyEnabled = fieldset.dataset.globallyEnabled === "true";
+const isFieldsetGloballyEnabled = fieldset.dataset.globallyEnabled === "true";
 
 form.addEventListener("change", function enabledDisableVacationDaysExpireElements(event) {
   const { target } = event;
@@ -25,7 +25,7 @@ form.addEventListener("change", function enabledDisableVacationDaysExpireElement
     const override = formData.get("overrideVacationDaysExpire");
     const locally = formData.get("doRemainingVacationDaysExpireLocally");
 
-    if ((override === "true" && locally === "true") || (override !== "true" && fieldsetGloballyEnabled)) {
+    if ((override === "true" && locally === "true") || (override !== "true" && isFieldsetGloballyEnabled)) {
       fieldset.removeAttribute("disabled");
     } else {
       fieldset.setAttribute("disabled", "");

@@ -20,7 +20,7 @@ describe("info-banner", function () {
   });
 
   it("injects a height of 0 when there is no #info-banner element", async function () {
-    document.body.innerHTML = ``;
+    document.body.replaceChildren();
 
     await import("../info-banner");
 

@@ -11,7 +11,7 @@ describe("company-closure-form", () => {
   });
 
   afterEach(() => {
-    document.body.innerHTML = "";
+    document.body.replaceChildren();
   });
 
   it("loads the impact with the date of the duetChange event, as the hidden input still holds the old one", async () => {

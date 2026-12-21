@@ -23,11 +23,11 @@ function offerHalfDaysForSingleDay(period) {
   const [startDay, startMonth, endDay, endMonth] = [...period.querySelectorAll("input")].map((input) =>
     Number(input.value.trim()),
   );
-  const severalDays = endDay > 0 && endMonth > 0 && (startDay !== endDay || startMonth !== endMonth);
+  const isSeveralDays = endDay > 0 && endMonth > 0 && (startDay !== endDay || startMonth !== endMonth);
   for (const halfDay of dayLengths.querySelectorAll("[data-half-day]")) {
-    halfDay.hidden = severalDays;
+    halfDay.hidden = isSeveralDays;
     const radio = halfDay.querySelector("input");
-    if (severalDays && radio.checked) {
+    if (isSeveralDays && radio.checked) {
       dayLengths.querySelector('input[value="FULL"]').checked = true;
     }
   }
@@ -88,6 +88,6 @@ document.addEventListener(
       frame.setAttribute("src", frame.dataset.src);
     }
   },
-  true,
+  { capture: true },
 );
 loadImpact();

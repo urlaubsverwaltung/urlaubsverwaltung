@@ -4,7 +4,7 @@ import eslintPluginUnicorn from "eslint-plugin-unicorn";
 
 export default [
   pluginJs.configs.recommended,
-  eslintPluginUnicorn.configs["flat/recommended"],
+  eslintPluginUnicorn.configs.recommended,
   {
     languageOptions: {
       globals: {
@@ -34,6 +34,26 @@ export default [
         },
       ],
 
+      // public methods (e.g. custom element lifecycle callbacks) before private helpers
+      "unicorn/consistent-class-member-order": [
+        "error",
+        {
+          order: [
+            "static-field",
+            "static-block",
+            "static-method",
+            "private-field",
+            "public-field",
+            "constructor",
+            "public-method",
+            "private-method",
+          ],
+        },
+      ],
+      // module-level state in single-instance browser scripts is intended
+      "unicorn/no-top-level-assignment-in-function": "off",
+      // getHTML() is not supported by jsdom and setHTML() is not baseline yet
+      "unicorn/prefer-dom-node-html-methods": "off",
       "unicorn/no-fn-reference-in-iterator": "off",
       "unicorn/prefer-reflect-apply": "off",
       /* our webpack build cannot handle top-level-await atm */

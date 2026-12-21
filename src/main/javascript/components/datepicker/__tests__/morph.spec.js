@@ -8,9 +8,9 @@ describe("morph", () => {
   });
 
   /**
-   * The DOM after `createDatepicker` has replaced the server side `input[type=date]`: the id of that input
-   * now lives on the inner input of the datepicker, the name on a hidden input of it.
-   */
+  The DOM after `createDatepicker` has replaced the server side `input[type=date]`: the id of that input
+  now lives on the inner input of the datepicker, the name on a hidden input of it.
+  */
   function hydratedPage() {
     document.body.innerHTML = `
       <form>
@@ -36,8 +36,8 @@ describe("morph", () => {
   }
 
   /**
-   * The page as the server renders it, with a plain `input[type=date]` instead of the datepicker.
-   */
+  The page as the server renders it, with a plain `input[type=date]` instead of the datepicker.
+  */
   function serverSidePage({ inputClass = "sicknote-extend-button", feedback = "no preview yet" } = {}) {
     const body = document.createElement("body");
     body.innerHTML = `

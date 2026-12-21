@@ -1,6 +1,6 @@
 /**
- * @param {HTMLTableElement} table
- */
+@param {HTMLTableElement} table
+*/
 function initTableSortable(table) {
   for (let th of table.querySelectorAll("th[data-sortable]")) {
     const container = document.createElement("div");
@@ -29,17 +29,17 @@ function initTableSortable(table) {
         return [tr, getSortValue(cell, sortType)];
       });
 
-      const sorted = Boolean(th.dataset.sorted === "true");
-      const nextDirection = sorted ? (th.dataset.sortDirection === "asc" ? "desc" : "asc") : "asc";
+      const isSorted = th.dataset.sorted === "true";
+      const nextDirection = isSorted && th.dataset.sortDirection === "asc" ? "desc" : "asc";
 
       if (currentSortedColumn === index) {
         rows.reverse();
       } else {
-        const desc = nextDirection === "desc";
+        const isDesc = nextDirection === "desc";
         rows.sort((a, b) => {
           let valueA = a[1];
           let valueB = b[1];
-          return desc ? comparator(valueB, valueA) : comparator(valueA, valueB);
+          return isDesc ? comparator(valueB, valueA) : comparator(valueA, valueB);
         });
       }
 
@@ -59,13 +59,13 @@ function initTableSortable(table) {
 }
 
 /**
- * @typedef {'date'|'numeric'|'string'} SortType
- */
+@typedef {'date'|'numeric'|'string'} SortType
+*/
 
 /**
- * @param {SortType} sortType
- * @returns {(a: any, b: any) => number}
- */
+@param {SortType} sortType
+@returns {(a: any, b: any) => number}
+*/
 function getComparator(sortType) {
   if (sortType === "numeric") {
     return new Intl.Collator(undefined, { numeric: true, sensitivity: "base" }).compare;
@@ -77,10 +77,10 @@ function getComparator(sortType) {
 }
 
 /**
- * @param {HTMLTableCellElement} cell
- * @param {SortType} sortType
- * @return {number|string|Date}
- */
+@param {HTMLTableCellElement} cell
+@param {SortType} sortType
+@return {number|string|Date}
+*/
 function getSortValue(cell, sortType) {
   if (!("sortValue" in cell.dataset)) {
     let sortValue = cell.textContent?.trim() ?? "";

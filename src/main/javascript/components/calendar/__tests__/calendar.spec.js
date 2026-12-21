@@ -8,7 +8,7 @@ describe("calendar", () => {
   // mocking Date with overridden instanceof operator o_O phew°°°
   // required since datefn verifies with foo instanceof Date
   function mockDate(isoDate) {
-    /* eslint-disable unicorn/prevent-abbreviations */
+    /* eslint-disable unicorn/name-replacements */
 
     globalThis.Date = class extends RealDate {
       static [Symbol.hasInstance](instance) {
@@ -142,7 +142,7 @@ describe("calendar", () => {
     }
 
     function clickDay(date) {
-      const day = document.querySelector(`.datepicker-day[data-datepicker-date="${date}"]`);
+      const day = document.querySelector(`.datepicker-day[data-datepicker-date="${CSS.escape(date)}"]`);
       day.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       day.click();
     }
@@ -234,7 +234,7 @@ describe("calendar", () => {
 
       renderCalendar(holidayService, { canApplyForLeave, allowHalfDays });
 
-      const day = document.querySelector(`.datepicker-day[data-datepicker-date="${date}"]`);
+      const day = document.querySelector(`.datepicker-day[data-datepicker-date="${CSS.escape(date)}"]`);
       day.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
       day.click();
 
@@ -559,7 +559,9 @@ describe("calendar", () => {
         await clickDayWithAbsences(date, weekends);
 
         for (const [rowDate, top] of Object.entries(rowTops)) {
-          document.querySelector(`.datepicker-day[data-datepicker-date="${rowDate}"]`).getBoundingClientRect = () => ({
+          document.querySelector(
+            `.datepicker-day[data-datepicker-date="${CSS.escape(rowDate)}"]`,
+          ).getBoundingClientRect = () => ({
             top,
             left: 0,
           });
@@ -575,7 +577,7 @@ describe("calendar", () => {
 
       // the popover is light dismissed between pointerdown and click, it opens at the clicked day again
       function clickDay(date, { popoverLeftAfter }) {
-        const day = document.querySelector(`.datepicker-day[data-datepicker-date="${date}"]`);
+        const day = document.querySelector(`.datepicker-day[data-datepicker-date="${CSS.escape(date)}"]`);
         day.dispatchEvent(new Event("pointerdown", { bubbles: true }));
         popoverLeft = popoverLeftAfter;
         day.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
@@ -633,7 +635,7 @@ describe("calendar", () => {
       };
 
       function clickDay(date) {
-        const day = document.querySelector(`.datepicker-day[data-datepicker-date="${date}"]`);
+        const day = document.querySelector(`.datepicker-day[data-datepicker-date="${CSS.escape(date)}"]`);
         day.dispatchEvent(new MouseEvent("mousedown", { bubbles: true, button: 0 }));
         day.click();
         return day;
@@ -727,7 +729,7 @@ describe("calendar", () => {
 
     renderCalendar(holidayService);
 
-    const title = (date) => document.querySelector(`.datepicker-day[data-datepicker-date="${date}"]`).title;
+    const title = (date) => document.querySelector(`.datepicker-day[data-datepicker-date="${CSS.escape(date)}"]`).title;
     expect(title("2017-12-15")).toBe("<img src=x>, i18n:MORNING, i18n:WAITING; i18n:sicknote.title, i18n:NOON");
     expect(title("2017-12-18")).toBe("Erholungsurlaub; Christmas");
     expect(title("2017-12-19")).toBe("");
@@ -898,7 +900,7 @@ describe("calendar", () => {
 
       document.querySelector(buttonSelector).click();
 
-      await vi.waitFor(() => expect(new URL(globalThis.location).searchParams.get("calendarMonth")).toEqual(expected));
+      await vi.waitFor(() => expect(new URL(location).searchParams.get("calendarMonth")).toEqual(expected));
     });
   });
 
@@ -1247,7 +1249,7 @@ describe("calendar", () => {
     const noWorkday = (date) => ({ date, absent: "FULL", absenceType: "NO_WORKDAY", status: "ACTIVE" });
     const publicHoliday = (date) => ({ date, absencePeriodName: "FULL", dayLength: "0", description: "Christmas" });
 
-    const classesOf = (date) => [...document.querySelector(`[data-datepicker-date="${date}"]`).classList];
+    const classesOf = (date) => [...document.querySelector(`[data-datepicker-date="${CSS.escape(date)}"]`).classList];
 
     test("with rounded ends on the first and the last day only", async () => {
       await renderWithAbsences([vacation("2017-12-11"), vacation("2017-12-12"), vacation("2017-12-13")]);
@@ -1389,7 +1391,7 @@ describe("calendar", () => {
       const temporarilyAllowed = (date, absent = "FULL") => vacation(date, absent, { status: "TEMPORARY_ALLOWED" });
       const fillOf = (date) =>
         document
-          .querySelector(`[data-datepicker-date="${date}"]`)
+          .querySelector(`[data-datepicker-date="${CSS.escape(date)}"]`)
           .getAttribute("style")
           .match(/--absence-bar-fill(-morning|-noon)?:(\d+)%/)
           ?.slice(1, 3);
@@ -1480,7 +1482,7 @@ describe("calendar", () => {
       for (const year of [2018, 2019]) {
         fetchMock.route(
           `/persons/42/absences?from=${year}-01-01&to=${year}-12-31&absence-types=vacation%2Csick_note%2Cno_workday`,
-          { absences: year === 2018 ? [vacation("2018-12-31")] : [vacation("2019-01-01")] },
+          { absences: [vacation(year === 2018 ? "2018-12-31" : "2019-01-01")] },
         );
         fetchMock.route(`/persons/42/public-holidays?from=${year}-01-01&to=${year}-12-31`, { publicHolidays: [] });
         fetchMock.route(`/persons/42/blackout-periods?from=${year}-01-01&to=${year}-12-31`, { blackoutPeriods: [] });
@@ -1506,7 +1508,7 @@ describe("calendar", () => {
       for (const year of [2018, 2019]) {
         fetchMock.route(
           `/persons/42/absences?from=${year}-01-01&to=${year}-12-31&absence-types=vacation%2Csick_note%2Cno_workday`,
-          { absences: year === 2018 ? [vacation("2018-12-31")] : [vacation("2019-01-01")] },
+          { absences: [vacation(year === 2018 ? "2018-12-31" : "2019-01-01")] },
         );
         fetchMock.route(`/persons/42/public-holidays?from=${year}-01-01&to=${year}-12-31`, { publicHolidays: [] });
         fetchMock.route(`/persons/42/blackout-periods?from=${year}-01-01&to=${year}-12-31`, { blackoutPeriods: [] });
@@ -1915,7 +1917,7 @@ describe("calendar", () => {
   }
 
   function createHolidayService({ webPrefix = "", apiPrefix = "", personId = 1 } = {}) {
-    return globalThis.Urlaubsverwaltung.HolidayService.create(webPrefix, apiPrefix, personId);
+    return Urlaubsverwaltung.HolidayService.create(webPrefix, apiPrefix, personId);
   }
 
   function renderCalendar(holidayService, { canApplyForLeave = true, allowHalfDays = true } = {}) {
@@ -1925,13 +1927,10 @@ describe("calendar", () => {
       messageKey.startsWith("overview.calendar.day-popover.work-days")
         ? `i18n:${messageKey} {0}`
         : `i18n:${messageKey}`;
-    globalThis.Urlaubsverwaltung.Calendar.init(
-      document.querySelector("#datepicker"),
-      holidayService,
-      referenceDate,
-      i18n,
-      { canApplyForLeave, allowHalfDays },
-    );
+    Urlaubsverwaltung.Calendar.init(document.querySelector("#datepicker"), holidayService, referenceDate, i18n, {
+      canApplyForLeave,
+      allowHalfDays,
+    });
   }
 
   async function calendarTestSetup() {

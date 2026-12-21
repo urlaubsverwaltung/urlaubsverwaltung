@@ -18,7 +18,7 @@ describe("blackout-period-form", () => {
   });
 
   afterEach(() => {
-    document.body.innerHTML = "";
+    document.body.replaceChildren();
     delete globalThis.uv;
   });
 
@@ -376,7 +376,7 @@ describe("blackout-period-form", () => {
       initImpact(document, { startDate: "2026-12-22", endDate: "2027-01-06" });
 
       const frame = document.querySelector("[data-blackout-conflicts-frame]");
-      const [path, query] = frame.getAttribute("src").split("?");
+      const [path, query] = frame.getAttribute("src").split("?", 2);
       const parameters = new URLSearchParams(query);
       expect(path).toBe("/web/blackoutperiod/conflicts");
       expect(parameters.get("companyWide")).toBe("false");
@@ -391,7 +391,7 @@ describe("blackout-period-form", () => {
       support.checked = false;
       support.dispatchEvent(new Event("change", { bubbles: true }));
 
-      expect(new URLSearchParams(frame.getAttribute("src").split("?")[1]).getAll("departmentIds")).toEqual(["1"]);
+      expect(new URLSearchParams(frame.getAttribute("src").split("?", 2)[1]).getAll("departmentIds")).toEqual(["1"]);
     });
 
     it("loads no colliding applications without a complete period and clears the shown ones", async () => {

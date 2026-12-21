@@ -40,9 +40,7 @@ describe("application-replacement-select", function () {
   afterEach(function () {
     vi.clearAllTimers();
 
-    while (document.body.firstChild) {
-      document.body.firstChild.remove();
-    }
+    document.body.replaceChildren();
 
     vi.clearAllMocks();
   });

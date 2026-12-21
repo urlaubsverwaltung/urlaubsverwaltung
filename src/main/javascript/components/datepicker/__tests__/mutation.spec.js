@@ -45,14 +45,16 @@ describe("mutation", () => {
             expect(event.target.getAttribute("disabled")).toBe("");
             setTimeout(function () {
               element.setAttribute("disabled", "disabled");
-            });
+            }, 0);
           }
 
-          if (callCount === 2) {
-            expect(event.data.oldValue).toBe("");
-            expect(event.target.getAttribute("disabled")).toBe("disabled");
-            resolve();
+          if (callCount !== 2) {
+            return;
           }
+
+          expect(event.data.oldValue).toBe("");
+          expect(event.target.getAttribute("disabled")).toBe("disabled");
+          resolve();
         });
 
       element.setAttribute("disabled", "");

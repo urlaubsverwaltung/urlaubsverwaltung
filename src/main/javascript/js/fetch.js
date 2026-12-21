@@ -12,12 +12,12 @@ export async function getJSON(url) {
 }
 
 /**
- * POST data
- *
- * @param {string} url
- * @param {RequestInit} [options]
- * @return {Promise<Response>}
- */
+POST data
+
+@param {string} url
+@param {RequestInit} [options]
+@return {Promise<Response>}
+*/
 export function post(url, options = {}) {
   return doFetch(url, {
     ...options,
@@ -26,13 +26,13 @@ export function post(url, options = {}) {
 }
 
 /**
- * PATCH json
- *
- * @param {string} url
- * @param {object} data
- * @param {RequestInit} [options]
- * @return {Promise<Response>}
- */
+PATCH json
+
+@param {string} url
+@param {object} data
+@param {RequestInit} [options]
+@return {Promise<Response>}
+*/
 export function patchJson(url, data, options = {}) {
   return doFetch(url, {
     ...options,
@@ -46,11 +46,11 @@ export function patchJson(url, data, options = {}) {
 }
 
 /**
- *
- * @param {string} url
- * @param {RequestInit} [options]
- * @return {Promise<Response>}
- */
+
+@param {string} url
+@param {RequestInit} [options]
+@return {Promise<Response>}
+*/
 function doFetch(url, options) {
   // eslint-disable-next-line no-restricted-globals
   return fetch(url, {
