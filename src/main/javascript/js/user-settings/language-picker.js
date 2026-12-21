@@ -46,13 +46,7 @@ globalThis.addEventListener("click", function (event) {
 });
 
 function childOfLanguage(element) {
-  if (!element) {
-    return false;
-  }
-  if (element.matches("#fieldset-language")) {
-    return true;
-  }
-  return childOfLanguage(element.parentElement);
+  return Boolean(element?.closest?.("#fieldset-language"));
 }
 
 function createFocusManager() {
