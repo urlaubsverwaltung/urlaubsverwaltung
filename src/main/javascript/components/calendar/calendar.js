@@ -753,11 +753,7 @@ const Controller = (function () {
     },
 
     mouseover: function () {
-      if (!canApplyForLeave) {
-        return;
-      }
-
-      if (!document.body.classList.contains(CSS.mousedown)) {
+      if (!canApplyForLeave || !document.body.classList.contains(CSS.mousedown)) {
         return;
       }
 
