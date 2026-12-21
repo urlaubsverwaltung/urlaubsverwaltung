@@ -131,6 +131,7 @@ describe("morph", () => {
     morphKeepingDatepickers(currentPage, newPage);
 
     expect(document.querySelector("duet-date-picker").classList).toContain("hydrated");
+    // eslint-disable-next-line unicorn/no-incorrect-query-selector -- asserts that the id is not duplicated
     expect(document.querySelectorAll("#extend-to-date-input")).toHaveLength(1);
     expect(document.querySelector("duet-date-picker #extend-to-date-input")).not.toBeNull();
   });
