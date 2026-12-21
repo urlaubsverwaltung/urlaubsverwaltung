@@ -91,6 +91,8 @@ function getSortValue(cell, sortType) {
     return new Date(value);
   }
   if (sortType === "numeric") {
+    // the text content of a cell may be followed by words (e.g. "5 active") which Number() cannot parse
+    // eslint-disable-next-line unicorn/prefer-number-coercion
     return Number.parseFloat(value.replaceAll(",", "."));
   }
   return value;

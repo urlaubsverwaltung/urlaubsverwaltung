@@ -120,7 +120,7 @@ function parseLocaleNumber(text) {
   const fractionPart = numberPart.split(decimalSeparator)[1] ?? "";
   const normalized = numberPart.replaceAll(groupSeparator, "").replace(decimalSeparator, ".");
   return {
-    value: Number.parseFloat(normalized),
+    value: Number(normalized),
     decimals: fractionPart.length,
     suffix,
   };

@@ -27,6 +27,8 @@ export class UVFeedbackBox extends HTMLDivElement {
         @type string
         */
         const a = unparsedValue[0];
+        // the duration has a unit (e.g. "300ms" or "0.3s") which Number() cannot parse
+        // eslint-disable-next-line unicorn/prefer-number-coercion
         duration = a.endsWith("ms") ? Number.parseInt(a) : Number.parseFloat(a) * 1000;
       }
     } catch {

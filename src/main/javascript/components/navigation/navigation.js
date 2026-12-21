@@ -166,6 +166,8 @@ function setupNavResizeHandle() {
   if (!container) return;
 
   const html = document.documentElement;
+  // fontSize has a unit (e.g. "16px") which Number() cannot parse
+  // eslint-disable-next-line unicorn/prefer-number-coercion
   const remInPx = Number.parseFloat(getComputedStyle(html).fontSize) || 16;
   // collapsed width mirrors `html[data-nav-collapsed] { --nav-width: 5rem }`
   const collapsedWidth = remInPx * 5;
