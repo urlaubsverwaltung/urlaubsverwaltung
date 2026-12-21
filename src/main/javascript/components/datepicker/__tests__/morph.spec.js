@@ -66,7 +66,7 @@ describe("morph", () => {
     expect(datepicker).not.toBeNull();
     // the datepicker is useless without the input it renders, which carries the id of the server side one
     expect(datepicker.querySelector("input#extend-to-date-input")).not.toBeNull();
-    expect(document.querySelector("form").children[0]).toBe(datepicker);
+    expect(document.querySelector("form").firstElementChild).toBe(datepicker);
     // the rest of the page is morphed as usual
     expect(document.querySelector("#feedback").textContent).toBe("preview until 2. Oktober");
   });
