@@ -319,8 +319,9 @@
     }
   }
 
+  /* the padding of a cell of the tables marking today */
   > li.today-marker {
-    padding: --spacing(1);
+    padding: --spacing(1) --spacing(3);
     grid-template-rows: auto;
   }
 }

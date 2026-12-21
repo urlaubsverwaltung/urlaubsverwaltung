@@ -15,8 +15,9 @@
       <div th:replace="~{fragments/today-marker::content(marker=${marker}, className='col-span-full')}"></div>
     </li>
 
-    <!--/* like today in the timeline of the company closures: the date, an inverted label and a rule across */-->
-    <div th:fragment="content(marker, className)" class="flex items-center gap-2" th:classappend="${className}">
+    <!--/* like today in the timeline of the company closures: the date, an inverted label and a rule across. the size
+           of the text is its own, a list would give it a larger one than a table */-->
+    <div th:fragment="content(marker, className)" class="flex items-center gap-2 text-sm" th:classappend="${className}">
       <span class="font-bold text-zinc-900 whitespace-nowrap dark:text-zinc-100">
         <th:block
           th:replace="~{fragments/date::date(date=${marker.today}, pattern=#{pattern.date.day-of-week.short})}"
