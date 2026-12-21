@@ -50,6 +50,8 @@ export default [
           ],
         },
       ],
+      // application is a term of the domain (leave application), not an abbreviation of app
+      "unicorn/name-replacements": ["error", { replacements: { application: false, applications: false } }],
       // module-level state in single-instance browser scripts is intended
       "unicorn/no-top-level-assignment-in-function": "off",
       // getHTML() is not supported by jsdom and setHTML() is not baseline yet
