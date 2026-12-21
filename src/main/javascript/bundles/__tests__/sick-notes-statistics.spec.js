@@ -22,11 +22,9 @@ describe("sick-notes-statistics", function () {
 
     chartInstances = [];
     MockApexCharts = vi.fn().mockImplementation(function (element, options) {
-      this.element = element;
-      this.options = options;
-      this.render = vi.fn();
-      this.updateOptions = vi.fn().mockResolvedValue();
-      chartInstances.push(this);
+      const chart = { element, options, render: vi.fn(), updateOptions: vi.fn().mockResolvedValue() };
+      chartInstances.push(chart);
+      return chart;
     });
 
     themeObservable = observable("light");

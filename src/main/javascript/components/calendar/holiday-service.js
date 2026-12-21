@@ -320,10 +320,10 @@ export const HolidayService = (function () {
 
     isPersonalHolidayFull: function (date) {
       return (
-        this.isPersonalHolidayFullWaiting(date) ||
-        this.isPersonalHolidayFullTemporaryApproved(date) ||
-        this.isPersonalHolidayFullApproved(date) ||
-        this.isPersonalHolidayFullCancellationRequest(date)
+        HolidayService.isPersonalHolidayFullWaiting(date) ||
+        HolidayService.isPersonalHolidayFullTemporaryApproved(date) ||
+        HolidayService.isPersonalHolidayFullApproved(date) ||
+        HolidayService.isPersonalHolidayFullCancellationRequest(date)
       );
     },
 
@@ -345,19 +345,19 @@ export const HolidayService = (function () {
 
     isHalfDayAbsence: function (date) {
       return (
-        this.isPersonalHolidayMorning(date) ||
-        this.isPersonalHolidayNoon(date) ||
-        this.isSickDayMorning(date) ||
-        this.isSickDayNoon(date)
+        HolidayService.isPersonalHolidayMorning(date) ||
+        HolidayService.isPersonalHolidayNoon(date) ||
+        HolidayService.isSickDayMorning(date) ||
+        HolidayService.isSickDayNoon(date)
       );
     },
 
     isPersonalHolidayMorning: function (date) {
       return (
-        this.isPersonalHolidayMorningWaiting(date) ||
-        this.isPersonalHolidayMorningTemporaryApproved(date) ||
-        this.isPersonalHolidayMorningApproved(date) ||
-        this.isPersonalHolidayMorningCancellationRequest(date)
+        HolidayService.isPersonalHolidayMorningWaiting(date) ||
+        HolidayService.isPersonalHolidayMorningTemporaryApproved(date) ||
+        HolidayService.isPersonalHolidayMorningApproved(date) ||
+        HolidayService.isPersonalHolidayMorningCancellationRequest(date)
       );
     },
 
@@ -379,10 +379,10 @@ export const HolidayService = (function () {
 
     isPersonalHolidayNoon: function (date) {
       return (
-        this.isPersonalHolidayNoonWaiting(date) ||
-        this.isPersonalHolidayNoonTemporaryApproved(date) ||
-        this.isPersonalHolidayNoonApproved(date) ||
-        this.isPersonalHolidayNoonCancellationRequest(date)
+        HolidayService.isPersonalHolidayNoonWaiting(date) ||
+        HolidayService.isPersonalHolidayNoonTemporaryApproved(date) ||
+        HolidayService.isPersonalHolidayNoonApproved(date) ||
+        HolidayService.isPersonalHolidayNoonCancellationRequest(date)
       );
     },
 
@@ -493,8 +493,8 @@ export const HolidayService = (function () {
              see {@link getAbsenceBarPieces}
     */
     getBridgedAbsences: function (date) {
-      const personal = this.getPersonalAbsences(date).filter(Boolean);
-      return this.getAbsenceBarPieces(date)
+      const personal = HolidayService.getPersonalAbsences(date).filter(Boolean);
+      return HolidayService.getAbsenceBarPieces(date)
         .filter(({ bridge }) => bridge)
         .map(({ absence }) => absence)
         .filter((absence) => personal.every((other) => !isSameAbsence(absence, other)));
@@ -524,7 +524,7 @@ export const HolidayService = (function () {
     @param {Date} [to]
     */
     bookHoliday: function (from, to) {
-      document.location.href = this.getNewHolidayUrl(from, to);
+      document.location.href = HolidayService.getNewHolidayUrl(from, to);
     },
 
     /**
@@ -571,7 +571,9 @@ export const HolidayService = (function () {
     */
     fetchAbsencePeriod: async function (absence) {
       const missingYears = missingYearsOf(absence);
-      await Promise.all(missingYears.flatMap((year) => [this.fetchAbsences(year), this.fetchPublicHolidays(year)]));
+      await Promise.all(
+        missingYears.flatMap((year) => [HolidayService.fetchAbsences(year), HolidayService.fetchPublicHolidays(year)]),
+      );
       return missingYears.length > 0;
     },
 
@@ -631,19 +633,31 @@ export const HolidayService = (function () {
     fetchPublicHolidays: function (year) {
       const fetchCompanyClosures = async () => {
         try {
-          return await this.fetchAndCache("/company-closures", year, {}, "companyClosure", cacheCompanyClosures);
+          return await HolidayService.fetchAndCache(
+            "/company-closures",
+            year,
+            {},
+            "companyClosure",
+            cacheCompanyClosures,
+          );
         } catch {
           return [];
         }
       };
       return Promise.all([
-        this.fetchAndCache("/persons/" + personId + "/public-holidays", year, {}, "publicHoliday", cachePublicHoliday),
+        HolidayService.fetchAndCache(
+          "/persons/" + personId + "/public-holidays",
+          year,
+          {},
+          "publicHoliday",
+          cachePublicHoliday,
+        ),
         fetchCompanyClosures(),
       ]);
     },
 
     fetchAbsences: function (year) {
-      return this.fetchAndCache(
+      return HolidayService.fetchAndCache(
         "/persons/" + personId + "/absences",
         year,
         { "absence-types": "vacation,sick_note,no_workday" },
@@ -659,11 +673,15 @@ export const HolidayService = (function () {
     @returns {Promise}
     */
     fetchYear: function (year) {
-      return Promise.all([this.fetchPublicHolidays(year), this.fetchAbsences(year), this.fetchBlackoutPeriods(year)]);
+      return Promise.all([
+        HolidayService.fetchPublicHolidays(year),
+        HolidayService.fetchAbsences(year),
+        HolidayService.fetchBlackoutPeriods(year),
+      ]);
     },
 
     fetchBlackoutPeriods: function (year) {
-      return this.fetchAndCache(
+      return HolidayService.fetchAndCache(
         "/persons/" + personId + "/blackout-periods",
         year,
         {},

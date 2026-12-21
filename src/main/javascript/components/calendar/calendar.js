@@ -174,10 +174,6 @@ const View = (function () {
 
   function render(tmpl, data) {
     return tmpl.replaceAll(/{{(\w+)}}/g, function (_, type) {
-      if (typeof data === "function") {
-        return data.apply(this, arguments);
-      }
-
       const value = data[type];
       return typeof value === "function" ? value() : value;
     });
@@ -724,14 +720,14 @@ const Controller = (function () {
   let canApplyForLeave;
 
   const datepickerHandlers = {
-    mousedown: function (event) {
+    mousedown: function (dayElement, event) {
       if (!canApplyForLeave || event.button !== mouseButtons.left) {
         return;
       }
 
       document.body.classList.add(CSS.mousedown);
 
-      const dateThis = getDateFromElement(this);
+      const dateThis = getDateFromElement(dayElement);
 
       const start = selectionFrom();
       const end = selectionTo();
@@ -751,12 +747,12 @@ const Controller = (function () {
       document.body.classList.remove(CSS.mousedown);
     },
 
-    mouseover: function () {
+    mouseover: function (dayElement) {
       if (!canApplyForLeave || !document.body.classList.contains(CSS.mousedown)) {
         return;
       }
 
-      const dateThis = getDateFromElement(this);
+      const dateThis = getDateFromElement(dayElement);
       const dateSelected = new Date(view.getRootElement().dataset[DATA.selected]);
 
       const isThisBefore = isBefore(dateThis, dateSelected);
@@ -765,13 +761,13 @@ const Controller = (function () {
       selectionTo(isThisBefore ? dateSelected : dateThis);
     },
 
-    click: function () {
+    click: function (dayElement) {
       const dateFrom = selectionFrom();
       const dateTo = selectionTo();
 
-      const dateThis = getDateFromElement(this);
+      const dateThis = getDateFromElement(dayElement);
 
-      const isSelectable = this.dataset.datepickerSelectable;
+      const isSelectable = dayElement.dataset.datepickerSelectable;
       const isWithinSelection =
         isValidDate(dateFrom) &&
         isValidDate(dateTo) &&
@@ -779,16 +775,16 @@ const Controller = (function () {
           start: dateFrom,
           end: dateTo,
         });
-      // a selection of a single day is the one mousedown just started on this day. a range may contain days not
+      // a selection of a single day is the one mousedown just started on dayElement day. a range may contain days not
       // selectable on their own, e.g. a public holiday - the range is applied for anyway.
       const isWithinSelectedRange = isWithinSelection && !isSameDay(dateFrom, dateTo);
 
       if (isWithinSelectedRange && !holidayService.getPersonalAbsences(dateThis).some(Boolean)) {
         holidayService.bookHoliday(dateFrom, dateTo);
       } else if (view.hasDayPopover(dateThis)) {
-        // mousedown started a selection on this day, which is not meant to be applied for now
+        // mousedown started a selection on dayElement day, which is not meant to be applied for now
         clearSelection();
-        view.displayDayPopover(this);
+        view.displayDayPopover(dayElement);
       } else if (isSelectable === "true" && isWithinSelection) {
         holidayService.bookHoliday(dateFrom, dateTo);
       }
@@ -904,25 +900,25 @@ const Controller = (function () {
       view.getRootElement().addEventListener("mousedown", function (event) {
         const element = matches(event.target, `.${CSS.day}`);
         if (element) {
-          datepickerHandlers.mousedown.call(element, event);
+          datepickerHandlers.mousedown(element, event);
         }
       });
 
       view.getRootElement().addEventListener("mouseover", function (event) {
         const element = matches(event.target, `.${CSS.day}`);
         if (element) {
-          datepickerHandlers.mouseover.call(element, event);
+          datepickerHandlers.mouseover(element);
         }
       });
 
       view.getRootElement().addEventListener("click", function (event) {
-        let element = matches(event.target, `.${CSS.day}`);
+        const element = matches(event.target, `.${CSS.day}`);
         if (element) {
-          datepickerHandlers.click.call(element, event);
-        } else if ((element = matches(event.target, `.${CSS.previous}`))) {
-          datepickerHandlers.clickPrevious.call(element, event);
-        } else if ((element = matches(event.target, `.${CSS.next}`))) {
-          datepickerHandlers.clickNext.call(element, event);
+          datepickerHandlers.click(element);
+        } else if (matches(event.target, `.${CSS.previous}`)) {
+          datepickerHandlers.clickPrevious();
+        } else if (matches(event.target, `.${CSS.next}`)) {
+          datepickerHandlers.clickNext();
         }
       });
 
