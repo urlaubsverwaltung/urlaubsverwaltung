@@ -7,7 +7,7 @@ describe("month-day-period-picker", () => {
   });
 
   afterEach(() => {
-    document.body.innerHTML = "";
+    document.body.replaceChildren();
     vi.useRealTimers();
   });
 
@@ -42,7 +42,7 @@ describe("month-day-period-picker", () => {
 
   const month = () => document.querySelector("[data-month-day-period-picker-month]").textContent;
   const instruction = () => document.querySelector("[data-month-day-period-picker-instruction]").textContent;
-  const day = (number) => document.querySelector(`[data-month-day-period-picker-day="${number}"]`);
+  const day = (number) => document.querySelector(`[data-month-day-period-picker-day="${CSS.escape(number)}"]`);
   const value = (id) => document.querySelector(`#${id}`).value;
 
   it("shows the picker, it is hidden without script", () => {
@@ -102,8 +102,20 @@ describe("month-day-period-picker", () => {
     const changes = [];
     const controller = new AbortController();
     const { signal } = controller;
-    document.addEventListener("input", (event) => inputs.push(event.target.id), { signal });
-    document.addEventListener("change", (event) => changes.push(event.target.id), { signal });
+    document.addEventListener(
+      "input",
+      (event) => {
+        inputs.push(event.target.id);
+      },
+      { signal },
+    );
+    document.addEventListener(
+      "change",
+      (event) => {
+        changes.push(event.target.id);
+      },
+      { signal },
+    );
     onTestFinished(() => controller.abort());
     open(popover);
 

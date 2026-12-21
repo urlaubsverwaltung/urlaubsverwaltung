@@ -62,8 +62,8 @@ function inputsOf(picker) {
 function readMonthDay({ day: dayInput, month: monthInput }) {
   const day = Number(dayInput.value.trim());
   const month = Number(monthInput.value.trim());
-  const valid = Number.isInteger(month) && month >= 1 && month <= 12 && Number.isInteger(day);
-  return valid && day >= 1 && day <= daysInMonth(month) ? { month, day } : undefined;
+  const isValid = Number.isSafeInteger(month) && month >= 1 && month <= 12 && Number.isSafeInteger(day);
+  return isValid && day >= 1 && day <= daysInMonth(month) ? { month, day } : undefined;
 }
 
 function readPeriod(picker) {
@@ -78,11 +78,13 @@ function writeMonthDay(inputs, { month, day }) {
     [inputs.day, String(day)],
     [inputs.month, String(month)],
   ]) {
-    if (input.value !== value) {
-      input.value = value;
-      input.dispatchEvent(new Event("input", { bubbles: true }));
-      changed.push(input);
+    if (input.value === value) {
+      continue;
     }
+
+    input.value = value;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    changed.push(input);
   }
   return changed;
 }
@@ -183,8 +185,8 @@ function periodTo(popover, start, monthDay) {
     return { start: monthDay, end: monthDay };
   }
   const monthsFromStart = Number(popover.dataset.monthsFromStart);
-  const beforeStart = monthsFromStart < 0 || (monthsFromStart === 0 && monthDay.day < start.day);
-  return beforeStart ? { start: monthDay, end: start } : { start, end: monthDay };
+  const isBeforeStart = monthsFromStart < 0 || (monthsFromStart === 0 && monthDay.day < start.day);
+  return isBeforeStart ? { start: monthDay, end: start } : { start, end: monthDay };
 }
 
 // the first day chosen is also the last one, until the last day is chosen: a single day needs no second choice and
@@ -193,22 +195,22 @@ function choose(picker, button) {
   const popover = picker.querySelector("[popover]");
   const monthDay = { month: Number(popover.dataset.month), day: Number(button.dataset.monthDayPeriodPickerDay) };
   const inputs = inputsOf(picker);
-  const choosesEnd = popover.dataset.step === "end";
-  const period = choosesEnd
+  const isChoosingEnd = popover.dataset.step === "end";
+  const period = isChoosingEnd
     ? periodTo(popover, readPeriod(picker).start, monthDay)
     : { start: monthDay, end: monthDay };
   const changed = [...writeMonthDay(inputs.start, period.start), ...writeMonthDay(inputs.end, period.end)];
   // one change for the whole choice, listeners to it need not run for each input
   changed.at(-1)?.dispatchEvent(new Event("change", { bubbles: true }));
 
-  if (choosesEnd) {
+  if (isChoosingEnd) {
     popover.hidePopover();
   } else {
     popover.dataset.step = "end";
     popover.dataset.monthsFromStart = "0";
     render(picker);
     // the list of days was rendered again, the focus stays on the chosen day
-    popover.querySelector(`[data-month-day-period-picker-day="${monthDay.day}"]`)?.focus();
+    popover.querySelector(`[data-month-day-period-picker-day="${CSS.escape(monthDay.day)}"]`)?.focus();
   }
 }
 
@@ -217,7 +219,7 @@ function preview(picker, target) {
   const popover = picker.querySelector("[popover]");
   const period = readPeriod(picker);
   const day = target.closest(DAY);
-  if (popover.dataset.step === "end" && day && !day.disabled) {
+  if (day && !day.disabled && popover.dataset.step === "end") {
     const end = { month: Number(popover.dataset.month), day: Number(day.dataset.monthDayPeriodPickerDay) };
     markDays(popover, periodTo(popover, period.start, end), period);
   } else {
@@ -231,14 +233,14 @@ export function showMonthDayPeriodPickers() {
   }
 }
 
-let initialized = false;
+let isInitialized = false;
 
 export function initMonthDayPeriodPickers() {
   showMonthDayPeriodPickers();
-  if (initialized) {
+  if (isInitialized) {
     return;
   }
-  initialized = true;
+  isInitialized = true;
 
   // beforetoggle does not bubble, it is caught on its way down
   document.addEventListener(
@@ -249,7 +251,7 @@ export function initMonthDayPeriodPickers() {
         open(picker);
       }
     },
-    true,
+    { capture: true },
   );
 
   document.addEventListener("click", (event) => {

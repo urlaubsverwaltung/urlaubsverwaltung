@@ -19,7 +19,7 @@ describe("bottom-sheet", () => {
 
   describe("openerOf", () => {
     afterEach(() => {
-      document.body.innerHTML = "";
+      document.body.replaceChildren();
     });
 
     it("is the button outside of the popover, not the one closing it", () => {

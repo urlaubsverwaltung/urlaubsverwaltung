@@ -34,19 +34,20 @@ export function openerOf(popover) {
 function moveIn(popover) {
   const positionArea = getComputedStyle(popover).getPropertyValue("position-area");
   const button = openerOf(popover);
-  if (positionArea && positionArea !== "none" && button) {
-    const { x, y } = openingOffset(popover.getBoundingClientRect(), button.getBoundingClientRect());
-    slideFrom(popover, x, y);
-  }
-}
-
-let initialized = false;
-
-export function initBottomSheets() {
-  if (initialized) {
+  if (!positionArea || positionArea === "none" || !button) {
     return;
   }
-  initialized = true;
+  const { x, y } = openingOffset(popover.getBoundingClientRect(), button.getBoundingClientRect());
+  slideFrom(popover, x, y);
+}
+
+let isInitialized = false;
+
+export function initBottomSheets() {
+  if (isInitialized) {
+    return;
+  }
+  isInitialized = true;
 
   // toggle does not bubble, it is caught on its way down. it is fired once the popover is open and placed. listening on
   // the document keeps working after the page is morphed
@@ -57,6 +58,6 @@ export function initBottomSheets() {
         moveIn(event.target);
       }
     },
-    true,
+    { capture: true },
   );
 }
