@@ -481,7 +481,7 @@ const View = (function () {
     }
     const key =
       workDays === 1 ? "overview.calendar.day-popover.work-days.one" : "overview.calendar.day-popover.work-days";
-    return i18n(key).replace("{0}", formatNumber(workDays));
+    return i18n(key).replace("{0}", () => formatNumber(workDays));
   }
 
   // a bridged absence runs across the day without being on it, so it has no day length of its own

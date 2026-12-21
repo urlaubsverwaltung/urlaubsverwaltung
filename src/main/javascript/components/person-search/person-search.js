@@ -180,7 +180,7 @@ export class PersonSearch extends HTMLElement {
     } else if (count === 1) {
       message = this.dataset.messageResultsOne ?? "";
     } else {
-      message = (this.dataset.messageResultsOther ?? "").replace("{0}", String(count));
+      message = (this.dataset.messageResultsOther ?? "").replace("{0}", () => String(count));
     }
 
     this.#statusRegion.textContent = message;
