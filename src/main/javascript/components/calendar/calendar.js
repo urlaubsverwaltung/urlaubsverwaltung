@@ -727,7 +727,7 @@ const Controller = (function () {
 
   const datepickerHandlers = {
     mousedown: function (event) {
-      if (event.button !== mouseButtons.left || !canApplyForLeave) {
+      if (!canApplyForLeave || event.button !== mouseButtons.left) {
         return;
       }
 

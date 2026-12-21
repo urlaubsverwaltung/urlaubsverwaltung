@@ -243,7 +243,7 @@ async function replaceNativeDateInputWithDuetDatePicker(selector, dateAdapter, l
   duetDateElement.setAttribute("value", value);
 
   for (const attributeName of dateElement.getAttributeNames()) {
-    if (attributeName.startsWith("data-") && attributeName !== "data-test-id") {
+    if (attributeName !== "data-test-id" && attributeName.startsWith("data-")) {
       duetDateElement.setAttribute(attributeName, dateElement.getAttribute(attributeName));
     }
   }

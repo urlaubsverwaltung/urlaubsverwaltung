@@ -84,7 +84,7 @@ document.addEventListener(
   "toggle",
   (event) => {
     const frame = event.target.querySelector?.("[data-company-closure-impact-sufficient]");
-    if (event.target.open && frame && !frame.hasAttribute("src")) {
+    if (frame && event.target.open && !frame.hasAttribute("src")) {
       frame.setAttribute("src", frame.dataset.src);
     }
   },
