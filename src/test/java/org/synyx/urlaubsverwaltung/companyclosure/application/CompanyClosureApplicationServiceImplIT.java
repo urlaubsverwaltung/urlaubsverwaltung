@@ -28,6 +28,7 @@ import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.Role;
 import org.synyx.urlaubsverwaltung.workingtime.WorkingTimeWriteService;
 
+import java.time.Duration;
 import java.time.LocalDate;
 import java.time.MonthDay;
 import java.time.Year;
@@ -46,6 +47,7 @@ import static java.time.Month.DECEMBER;
 import static java.util.Locale.GERMAN;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
+import static org.awaitility.Awaitility.await;
 import static org.slf4j.LoggerFactory.getLogger;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.ALLOWED;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.CANCELLED;
@@ -275,7 +277,12 @@ class CompanyClosureApplicationServiceImplIT extends SingleTenantTestContainersB
         entityManager.clear();
         final Statistics statistics = entityManagerFactory.unwrap(SessionFactory.class).getStatistics();
         statistics.setStatisticsEnabled(true);
-        statistics.clear();
+        // the statistics count every thread: wait until the calendar sync has handled the events of an earlier sync
+        await().during(Duration.ofMillis(300)).atMost(Duration.ofSeconds(10)).until(() -> {
+            final boolean quiet = statistics.getPrepareStatementCount() == 0;
+            statistics.clear();
+            return quiet;
+        });
 
         final long start = System.nanoTime();
         sync.run();
