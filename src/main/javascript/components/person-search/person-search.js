@@ -7,27 +7,6 @@ export class PersonSearch extends HTMLElement {
   #cleanup = () => {};
   #popoverVisible = false;
 
-  /**
-  @type HTMLInputElement
-  */
-  get #searchInput() {
-    return this.querySelector("input[type=search]");
-  }
-
-  /**
-  @type HTMLButtonElement
-  */
-  get #submitButton() {
-    return this.querySelector("[type=submit]");
-  }
-
-  /**
-  @type HTMLElement
-  */
-  get #statusRegion() {
-    return this.querySelector("[data-person-search-status]");
-  }
-
   connectedCallback() {
     let isLoading = false;
 
@@ -150,6 +129,27 @@ export class PersonSearch extends HTMLElement {
 
   connectedMoveCallback() {
     // prevent connected/disconnected callbacks to be called when element is moved
+  }
+
+  /**
+  @type HTMLInputElement
+  */
+  get #searchInput() {
+    return this.querySelector("input[type=search]");
+  }
+
+  /**
+  @type HTMLButtonElement
+  */
+  get #submitButton() {
+    return this.querySelector("[type=submit]");
+  }
+
+  /**
+  @type HTMLElement
+  */
+  get #statusRegion() {
+    return this.querySelector("[data-person-search-status]");
   }
 
   #showSuggestionsPopover() {
