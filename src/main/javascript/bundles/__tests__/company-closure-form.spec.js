@@ -75,7 +75,9 @@ describe("company-closure-form", () => {
     document.body.innerHTML = `<form><input name="validFrom" /></form>`;
     // an error in a listener does not reach dispatchEvent, it is reported to the window
     const errors = [];
-    const onError = (event) => errors.push(event.error);
+    const onError = (event) => {
+      errors.push(event.error);
+    };
     globalThis.addEventListener("error", onError);
 
     try {
