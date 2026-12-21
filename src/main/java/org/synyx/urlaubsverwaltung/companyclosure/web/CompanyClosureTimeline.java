@@ -15,6 +15,7 @@ import org.synyx.urlaubsverwaltung.companyclosure.web.CompanyClosureTimelineEntr
 import org.synyx.urlaubsverwaltung.period.DayLength;
 
 import java.time.LocalDate;
+import java.time.MonthDay;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -128,11 +129,13 @@ final class CompanyClosureTimeline {
     private static List<Run> runsOf(CompanyClosureEntry closure, DateRange shown) {
         final List<Run> runs = new ArrayList<>();
         Run run = null;
-        // a period is shorter than a year, so a run having a day in the shown range starts and ends within a year of it
+        // a run ends at the latest before its period starts again, so a run having a day in the shown range starts and
+        // ends within a year of it, also for a period closing the whole year
         final DateRange searched = new DateRange(shown.startDate().minusYears(1), shown.endDate().plusYears(1));
         for (LocalDate date : searched) {
             final CompanyClosureVersion version = closure.dayLengthOn(date) == ZERO ? null : closure.versionAt(date).orElse(null);
-            if (run != null && run.version().equals(version) && run.end().plusDays(1).equals(date)) {
+            if (run != null && run.version().equals(version) && run.end().plusDays(1).equals(date)
+                && !MonthDay.from(date).equals(version.period().start())) {
                 run = run.until(date);
             } else {
                 addIfOverlapping(run, shown, runs);

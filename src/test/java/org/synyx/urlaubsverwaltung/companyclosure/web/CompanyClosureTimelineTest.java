@@ -74,6 +74,19 @@ class CompanyClosureTimelineTest {
     }
 
     @Test
+    void ensureDaysOfAWholeYearAreOneOccurrencePerYear() {
+        final CompanyClosurePeriod wholeYear = new CompanyClosurePeriod(MonthDay.of(JANUARY, 1), MonthDay.of(DECEMBER, 31));
+        final CompanyClosureEntry closure = closure(1L, "Ganzjährig", new CompanyClosureVersion(wholeYear, FULL, null));
+
+        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(closure), THIS_YEAR, THIS_YEAR, TODAY, Map.of(), GERMAN, false);
+
+        assertThat(timeline).extracting(CompanyClosureTimelineYear::year).containsExactly(2026);
+        assertThat(timeline.getFirst().entries()).containsExactly(
+            new Today(TODAY),
+            new Occurrence(LocalDate.of(2026, JANUARY, 1), LocalDate.of(2026, DECEMBER, 31), 1L, "Ganzjährig", FULL, null, null, false, true));
+    }
+
+    @Test
     void ensureTodayIsAnOngoingOccurrence() {
         final CompanyClosurePeriod december = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 14), MonthDay.of(DECEMBER, 16));
         final CompanyClosureEntry closure = closure(1L, "Inventur", new CompanyClosureVersion(december, FULL, null));
