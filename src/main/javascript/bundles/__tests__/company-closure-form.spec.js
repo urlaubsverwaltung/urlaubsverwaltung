@@ -11,7 +11,7 @@ describe("company-closure-form", () => {
   });
 
   afterEach(() => {
-    document.body.innerHTML = "";
+    document.body.replaceChildren();
   });
 
   it("loads the impact with the date of the duetChange event, as the hidden input still holds the old one", async () => {
@@ -75,15 +75,17 @@ describe("company-closure-form", () => {
     document.body.innerHTML = `<form><input name="validFrom" /></form>`;
     // an error in a listener does not reach dispatchEvent, it is reported to the window
     const errors = [];
-    const onError = (event) => errors.push(event.error);
-    globalThis.addEventListener("error", onError);
+    const onError = (event) => {
+      errors.push(event.error);
+    };
+    addEventListener("error", onError);
 
     try {
       await import("../company-closure-form.js");
       document.dispatchEvent(new Event("turbo:render"));
       document.querySelector("input").dispatchEvent(new Event("change", { bubbles: true }));
     } finally {
-      globalThis.removeEventListener("error", onError);
+      removeEventListener("error", onError);
     }
 
     expect(errors).toEqual([]);

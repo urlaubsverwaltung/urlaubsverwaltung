@@ -1,15 +1,15 @@
 /**
- * A tooltip is a brief, informative message that appears when a user interacts with an element in a
- * graphical user interface (GUI). Tooltips are usually initiated in one of two ways:
- * through a mouse-hover gesture or through a keyboard-hover gesture.
- *
- * <p>
- * Tooltip vs Popup / Popover:
- * - Tooltips are mainly for Desktop
- * - While Popovers are for Touch Devices, too
- *
- * https://www.nngroup.com/articles/tooltip-guidelines/
- */
+A tooltip is a brief, informative message that appears when a user interacts with an element in a
+graphical user interface (GUI). Tooltips are usually initiated in one of two ways:
+through a mouse-hover gesture or through a keyboard-hover gesture.
+
+<p>
+Tooltip vs Popup / Popover:
+- Tooltips are mainly for Desktop
+- While Popovers are for Touch Devices, too
+
+https://www.nngroup.com/articles/tooltip-guidelines/
+*/
 
 import { slideFrom } from "../../js/motion";
 
@@ -26,7 +26,9 @@ let activeAnchor;
 let pendingAnchor;
 let slideAnim;
 
-/** @type {"idle" | "open" | "pendingShow" | "pendingHide"} */
+/**
+@type {"idle" | "open" | "pendingShow" | "pendingHide"}
+*/
 let state = "idle";
 
 export function setup() {
@@ -178,55 +180,54 @@ function retargetTo(anchor) {
   tooltip.dataset.placement = placement;
   activeAnchor = anchor;
 
-  if (previousAnchorRect) {
-    const nextAnchorRect = anchor.getBoundingClientRect();
-    // both ends of a handoff share the same placement, so the reference point follows it
-    let dx;
-    let dy;
-    if (placement === "right") {
-      // tooltip is left-aligned right of anchor.right and vertically centered on the anchor
-      dx = previousAnchorRect.right - nextAnchorRect.right;
-      dy = previousAnchorRect.top + previousAnchorRect.height / 2 - (nextAnchorRect.top + nextAnchorRect.height / 2);
-    } else {
-      // tooltip is centered horizontally over the anchor and bottom-aligned above anchor.top
-      dx = previousAnchorRect.left + previousAnchorRect.width / 2 - (nextAnchorRect.left + nextAnchorRect.width / 2);
-      dy = previousAnchorRect.top - nextAnchorRect.top;
-    }
-    slideAnim = slideFrom(tooltip, dx, dy);
+  if (!previousAnchorRect) {
+    return;
   }
+
+  const nextAnchorRect = anchor.getBoundingClientRect();
+  // both ends of a handoff share the same placement, so the reference point follows it
+  let dx;
+  let dy;
+  if (placement === "right") {
+    // tooltip is left-aligned right of anchor.right and vertically centered on the anchor
+    dx = previousAnchorRect.right - nextAnchorRect.right;
+    dy = previousAnchorRect.top + previousAnchorRect.height / 2 - (nextAnchorRect.top + nextAnchorRect.height / 2);
+  } else {
+    // tooltip is centered horizontally over the anchor and bottom-aligned above anchor.top
+    dx = previousAnchorRect.left + previousAnchorRect.width / 2 - (nextAnchorRect.left + nextAnchorRect.width / 2);
+    dy = previousAnchorRect.top - nextAnchorRect.top;
+  }
+  slideAnim = slideFrom(tooltip, dx, dy);
 }
 
 function ensureMigratedTitle(anchor) {
-  if (anchor.hasAttribute("title")) {
-    anchor.dataset.title = anchor.getAttribute("title");
-    anchor.removeAttribute("title");
+  if (!anchor.hasAttribute("title")) {
+    return;
   }
+
+  anchor.dataset.title = anchor.getAttribute("title");
+  anchor.removeAttribute("title");
 }
 
 function closestTooltipAnchor(element) {
-  if (!element) {
-    return;
-  }
-  if (element.getAttribute && (element.getAttribute("title") || element.dataset?.title)) {
-    return element;
-  }
-  return closestTooltipAnchor(element.parentElement);
+  // event target could be the document, which has no closest method
+  return element?.closest?.("[title]:not([title='']), [data-title]:not([data-title=''])") ?? undefined;
 }
 
 /**
- * @typedef {Object} TooltipOptions
- * @property {string} text the tooltip text
- * @property {"top" | "right"} [placement] where the tooltip appears relative to the element;
- *   omit to leave the existing placement untouched (defaults to "top" when never set)
- * @property {number} [delay] hover show delay in ms; omit to leave the existing delay untouched
- */
+@typedef {Object} TooltipOptions
+@property {string} text the tooltip text
+@property {"top" | "right"} [placement] where the tooltip appears relative to the element;
+  omit to leave the existing placement untouched (defaults to "top" when never set)
+@property {number} [delay] hover show delay in ms; omit to leave the existing delay untouched
+*/
 
 /**
- * Prepares the given element to show a tooltip on hover.
- *
- * @param {HTMLElement} element
- * @param {TooltipOptions} options
- */
+Prepares the given element to show a tooltip on hover.
+
+@param {HTMLElement} element
+@param {TooltipOptions} options
+*/
 export function prepareTooltip(element, { text, placement, delay }) {
   if (element.dataset.title) {
     element.dataset.title = text;
@@ -242,19 +243,19 @@ export function prepareTooltip(element, { text, placement, delay }) {
 }
 
 /**
- * Removes everything tooltip related from the given element.
- *
- * @param {HTMLElement} element
- */
+Removes everything tooltip related from the given element.
+
+@param {HTMLElement} element
+*/
 export function disposeTooltip(element) {
   element.removeAttribute("title");
   delete element.dataset.title;
 }
 
 /**
- * Hides the tooltip at once, without fading out - e.g. when something else opens over its anchor.
- * A tooltip waiting for its hover delay is not shown anymore.
- */
+Hides the tooltip at once, without fading out - e.g. when something else opens over its anchor.
+A tooltip waiting for its hover delay is not shown anymore.
+*/
 export function hideTooltip() {
   clearTimeout(showTimerId);
   showTimerId = undefined;

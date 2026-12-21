@@ -20,7 +20,9 @@ class FakeIntersectionObserver {
     this.observed.clear();
   }
 
-  /** test helper: simulate the browser reporting a new intersection ratio */
+  /**
+  test helper: simulate the browser reporting a new intersection ratio
+  */
   trigger(target, intersectionRatio) {
     this.callback([{ target, intersectionRatio }]);
   }
@@ -28,7 +30,7 @@ class FakeIntersectionObserver {
 
 describe("sticky", function () {
   beforeAll(async function () {
-    globalThis.IntersectionObserver = FakeIntersectionObserver;
+    vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
     await import("../sticky");
   });
 

@@ -34,7 +34,7 @@ export class DepartmentPicker extends HTMLElement {
     const checkboxes = [all, ...departments];
 
     let snapshot = checkboxes.map((checkbox) => checkbox.checked);
-    let confirmed = false;
+    let isConfirmed = false;
 
     const filter = (query) => {
       const normalizedQuery = query.trim().toLocaleLowerCase();
@@ -52,20 +52,20 @@ export class DepartmentPicker extends HTMLElement {
       event.stopPropagation();
 
       const { target } = event;
-      const noDepartmentChecked = departments.every((department) => !department.checked);
+      const isNoDepartmentChecked = departments.every((department) => !department.checked);
       if (target === all) {
         if (all.checked) {
           for (const department of departments) {
             department.checked = false;
           }
-        } else if (noDepartmentChecked) {
+        } else if (isNoDepartmentChecked) {
           // an empty selection falls back to the own departments on the server - keep "all persons" instead
           all.checked = true;
         }
       } else if (departments.includes(target)) {
         if (target.checked) {
           all.checked = false;
-        } else if (noDepartmentChecked) {
+        } else if (isNoDepartmentChecked) {
           all.checked = true;
         }
       }
@@ -74,12 +74,12 @@ export class DepartmentPicker extends HTMLElement {
     const handleToggle = (event) => {
       if (event.newState === "open") {
         snapshot = checkboxes.map((checkbox) => checkbox.checked);
-        confirmed = false;
+        isConfirmed = false;
         if (search) {
           search.value = "";
           filter("");
         }
-      } else if (!confirmed) {
+      } else if (!isConfirmed) {
         for (const [index, checkbox] of checkboxes.entries()) {
           checkbox.checked = snapshot[index];
         }
@@ -87,7 +87,7 @@ export class DepartmentPicker extends HTMLElement {
     };
 
     const handleConfirm = () => {
-      confirmed = true;
+      isConfirmed = true;
     };
 
     const handleSearchInput = () => filter(search.value);
@@ -95,13 +95,15 @@ export class DepartmentPicker extends HTMLElement {
     const handlePageShow = (event) => {
       // a page restored from the back/forward cache keeps the ticks of the selection it was left with, while the
       // button still shows the rendered one - go back to the rendered selection
-      if (event.persisted) {
-        for (const checkbox of checkboxes) {
-          checkbox.checked = checkbox.defaultChecked;
-        }
-        snapshot = checkboxes.map((checkbox) => checkbox.checked);
-        confirmed = false;
+      if (!event.persisted) {
+        return;
       }
+
+      for (const checkbox of checkboxes) {
+        checkbox.checked = checkbox.defaultChecked;
+      }
+      snapshot = checkboxes.map((checkbox) => checkbox.checked);
+      isConfirmed = false;
     };
 
     this.addEventListener("change", handleChange);
@@ -109,7 +111,7 @@ export class DepartmentPicker extends HTMLElement {
     confirm.addEventListener("click", handleConfirm);
     search?.addEventListener("input", handleSearchInput);
     search?.addEventListener("keydown", preventSubmitOnEnter);
-    globalThis.addEventListener("pageshow", handlePageShow);
+    addEventListener("pageshow", handlePageShow);
 
     this.#cleanup = () => {
       this.removeEventListener("change", handleChange);
@@ -117,7 +119,7 @@ export class DepartmentPicker extends HTMLElement {
       confirm.removeEventListener("click", handleConfirm);
       search?.removeEventListener("input", handleSearchInput);
       search?.removeEventListener("keydown", preventSubmitOnEnter);
-      globalThis.removeEventListener("pageshow", handlePageShow);
+      removeEventListener("pageshow", handlePageShow);
     };
   }
 

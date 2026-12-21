@@ -40,9 +40,7 @@ describe("application-replacement-select", function () {
   afterEach(function () {
     vi.clearAllTimers();
 
-    while (document.body.firstChild) {
-      document.body.firstChild.remove();
-    }
+    document.body.replaceChildren();
 
     vi.clearAllMocks();
   });
@@ -164,14 +162,12 @@ describe("application-replacement-select", function () {
     await Promise.resolve();
     await Promise.resolve();
 
-    expect(document.body.querySelectorAll("#replacement-section-container ul li")).toHaveLength(0);
+    expect(document.querySelectorAll("#replacement-section-container ul li")).toHaveLength(0);
 
     // await response.text
     await Promise.resolve();
 
-    expect(document.body.querySelector("#replacement-section-container ul").innerHTML).toBe(
-      "<li>awesome response</li>",
-    );
+    expect(document.querySelector("#replacement-section-container ul").innerHTML).toBe("<li>awesome response</li>");
   });
 
   it("delays response render to have a smooth transition", async function () {
@@ -192,7 +188,7 @@ describe("application-replacement-select", function () {
     // await response.text
     await Promise.resolve();
 
-    expect(document.body.querySelectorAll("#replacement-section-container ul li")).toHaveLength(0);
+    expect(document.querySelectorAll("#replacement-section-container ul li")).toHaveLength(0);
 
     vi.advanceTimersToNextTimer();
 
@@ -202,7 +198,7 @@ describe("application-replacement-select", function () {
     // await response.text
     await Promise.resolve();
 
-    expect(document.body.querySelectorAll("#replacement-section-container ul li")).toHaveLength(1);
+    expect(document.querySelectorAll("#replacement-section-container ul li")).toHaveLength(1);
   });
 
   it.each([[true], [false]])(

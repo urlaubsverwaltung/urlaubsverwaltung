@@ -8,14 +8,14 @@ const initialDark = html.classList.contains("theme-dark");
 const { matches: prefersDark } = useMedia("(prefers-color-scheme: dark)");
 
 /**
- * @typedef {'light' | 'dark'} theme
- */
+@typedef {'light' | 'dark'} theme
+*/
 
 /**
- * Creates an observable theme container having value of type {@link theme}.
- *
- * @return {{theme: observable}}
- */
+Creates an observable theme container having value of type {@link theme}.
+
+@return {{theme: observable}}
+*/
 export function useTheme() {
   let theme;
 

@@ -1,6 +1,6 @@
 import format from "../../../lib/date-fns/format";
 import { localisation as de } from "./de";
-// eslint-disable-next-line unicorn/prevent-abbreviations
+// eslint-disable-next-line unicorn/name-replacements
 import { localisation as el } from "./el";
 import { localisation as en } from "./en";
 import { localisation as enGB } from "./en-gb";
@@ -25,25 +25,25 @@ export function createDatepickerLocalization({ locale }) {
 
   return {
     /**
-     * format used for the visually visible date string of the input element.
-     * @type {string}
-     */
+    format used for the visually visible date string of the input element.
+    @type {string}
+    */
     dateFormat,
 
     /**
-     * short date format used by duet-date-picker for screen reader description only.
-     *
-     * note that duet does not use this pattern to format a date! duet has a hard coded one!
-     * we're (mis)using this to enhance the date-picker visuals :x
-     * therefore this value has to match the <a href="https://github.com/duetds/date-picker/blob/v1.2.0/src/components/duet-date-picker/duet-date-picker.tsx#L219">duet-date-picker implementation</a>!
-     *
-     *  @type {string}
-     */
+    short date format used by duet-date-picker for screen reader description only.
+
+    note that duet does not use this pattern to format a date! duet has a hard coded one!
+    we're (mis)using this to enhance the date-picker visuals :x
+    therefore this value has to match the <a href="https://github.com/duetds/date-picker/blob/v1.2.0/src/components/duet-date-picker/duet-date-picker.tsx#L219">duet-date-picker implementation</a>!
+
+     @type {string}
+    */
     dateFormatShort,
 
     /**
-     * duet-date-picker adapter to format and parse user input.
-     */
+    duet-date-picker adapter to format and parse user input.
+    */
     dateAdapter: {
       parse(value, duetCreateDate) {
         const matches = (value || "").match(dateFormatPattern);

@@ -52,21 +52,21 @@ export const HolidayService = (function () {
   let personId;
 
   /**
-   *
-   * @param {string} endpoint
-   * @param {{}} parameters
-   * @returns {Promise}
-   */
+
+  @param {string} endpoint
+  @param {{}} parameters
+  @returns {Promise}
+  */
   function fetch(endpoint, parameters) {
     const url = apiPrefix + endpoint + paramize(parameters);
     return getJSON(url);
   }
 
   function cacheAbsences(year) {
-    const absenceCache = (_CACHE["absences"] = _CACHE["absences"] || {});
+    const absenceCache = (_CACHE["absences"] ||= {});
 
     return function (data) {
-      absenceCache[year] = absenceCache[year] || [];
+      absenceCache[year] ||= [];
       barExtents = [];
 
       for (let absence of data.absences) {
@@ -76,10 +76,10 @@ export const HolidayService = (function () {
   }
 
   function cachePublicHoliday(year) {
-    const publicHolidayCache = (_CACHE["publicHoliday"] = _CACHE["publicHoliday"] || {});
+    const publicHolidayCache = (_CACHE["publicHoliday"] ||= {});
 
     return function (data) {
-      publicHolidayCache[year] = publicHolidayCache[year] || [];
+      publicHolidayCache[year] ||= [];
       barExtents = [];
 
       for (let publicHoliday of data.publicHolidays) {
@@ -90,7 +90,7 @@ export const HolidayService = (function () {
 
   // own cache, so a failed request is retried and never hides the public holidays (or the other way round)
   function cacheCompanyClosures(year) {
-    const companyClosureCache = (_CACHE["companyClosure"] = _CACHE["companyClosure"] || {});
+    const companyClosureCache = (_CACHE["companyClosure"] ||= {});
 
     return function (data) {
       companyClosureCache[year] = data.companyClosures;
@@ -99,10 +99,10 @@ export const HolidayService = (function () {
   }
 
   function cacheBlackoutPeriods(year) {
-    const blackoutPeriodCache = (_CACHE["blackoutPeriod"] = _CACHE["blackoutPeriod"] || {});
+    const blackoutPeriodCache = (_CACHE["blackoutPeriod"] ||= {});
 
     return function (data) {
-      blackoutPeriodCache[year] = blackoutPeriodCache[year] || [];
+      blackoutPeriodCache[year] ||= [];
 
       for (let blackoutPeriod of data.blackoutPeriods) {
         blackoutPeriodCache[year].push(blackoutPeriod);
@@ -121,7 +121,7 @@ export const HolidayService = (function () {
 
   const HALVES = { FULL: ["MORNING", "NOON"], MORNING: ["MORNING"], NOON: ["NOON"] };
 
-  const isLoaded = (cacheKey, year) => Boolean(_CACHE[cacheKey]?.[year]);
+  const isLoaded = (cacheKey, year) => Object.hasOwn(_CACHE[cacheKey] ?? {}, year);
 
   // the years of the vacation or sick note whose absences or public holidays are not loaded yet
   function missingYearsOf(absence) {
@@ -146,13 +146,14 @@ export const HolidayService = (function () {
     return publicHolidaysForYear.filter((absence) => absence.date === formattedDate);
   }
 
-  const covers = (absent, half) => absent === "FULL" || absent === half;
+  const isHalfCovered = (absent, half) => absent === "FULL" || absent === half;
 
   // the vacation or sick note on the half ("MORNING" or "NOON") of a day
   function personalAbsenceOn({ date, half }) {
     return getAbsencesForDate(date).find(
       (absence) =>
-        (absence.absenceType === "VACATION" || absence.absenceType === "SICK_NOTE") && covers(absence.absent, half),
+        (absence.absenceType === "VACATION" || absence.absenceType === "SICK_NOTE") &&
+        isHalfCovered(absence.absent, half),
     );
   }
 
@@ -160,9 +161,10 @@ export const HolidayService = (function () {
   // has days on them as well, which are no work days.
   function isWorkingHalf({ date, half }) {
     return (
-      !getAbsencesForDate(date).some(
-        (absence) => absence.absenceType === "NO_WORKDAY" && covers(absence.absent, half),
-      ) && !getPublicHolidaysForDate(date).some((publicHoliday) => covers(publicHoliday.absencePeriodName, half))
+      getAbsencesForDate(date).every(
+        (absence) => !(absence.absenceType === "NO_WORKDAY" && isHalfCovered(absence.absent, half)),
+      ) &&
+      getPublicHolidaysForDate(date).every((publicHoliday) => !isHalfCovered(publicHoliday.absencePeriodName, half))
     );
   }
 
@@ -172,9 +174,9 @@ export const HolidayService = (function () {
     half === "NOON" ? { date, half: "MORNING" } : { date: subDays(date, 1), half: "NOON" };
 
   /**
-   * @returns the vacation or sick note next to the half day, skipping half days off;
-   *          `undefined` when a working half day without one comes first. ends with the loaded years.
-   */
+  @returns the vacation or sick note next to the half day, skipping half days off;
+           `undefined` when a working half day without one comes first. ends with the loaded years.
+  */
   function adjacentAbsence(halfDay, step) {
     let current = step(halfDay);
     while (!personalAbsenceOn(current) && !isWorkingHalf(current)) {
@@ -318,10 +320,10 @@ export const HolidayService = (function () {
 
     isPersonalHolidayFull: function (date) {
       return (
-        this.isPersonalHolidayFullWaiting(date) ||
-        this.isPersonalHolidayFullTemporaryApproved(date) ||
-        this.isPersonalHolidayFullApproved(date) ||
-        this.isPersonalHolidayFullCancellationRequest(date)
+        HolidayService.isPersonalHolidayFullWaiting(date) ||
+        HolidayService.isPersonalHolidayFullTemporaryApproved(date) ||
+        HolidayService.isPersonalHolidayFullApproved(date) ||
+        HolidayService.isPersonalHolidayFullCancellationRequest(date)
       );
     },
 
@@ -343,19 +345,19 @@ export const HolidayService = (function () {
 
     isHalfDayAbsence: function (date) {
       return (
-        this.isPersonalHolidayMorning(date) ||
-        this.isPersonalHolidayNoon(date) ||
-        this.isSickDayMorning(date) ||
-        this.isSickDayNoon(date)
+        HolidayService.isPersonalHolidayMorning(date) ||
+        HolidayService.isPersonalHolidayNoon(date) ||
+        HolidayService.isSickDayMorning(date) ||
+        HolidayService.isSickDayNoon(date)
       );
     },
 
     isPersonalHolidayMorning: function (date) {
       return (
-        this.isPersonalHolidayMorningWaiting(date) ||
-        this.isPersonalHolidayMorningTemporaryApproved(date) ||
-        this.isPersonalHolidayMorningApproved(date) ||
-        this.isPersonalHolidayMorningCancellationRequest(date)
+        HolidayService.isPersonalHolidayMorningWaiting(date) ||
+        HolidayService.isPersonalHolidayMorningTemporaryApproved(date) ||
+        HolidayService.isPersonalHolidayMorningApproved(date) ||
+        HolidayService.isPersonalHolidayMorningCancellationRequest(date)
       );
     },
 
@@ -377,10 +379,10 @@ export const HolidayService = (function () {
 
     isPersonalHolidayNoon: function (date) {
       return (
-        this.isPersonalHolidayNoonWaiting(date) ||
-        this.isPersonalHolidayNoonTemporaryApproved(date) ||
-        this.isPersonalHolidayNoonApproved(date) ||
-        this.isPersonalHolidayNoonCancellationRequest(date)
+        HolidayService.isPersonalHolidayNoonWaiting(date) ||
+        HolidayService.isPersonalHolidayNoonTemporaryApproved(date) ||
+        HolidayService.isPersonalHolidayNoonApproved(date) ||
+        HolidayService.isPersonalHolidayNoonCancellationRequest(date)
       );
     },
 
@@ -431,15 +433,15 @@ export const HolidayService = (function () {
     },
 
     /**
-     * A vacation or sick note of several days is drawn as one bar. It runs across no workdays and public holidays
-     * in between, and at the start or end of its period, which are drawn as a bridge.
-     *
-     * @param {Date} date
-     * @returns {Array} the pieces of the bars on the day, as
-     *          `{absent, absence, bridge, continuesBefore, continuesAfter, barOffset, barLength}`.
-     *          `absent` is "FULL" for a piece over the whole day, else "MORNING" or "NOON". `barOffset` is the number of
-     *          half days of the bar before the piece, `barLength` the number of half days of the whole bar.
-     */
+    A vacation or sick note of several days is drawn as one bar. It runs across no workdays and public holidays
+    in between, and at the start or end of its period, which are drawn as a bridge.
+
+    @param {Date} date
+    @returns {Array} the pieces of the bars on the day, as
+             `{absent, absence, bridge, continuesBefore, continuesAfter, barOffset, barLength}`.
+             `absent` is "FULL" for a piece over the whole day, else "MORNING" or "NOON". `barOffset` is the number of
+             half days of the bar before the piece, `barLength` the number of half days of the whole bar.
+    */
     getAbsenceBarPieces: function (date) {
       const morning = absenceBarPiece({ date, half: "MORNING" });
       const noon = absenceBarPiece({ date, half: "NOON" });
@@ -454,8 +456,8 @@ export const HolidayService = (function () {
     },
 
     /**
-     * @returns {Array} the vacation or sick note of the day as `[full, morning, noon]`, `undefined` for free parts
-     */
+    @returns {Array} the vacation or sick note of the day as `[full, morning, noon]`, `undefined` for free parts
+    */
     getPersonalAbsences: function (date) {
       const personal = getAbsencesForDate(date).filter(
         (absence) => absence.absenceType === "VACATION" || absence.absenceType === "SICK_NOTE",
@@ -464,38 +466,38 @@ export const HolidayService = (function () {
     },
 
     /**
-     * @param {Date} date
-     * @param {"MORNING"|"NOON"} half
-     * @returns {boolean} whether the half is neither no workday nor public holiday
-     */
+    @param {Date} date
+    @param {"MORNING"|"NOON"} half
+    @returns {boolean} whether the half is neither no workday nor public holiday
+    */
     isWorkingHalf: function (date, half) {
       return isWorkingHalf({ date, half });
     },
 
     /**
-     * @returns {"FULL"|"MORNING"|"NOON"|undefined} the part of the day without work, `undefined` on a workday
-     */
+    @returns {"FULL"|"MORNING"|"NOON"|undefined} the part of the day without work, `undefined` on a workday
+    */
     getNoWorkday: function (date) {
       return getAbsencesForDate(date).find((absence) => absence.absenceType === "NO_WORKDAY")?.absent;
     },
 
     /**
-     * @returns {"FULL"|"MORNING"|"NOON"|undefined} the part of the day that is a public holiday, `undefined` on none
-     */
+    @returns {"FULL"|"MORNING"|"NOON"|undefined} the part of the day that is a public holiday, `undefined` on none
+    */
     getPublicHoliday: function (date) {
       return getPublicHolidaysForDate(date)[0]?.absencePeriodName;
     },
 
     /**
-     * @returns {Array} the vacations and sick notes whose bar runs across the day without being on it,
-     *          see {@link getAbsenceBarPieces}
-     */
+    @returns {Array} the vacations and sick notes whose bar runs across the day without being on it,
+             see {@link getAbsenceBarPieces}
+    */
     getBridgedAbsences: function (date) {
-      const personal = this.getPersonalAbsences(date).filter(Boolean);
-      return this.getAbsenceBarPieces(date)
+      const personal = HolidayService.getPersonalAbsences(date).filter(Boolean);
+      return HolidayService.getAbsenceBarPieces(date)
         .filter(({ bridge }) => bridge)
         .map(({ absence }) => absence)
-        .filter((absence) => !personal.some((other) => isSameAbsence(absence, other)));
+        .filter((absence) => personal.every((other) => !isSameAbsence(absence, other)));
     },
 
     getTypeId: function (date) {
@@ -517,19 +519,19 @@ export const HolidayService = (function () {
     },
 
     /**
-     *
-     * @param {Date} from
-     * @param {Date} [to]
-     */
+
+    @param {Date} from
+    @param {Date} [to]
+    */
     bookHoliday: function (from, to) {
-      document.location.href = this.getNewHolidayUrl(from, to);
+      document.location.href = HolidayService.getNewHolidayUrl(from, to);
     },
 
     /**
-     * @param {Date} from
-     * @param {Date} [to]
-     * @param {"MORNING"|"NOON"} [dayLength] the form preselects a full day without it
-     */
+    @param {Date} from
+    @param {Date} [to]
+    @param {"MORNING"|"NOON"} [dayLength] the form preselects a full day without it
+    */
     getNewHolidayUrl: function (from, to, dayLength) {
       const parameters = {
         personId: personId,
@@ -544,11 +546,11 @@ export const HolidayService = (function () {
     },
 
     /**
-     * The whole vacation or sick note. Its work days are known once all of its years are loaded,
-     * see {@link fetchAbsencePeriod}.
-     *
-     * @returns {{from: Date, to: Date, workDays: number|undefined}} `workDays` is `undefined` while a year is missing
-     */
+    The whole vacation or sick note. Its work days are known once all of its years are loaded,
+    see {@link fetchAbsencePeriod}.
+
+    @returns {{from: Date, to: Date, workDays: number|undefined}} `workDays` is `undefined` while a year is missing
+    */
     getAbsencePeriod: function (absence) {
       const from = parseISO(absence.from);
       const to = parseISO(absence.to);
@@ -563,13 +565,15 @@ export const HolidayService = (function () {
     },
 
     /**
-     * Loads the years of the vacation or sick note the calendar has not loaded.
-     *
-     * @returns {Promise<boolean>} whether a year has been loaded
-     */
+    Loads the years of the vacation or sick note the calendar has not loaded.
+
+    @returns {Promise<boolean>} whether a year has been loaded
+    */
     fetchAbsencePeriod: async function (absence) {
       const missingYears = missingYearsOf(absence);
-      await Promise.all(missingYears.flatMap((year) => [this.fetchAbsences(year), this.fetchPublicHolidays(year)]));
+      await Promise.all(
+        missingYears.flatMap((year) => [HolidayService.fetchAbsences(year), HolidayService.fetchPublicHolidays(year)]),
+      );
       return missingYears.length > 0;
     },
 
@@ -578,59 +582,82 @@ export const HolidayService = (function () {
     },
 
     /**
-     * Shared function to fetch and cache data for a given endpoint and cache key.
-     * @param {string} endpoint
-     * @param {number} year
-     * @param {Object} parameters
-     * @param {string} cacheKey
-     * @param {Function} cacheHandler
-     * @returns {Promise}
-     */
+    Shared function to fetch and cache data for a given endpoint and cache key.
+    @param {string} endpoint
+    @param {number} year
+    @param {Object} parameters
+    @param {string} cacheKey
+    @param {Function} cacheHandler
+    @returns {Promise}
+    */
     fetchAndCache: function (endpoint, year, parameters, cacheKey, cacheHandler) {
-      _CACHE[cacheKey] = _CACHE[cacheKey] || {};
+      _CACHE[cacheKey] ||= {};
 
-      if (_CACHE[cacheKey][year]) {
+      if (Object.hasOwn(_CACHE[cacheKey], year)) {
         return Promise.resolve(_CACHE[cacheKey][year]);
       }
 
-      _PENDING[cacheKey] = _PENDING[cacheKey] || {};
-      if (_PENDING[cacheKey][year]) {
+      _PENDING[cacheKey] ||= {};
+      if (Object.hasOwn(_PENDING[cacheKey], year)) {
         return _PENDING[cacheKey][year];
       }
 
-      const firstDayOfYear = formatISO(startOfYear(parse(year.toString(), "yyyy", new Date())), {
+      const dateOfYear = parse(String(year), "yyyy", new Date());
+      const firstDayOfYear = formatISO(startOfYear(dateOfYear), {
         representation: "date",
       });
-      const lastDayOfYear = formatISO(endOfYear(parse(year.toString(), "yyyy", new Date())), {
+      const lastDayOfYear = formatISO(endOfYear(dateOfYear), {
         representation: "date",
       });
 
-      const request = fetch(endpoint, { from: firstDayOfYear, to: lastDayOfYear, ...parameters })
-        .then(cacheHandler(year))
-        .finally(() => {
+      const cache = cacheHandler(year);
+      const request = (async () => {
+        try {
+          return cache(await fetch(endpoint, { from: firstDayOfYear, to: lastDayOfYear, ...parameters }));
+        } finally {
           // a failed request is sent again the next time the year is asked for
           delete _PENDING[cacheKey][year];
-        });
+        }
+      })();
       _PENDING[cacheKey][year] = request;
       return request;
     },
 
     /**
-     * Fetches the public holidays and the company closures of the year.
-     * A failing company closures request is not fatal, it is retried by the next call.
-     *
-     * @param {number} year
-     * @returns {Promise}
-     */
+    Fetches the public holidays and the company closures of the year.
+    A failing company closures request is not fatal, it is retried by the next call.
+
+    @param {number} year
+    @returns {Promise}
+    */
     fetchPublicHolidays: function (year) {
+      const fetchCompanyClosures = async () => {
+        try {
+          return await HolidayService.fetchAndCache(
+            "/company-closures",
+            year,
+            {},
+            "companyClosure",
+            cacheCompanyClosures,
+          );
+        } catch {
+          return [];
+        }
+      };
       return Promise.all([
-        this.fetchAndCache("/persons/" + personId + "/public-holidays", year, {}, "publicHoliday", cachePublicHoliday),
-        this.fetchAndCache("/company-closures", year, {}, "companyClosure", cacheCompanyClosures).catch(() => []),
+        HolidayService.fetchAndCache(
+          "/persons/" + personId + "/public-holidays",
+          year,
+          {},
+          "publicHoliday",
+          cachePublicHoliday,
+        ),
+        fetchCompanyClosures(),
       ]);
     },
 
     fetchAbsences: function (year) {
-      return this.fetchAndCache(
+      return HolidayService.fetchAndCache(
         "/persons/" + personId + "/absences",
         year,
         { "absence-types": "vacation,sick_note,no_workday" },
@@ -640,17 +667,21 @@ export const HolidayService = (function () {
     },
 
     /**
-     * Loads everything the calendar shows of the year.
-     *
-     * @param {number} year
-     * @returns {Promise}
-     */
+    Loads everything the calendar shows of the year.
+
+    @param {number} year
+    @returns {Promise}
+    */
     fetchYear: function (year) {
-      return Promise.all([this.fetchPublicHolidays(year), this.fetchAbsences(year), this.fetchBlackoutPeriods(year)]);
+      return Promise.all([
+        HolidayService.fetchPublicHolidays(year),
+        HolidayService.fetchAbsences(year),
+        HolidayService.fetchBlackoutPeriods(year),
+      ]);
     },
 
     fetchBlackoutPeriods: function (year) {
-      return this.fetchAndCache(
+      return HolidayService.fetchAndCache(
         "/persons/" + personId + "/blackout-periods",
         year,
         {},

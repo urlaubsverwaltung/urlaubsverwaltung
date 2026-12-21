@@ -17,16 +17,14 @@ describe("sick-notes-statistics", function () {
   beforeEach(function () {
     vi.resetModules();
 
-    globalThis.localStorage.clear();
-    globalThis.uv = { userId: "user-1" };
+    localStorage.clear();
+    vi.stubGlobal("uv", { userId: "user-1" });
 
     chartInstances = [];
     MockApexCharts = vi.fn().mockImplementation(function (element, options) {
-      this.element = element;
-      this.options = options;
-      this.render = vi.fn();
-      this.updateOptions = vi.fn().mockResolvedValue();
-      chartInstances.push(this);
+      const chart = { element, options, render: vi.fn(), updateOptions: vi.fn().mockResolvedValue() };
+      chartInstances.push(chart);
+      return chart;
     });
 
     themeObservable = observable("light");
@@ -34,7 +32,7 @@ describe("sick-notes-statistics", function () {
 
     vi.doMock("apexcharts/core", () => ({ default: MockApexCharts }));
     vi.doMock("../../js/use-theme", () => ({ useTheme: () => ({ theme: themeObservable }) }));
-    vi.doMock("../../js/motion", () => ({ prefersReducedMotion: () => reducedMotion }));
+    vi.doMock("../../js/motion", () => ({ isReducedMotionPreferred: () => reducedMotion }));
 
     document.body.innerHTML = `
       <div id="sicknote-statistic-chart"></div>
@@ -44,14 +42,14 @@ describe("sick-notes-statistics", function () {
   });
 
   afterEach(function () {
-    document.body.innerHTML = "";
+    document.body.replaceChildren();
     delete globalThis.sicknoteStatistic;
     delete globalThis.uv;
-    globalThis.localStorage.clear();
+    localStorage.clear();
   });
 
   function setSicknoteStatistic(overrides) {
-    globalThis.sicknoteStatistic = {
+    vi.stubGlobal("sicknoteStatistic", {
       dataseriesNames: ["Krank", "Kind krank"],
       dataseriesValues: [
         { year: 2023, data: [1, 2, 3] },
@@ -68,7 +66,7 @@ describe("sick-notes-statistics", function () {
       ],
       dataseriesValuesForAtLeastOneSickNotePercent: [42, 37],
       ...overrides,
-    };
+    });
   }
 
   async function loadModule() {
@@ -203,10 +201,10 @@ describe("sick-notes-statistics", function () {
   describe("sick rate chart", function () {
     // apexcharts hands over the month index in w.globals.labels here (numeric x-axis), which is
     // exactly what the tooltip must not use
-    function callSickRateTooltip(seriesValues, dataPointIndex) {
+    function callSickRateTooltip(seriesValues) {
       return sickRateChart().options.tooltip.custom({
         series: seriesValues,
-        dataPointIndex,
+        dataPointIndex: 1,
         w: {
           globals: { labels: [1, 2, 3], seriesNames: ["2024", "2023"] },
           config: { colors: ["rate", "rate-light"] },
@@ -262,13 +260,10 @@ describe("sick-notes-statistics", function () {
       setSicknoteStatistic();
       await loadModule();
 
-      const html = callSickRateTooltip(
-        [
-          [9, 12],
-          [8, 10],
-        ],
-        1,
-      );
+      const html = callSickRateTooltip([
+        [9, 12],
+        [8, 10],
+      ]);
 
       expect(html).toContain("2024: 12% (+2% / +20%)");
       expect(html).toContain("2023: 10%");
@@ -281,19 +276,16 @@ describe("sick-notes-statistics", function () {
       setSicknoteStatistic();
       await loadModule();
 
-      const html = callSickRateTooltip(
-        [
-          [9, 12],
-          [8, 10],
-        ],
-        1,
-      );
+      const html = callSickRateTooltip([
+        [9, 12],
+        [8, 10],
+      ]);
 
       expect(html).toContain('<div class="sicknote-statistics-tooltip-title">Feb</div>');
     });
 
     it("restores a line the user hid before the reload", async function () {
-      globalThis.localStorage.setItem(
+      localStorage.setItem(
         "uv:chart-series-visibility:user-1:sicknote-statistics-sick-rate",
         JSON.stringify({ version: new Date("2026-08-05").toISOString(), hiddenIds: ["sick-rate-compare"] }),
       );
@@ -308,10 +300,10 @@ describe("sick-notes-statistics", function () {
   });
 
   describe("tooltip custom rendering", function () {
-    function callTooltip(seriesValues, dataPointIndex = 0) {
+    function callTooltip(seriesValues) {
       return barChart().options.tooltip.custom({
         series: seriesValues,
-        dataPointIndex,
+        dataPointIndex: 0,
         w: {
           globals: {
             labels: ["Jan", "Feb", "Mar"],
@@ -328,7 +320,7 @@ describe("sick-notes-statistics", function () {
       setSicknoteStatistic();
       await loadModule();
 
-      const html = callTooltip([[10], [5], [12], [6]], 0);
+      const html = callTooltip([[10], [5], [12], [6]]);
       expect(html).toContain('<div class="sicknote-statistics-tooltip-title">Jan</div>');
     });
 
@@ -336,7 +328,7 @@ describe("sick-notes-statistics", function () {
       setSicknoteStatistic();
       await loadModule();
 
-      const html = callTooltip([[10], [5], [12], [6]], 0);
+      const html = callTooltip([[10], [5], [12], [6]]);
       const sickCurrentIndex = html.indexOf("Krank 2024");
       const sickPreviousIndex = html.indexOf("Krank 2023");
       const childCurrentIndex = html.indexOf("Kind krank 2024");
@@ -352,7 +344,7 @@ describe("sick-notes-statistics", function () {
       setSicknoteStatistic();
       await loadModule();
 
-      const html = callTooltip([[10], [5], [12], [6]], 0);
+      const html = callTooltip([[10], [5], [12], [6]]);
       expect(html).toContain("Krank 2023: 10");
       expect(html).toContain("Kind krank 2023: 5");
     });
@@ -361,7 +353,7 @@ describe("sick-notes-statistics", function () {
       setSicknoteStatistic();
       await loadModule();
 
-      const html = callTooltip([[10], [5], [12], [6]], 0);
+      const html = callTooltip([[10], [5], [12], [6]]);
       // sick: 12 vs 10 -> +2 / +20%
       expect(html).toContain("Krank 2024: 12 (+2 / +20%)");
       // child-sick: 6 vs 5 -> +1 / +20%
@@ -372,7 +364,7 @@ describe("sick-notes-statistics", function () {
       setSicknoteStatistic();
       await loadModule();
 
-      const html = callTooltip([[10], [5], [8], [6]], 0);
+      const html = callTooltip([[10], [5], [8], [6]]);
       // sick: 8 vs 10 -> -2 / -20%
       expect(html).toContain("Krank 2024: 8 (-2 / -20%)");
     });
@@ -381,7 +373,7 @@ describe("sick-notes-statistics", function () {
       setSicknoteStatistic();
       await loadModule();
 
-      const html = callTooltip([[0], [5], [3], [6]], 0);
+      const html = callTooltip([[0], [5], [3], [6]]);
       expect(html).toContain("Krank 2024: 3 (+3)");
       expect(html).not.toContain("Krank 2024: 3 (+3 /");
     });
@@ -391,7 +383,7 @@ describe("sick-notes-statistics", function () {
       await loadModule();
 
       // seriesValues[0] (previous-year sick) has no entry at dataPointIndex 0
-      const html = callTooltip([[], [5], [12], [6]], 0);
+      const html = callTooltip([[], [5], [12], [6]]);
       expect(html).toContain("Krank 2024: 12");
       expect(html).not.toContain("Krank 2024: 12 (");
     });
@@ -400,7 +392,7 @@ describe("sick-notes-statistics", function () {
       setSicknoteStatistic();
       await loadModule();
 
-      const html = callTooltip([[10.36], [5], [12.34], [6]], 0);
+      const html = callTooltip([[10.36], [5], [12.34], [6]]);
       expect(html).toContain("Krank 2023: 10.4");
       expect(html).toContain("Krank 2024: 12.3");
     });
@@ -409,7 +401,7 @@ describe("sick-notes-statistics", function () {
       setSicknoteStatistic();
       await loadModule();
 
-      const html = callTooltip([[10], [5], [12], [6]], 0);
+      const html = callTooltip([[10], [5], [12], [6]]);
       expect(html).toContain('style="background-color: sick"');
       expect(html).toContain('style="background-color: light-sick"');
     });

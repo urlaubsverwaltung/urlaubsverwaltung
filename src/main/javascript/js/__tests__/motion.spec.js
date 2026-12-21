@@ -1,36 +1,39 @@
-import { prefersReducedMotion, slideFrom } from "../motion";
+import { isReducedMotionPreferred, slideFrom } from "../motion";
 
 describe("motion", () => {
   function mockReducedMotion(reduce) {
-    globalThis.matchMedia = vi.fn((query) => ({
-      matches: reduce && query === "(prefers-reduced-motion: reduce)",
-    }));
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((query) => ({
+        matches: reduce && query === "(prefers-reduced-motion: reduce)",
+      })),
+    );
   }
 
   afterEach(() => {
     delete globalThis.matchMedia;
   });
 
-  describe("prefersReducedMotion", () => {
+  describe("isReducedMotionPreferred", () => {
     it("is true when reduced motion is preferred", () => {
       mockReducedMotion(true);
-      expect(prefersReducedMotion()).toBe(true);
+      expect(isReducedMotionPreferred()).toBe(true);
     });
 
     it("is false when reduced motion is not preferred", () => {
       mockReducedMotion(false);
-      expect(prefersReducedMotion()).toBe(false);
+      expect(isReducedMotionPreferred()).toBe(false);
     });
 
     it("follows a change of the preference", () => {
       mockReducedMotion(false);
-      expect(prefersReducedMotion()).toBe(false);
+      expect(isReducedMotionPreferred()).toBe(false);
       mockReducedMotion(true);
-      expect(prefersReducedMotion()).toBe(true);
+      expect(isReducedMotionPreferred()).toBe(true);
     });
 
     it("is false without matchMedia", () => {
-      expect(prefersReducedMotion()).toBe(false);
+      expect(isReducedMotionPreferred()).toBe(false);
     });
   });
 

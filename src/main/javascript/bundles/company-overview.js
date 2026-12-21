@@ -1,6 +1,6 @@
 import "../js/common";
 import { Idiomorph } from "idiomorph/dist/idiomorph.esm.js";
-import { prefersReducedMotion } from "../js/motion";
+import { isReducedMotionPreferred } from "../js/motion";
 
 const frame = document.querySelector("#frame-company-overview");
 
@@ -51,10 +51,12 @@ frame?.addEventListener("turbo:before-frame-render", (event) => {
 
             return false;
           }
-          if (oldNode.matches?.("[data-animate-number]")) {
-            pendingNumbers.push([oldNode, oldNode.textContent, newNode.textContent]);
-            return false;
+          if (!oldNode.matches?.("[data-animate-number]")) {
+            return;
           }
+
+          pendingNumbers.push([oldNode, oldNode.textContent, newNode.textContent]);
+          return false;
         },
       },
     });
@@ -72,17 +74,17 @@ frame?.addEventListener("turbo:before-frame-render", (event) => {
 });
 
 /**
- *
- * @param {HTMLElement} element
- * @param {string} oldValue
- * @param {string} toValue
- * @param {number} [duration]
- */
+
+@param {HTMLElement} element
+@param {string} oldValue
+@param {string} toValue
+@param {number} [duration]
+*/
 function animateNumber(element, oldValue, toValue, duration = 300) {
   const from = parseLocaleNumber(oldValue);
   const to = parseLocaleNumber(toValue);
 
-  if (prefersReducedMotion() || from.value === to.value) {
+  if (isReducedMotionPreferred() || from.value === to.value) {
     element.textContent = toValue;
     return;
   }
@@ -118,7 +120,7 @@ function parseLocaleNumber(text) {
   const fractionPart = numberPart.split(decimalSeparator)[1] ?? "";
   const normalized = numberPart.replaceAll(groupSeparator, "").replace(decimalSeparator, ".");
   return {
-    value: Number.parseFloat(normalized),
+    value: Number(normalized),
     decimals: fractionPart.length,
     suffix,
   };

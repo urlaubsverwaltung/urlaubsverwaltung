@@ -34,7 +34,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-next  > c
       class="calendar-container"
     >
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="7"
         data-datepicker-year="2017"
       >
@@ -907,7 +907,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-next  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="8"
         data-datepicker-year="2017"
       >
@@ -1754,7 +1754,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-next  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="9"
         data-datepicker-year="2017"
       >
@@ -2627,7 +2627,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-next  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="10"
         data-datepicker-year="2017"
       >
@@ -3474,7 +3474,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-next  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="11"
         data-datepicker-year="2017"
       >
@@ -4347,7 +4347,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-next  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="0"
         data-datepicker-year="2018"
       >
@@ -5220,7 +5220,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-next  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="1"
         data-datepicker-year="2018"
       >
@@ -6015,7 +6015,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-next  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="2"
         data-datepicker-year="2018"
       >
@@ -6888,7 +6888,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-next  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="3"
         data-datepicker-year="2018"
       >
@@ -7735,7 +7735,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-next  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="4"
         data-datepicker-year="2018"
       >
@@ -8673,7 +8673,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-prev  > c
       class="calendar-container"
     >
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="7"
         data-datepicker-year="2017"
       >
@@ -9546,7 +9546,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-prev  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="8"
         data-datepicker-year="2017"
       >
@@ -10393,7 +10393,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-prev  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="9"
         data-datepicker-year="2017"
       >
@@ -11266,7 +11266,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-prev  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="10"
         data-datepicker-year="2017"
       >
@@ -12113,7 +12113,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-prev  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="11"
         data-datepicker-year="2017"
       >
@@ -12986,7 +12986,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-prev  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="0"
         data-datepicker-year="2018"
       >
@@ -13859,7 +13859,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-prev  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="1"
         data-datepicker-year="2018"
       >
@@ -14654,7 +14654,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-prev  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="2"
         data-datepicker-year="2018"
       >
@@ -15527,7 +15527,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-prev  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="3"
         data-datepicker-year="2018"
       >
@@ -16374,7 +16374,7 @@ exports[`calendar > ensure correct rendering when clicking .datepicker-prev  > c
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="4"
         data-datepicker-year="2018"
       >
@@ -17310,7 +17310,7 @@ exports[`calendar > renders 1`] = `
       class="calendar-container"
     >
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="7"
         data-datepicker-year="2017"
       >
@@ -18183,7 +18183,7 @@ exports[`calendar > renders 1`] = `
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="8"
         data-datepicker-year="2017"
       >
@@ -19030,7 +19030,7 @@ exports[`calendar > renders 1`] = `
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="9"
         data-datepicker-year="2017"
       >
@@ -19903,7 +19903,7 @@ exports[`calendar > renders 1`] = `
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="10"
         data-datepicker-year="2017"
       >
@@ -20750,7 +20750,7 @@ exports[`calendar > renders 1`] = `
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="11"
         data-datepicker-year="2017"
       >
@@ -21623,7 +21623,7 @@ exports[`calendar > renders 1`] = `
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="0"
         data-datepicker-year="2018"
       >
@@ -22496,7 +22496,7 @@ exports[`calendar > renders 1`] = `
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="1"
         data-datepicker-year="2018"
       >
@@ -23291,7 +23291,7 @@ exports[`calendar > renders 1`] = `
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="2"
         data-datepicker-year="2018"
       >
@@ -24164,7 +24164,7 @@ exports[`calendar > renders 1`] = `
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="3"
         data-datepicker-year="2018"
       >
@@ -25011,7 +25011,7 @@ exports[`calendar > renders 1`] = `
         </ol>
       </div>
       <div
-        class="calendar-month-container "
+        class="calendar-month-container"
         data-datepicker-month="4"
         data-datepicker-year="2018"
       >

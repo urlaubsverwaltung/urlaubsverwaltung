@@ -1,11 +1,14 @@
 describe("info-banner", function () {
   beforeEach(function () {
-    globalThis.injectStyle = vi.fn((css) => {
-      const style = document.createElement("style");
-      style.textContent = css;
-      document.head.append(style);
-      return style;
-    });
+    vi.stubGlobal(
+      "injectStyle",
+      vi.fn((css) => {
+        const style = document.createElement("style");
+        style.textContent = css;
+        document.head.append(style);
+        return style;
+      }),
+    );
   });
 
   afterEach(function () {
@@ -20,7 +23,7 @@ describe("info-banner", function () {
   });
 
   it("injects a height of 0 when there is no #info-banner element", async function () {
-    document.body.innerHTML = ``;
+    document.body.replaceChildren();
 
     await import("../info-banner");
 
@@ -47,7 +50,7 @@ describe("info-banner", function () {
     expect(style.textContent).toBe(":root { --info-banner-height: 42px; }");
 
     getBoundingClientRectSpy.mockReturnValue({ height: 84 });
-    globalThis.dispatchEvent(new Event("resize"));
+    dispatchEvent(new Event("resize"));
 
     expect(style.textContent).toBe(":root { --info-banner-height: 84px; }");
   });

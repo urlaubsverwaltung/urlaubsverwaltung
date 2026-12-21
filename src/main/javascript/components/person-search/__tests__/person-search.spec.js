@@ -12,12 +12,7 @@ describe("person-search", function () {
     vi.useRealTimers();
   });
 
-  function renderPersonSearch({
-    suggestionCount = 2,
-    messageNothingFound = "Nichts gefunden",
-    messageResultsOne = "1 Ergebnis",
-    messageResultsOther = "{0} Ergebnisse",
-  } = {}) {
+  function renderPersonSearch({ suggestionCount = 2 } = {}) {
     const suggestions = Array.from(
       { length: suggestionCount },
       (_, index) => `<li><a href="#suggestion-${index}" data-person-search-suggestion>Suggestion ${index}</a></li>`,
@@ -25,9 +20,9 @@ describe("person-search", function () {
 
     document.body.innerHTML = `
       <uv-person-search
-        data-message-nothing-found="${messageNothingFound}"
-        data-message-results-one="${messageResultsOne}"
-        data-message-results-other="${messageResultsOther}"
+        data-message-nothing-found="Nichts gefunden"
+        data-message-results-one="1 Ergebnis"
+        data-message-results-other="{0} Ergebnisse"
       >
         <form>
           <input type="search" id="person-search-input" />
@@ -64,8 +59,8 @@ describe("person-search", function () {
     };
   }
 
-  function dispatch(type, element, options = {}) {
-    const event = new Event(type, { bubbles: true, cancelable: true, ...options });
+  function dispatch(type, element) {
+    const event = new Event(type, { bubbles: true, cancelable: true });
     element.dispatchEvent(event);
     return event;
   }
@@ -76,8 +71,8 @@ describe("person-search", function () {
     return event;
   }
 
-  function dispatchKey(type, element, key) {
-    const event = new KeyboardEvent(type, { bubbles: true, cancelable: true, key });
+  function dispatchKeydown(element, key) {
+    const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, key });
     element.dispatchEvent(event);
     return event;
   }
@@ -179,10 +174,7 @@ describe("person-search", function () {
 
   describe("result count announcement", function () {
     it("announces the 'nothing found' message when there are no suggestions", function () {
-      const { frame, statusRegion } = renderPersonSearch({
-        suggestionCount: 0,
-        messageNothingFound: "Nichts gefunden",
-      });
+      const { frame, statusRegion } = renderPersonSearch({ suggestionCount: 0 });
 
       frameRender(frame);
 
@@ -190,10 +182,7 @@ describe("person-search", function () {
     });
 
     it("announces the singular results message for one suggestion", function () {
-      const { frame, statusRegion } = renderPersonSearch({
-        suggestionCount: 1,
-        messageResultsOne: "1 Ergebnis",
-      });
+      const { frame, statusRegion } = renderPersonSearch({ suggestionCount: 1 });
 
       frameRender(frame);
 
@@ -201,10 +190,7 @@ describe("person-search", function () {
     });
 
     it("announces the plural results message with the count for multiple suggestions", function () {
-      const { frame, statusRegion } = renderPersonSearch({
-        suggestionCount: 3,
-        messageResultsOther: "{0} Ergebnisse",
-      });
+      const { frame, statusRegion } = renderPersonSearch({ suggestionCount: 3 });
 
       frameRender(frame);
 
@@ -269,7 +255,7 @@ describe("person-search", function () {
       const { widget, popover, frame } = renderPersonSearch();
       frameRender(frame);
 
-      dispatchKey("keydown", widget, "a");
+      dispatchKeydown(widget, "a");
 
       expect(popover.hidePopover).not.toHaveBeenCalled();
     });
@@ -279,7 +265,7 @@ describe("person-search", function () {
       frameRender(frame);
       const focusSpy = vi.spyOn(input, "focus");
 
-      const event = dispatchKey("keydown", widget, "Escape");
+      const event = dispatchKeydown(widget, "Escape");
 
       expect(event.defaultPrevented).toBe(true);
       expect(popover.hidePopover).toHaveBeenCalledTimes(1);
@@ -290,7 +276,7 @@ describe("person-search", function () {
       const { widget, suggestions } = renderPersonSearch();
       const focusSpy = vi.spyOn(suggestions[0], "focus");
 
-      dispatchKey("keydown", widget, "ArrowDown");
+      dispatchKeydown(widget, "ArrowDown");
 
       expect(focusSpy).not.toHaveBeenCalled();
     });
@@ -299,14 +285,14 @@ describe("person-search", function () {
       const { widget, frame } = renderPersonSearch({ suggestionCount: 0 });
       frameRender(frame);
 
-      expect(() => dispatchKey("keydown", widget, "ArrowDown")).not.toThrow();
+      expect(() => dispatchKeydown(widget, "ArrowDown")).not.toThrow();
     });
 
     it("focuses the first suggestion on the first ArrowDown", function () {
       const { widget, frame, suggestions } = renderPersonSearch();
       frameRender(frame);
 
-      const event = dispatchKey("keydown", widget, "ArrowDown");
+      const event = dispatchKeydown(widget, "ArrowDown");
 
       expect(document.activeElement).toBe(suggestions[0]);
       expect(event.defaultPrevented).toBe(true);
@@ -316,9 +302,9 @@ describe("person-search", function () {
       const { widget, frame, suggestions } = renderPersonSearch();
       frameRender(frame);
 
-      dispatchKey("keydown", widget, "ArrowDown");
+      dispatchKeydown(widget, "ArrowDown");
       suggestions[0].focus();
-      dispatchKey("keydown", widget, "ArrowDown");
+      dispatchKeydown(widget, "ArrowDown");
 
       expect(document.activeElement).toBe(suggestions[1]);
     });
@@ -328,7 +314,7 @@ describe("person-search", function () {
       frameRender(frame);
       suggestions.at(-1).focus();
 
-      dispatchKey("keydown", widget, "ArrowDown");
+      dispatchKeydown(widget, "ArrowDown");
 
       expect(document.activeElement).toBe(suggestions.at(-1));
     });
@@ -339,7 +325,7 @@ describe("person-search", function () {
       suggestions[0].focus();
       const focusSpy = vi.spyOn(input, "focus");
 
-      dispatchKey("keydown", widget, "ArrowUp");
+      dispatchKeydown(widget, "ArrowUp");
 
       expect(focusSpy).toHaveBeenCalledTimes(1);
     });
@@ -349,7 +335,7 @@ describe("person-search", function () {
       frameRender(frame);
       suggestions[1].focus();
 
-      dispatchKey("keydown", widget, "ArrowUp");
+      dispatchKeydown(widget, "ArrowUp");
 
       expect(document.activeElement).toBe(suggestions[0]);
     });

@@ -1,9 +1,9 @@
-(function () {
+{
   /**
-   * updates config section 'calendar sync'
-   * shows dependent on Kalenderanbindung
-   *   * Anbindung an Google Kalender
-   */
+  updates config section 'calendar sync'
+  shows dependent on Kalenderanbindung
+    * Anbindung an Google Kalender
+  */
   function updateVisibilityCalendar() {
     const calendarSettingsProvider = document.querySelector("#calendarSettingsProvider");
     const value = calendarSettingsProvider ? calendarSettingsProvider.value : "";
@@ -25,4 +25,4 @@
       });
     }
   });
-})();
+}

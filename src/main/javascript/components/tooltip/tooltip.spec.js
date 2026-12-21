@@ -3,20 +3,23 @@ import { hideTooltip, prepareTooltip, setup, teardown } from "./tooltip";
 describe("tooltip", function () {
   beforeEach(function () {
     vi.useFakeTimers();
-    globalThis.matchMedia = vi.fn(function (query) {
-      return {
-        matches: !query.includes("reduce"),
-        addEventListener() {},
-        removeEventListener() {},
-      };
-    });
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(function (query) {
+        return {
+          matches: !query.includes("reduce"),
+          addEventListener() {},
+          removeEventListener() {},
+        };
+      }),
+    );
     setup();
   });
 
   afterEach(function () {
     teardown();
     vi.useRealTimers();
-    document.body.innerHTML = "";
+    document.body.replaceChildren();
   });
 
   function sut() {
@@ -267,9 +270,12 @@ describe("tooltip", function () {
   });
 
   test("handoff does not animate when prefers-reduced-motion is reduce", function () {
-    globalThis.matchMedia = vi.fn(function (query) {
-      return { matches: query.includes("reduce"), addEventListener() {}, removeEventListener() {} };
-    });
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(function (query) {
+        return { matches: query.includes("reduce"), addEventListener() {}, removeEventListener() {} };
+      }),
+    );
     teardown();
     setup();
 

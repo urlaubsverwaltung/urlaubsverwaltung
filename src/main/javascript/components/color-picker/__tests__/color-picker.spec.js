@@ -45,8 +45,8 @@ describe("color-picker", function () {
     };
   }
 
-  function click(element, options = {}) {
-    const event = new MouseEvent("click", { bubbles: true, cancelable: true, ...options });
+  function click(element) {
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
     element.dispatchEvent(event);
     return event;
   }

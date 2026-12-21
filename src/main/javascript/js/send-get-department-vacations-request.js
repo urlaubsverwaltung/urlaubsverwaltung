@@ -37,21 +37,23 @@ export default async function sendGetDepartmentVacationsRequest(
 
   element.innerHTML = `<p>${vacations.length} ${globalThis.uv.i18n["application.applier.applicationsOfColleagues"]}</p>`;
 
-  if (vacations.length > 0) {
-    let lastPersonName = -1;
-
-    const list = document.createElement("ul");
-    list.className = "m-0 p-0";
-
-    for (const vacation of vacations) {
-      const isNewPerson = lastPersonName !== vacation.person.niceName;
-      lastPersonName = vacation.person.niceName;
-
-      list.append(...createListItemsForVacation(vacation, isNewPerson));
-    }
-
-    element.append(list);
+  if (vacations.length === 0) {
+    return;
   }
+
+  let lastPersonName = -1;
+
+  const list = document.createElement("ul");
+  list.className = "m-0 p-0";
+
+  for (const vacation of vacations) {
+    const isNewPerson = lastPersonName !== vacation.person.niceName;
+    lastPersonName = vacation.person.niceName;
+
+    list.append(...createListItemsForVacation(vacation, isNewPerson));
+  }
+
+  element.append(list);
 }
 
 function createListItemsForVacation(vacation, isNewPerson) {
@@ -73,11 +75,7 @@ function createListItemsForVacation(vacation, isNewPerson) {
     vacationItem.innerHTML = `<span class="text-emerald-500 absolute -ml-5" title="${globalThis.uv.i18n["application.status.allowed"]}">${icons.check}</span>`;
   }
 
-  let dateInformation = `${startDate} - ${endDate}`;
-  if (startDate === endDate) {
-    dateInformation = `${startDate}`;
-  }
-  vacationItem.append(dateInformation);
+  vacationItem.append(startDate === endDate ? startDate : `${startDate} - ${endDate}`);
   items.push(vacationItem);
 
   return items;

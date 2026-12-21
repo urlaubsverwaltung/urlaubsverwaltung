@@ -107,7 +107,7 @@ describe("vacation-type-select", function () {
 });
 
 function setVacationType(vacationType) {
-  const value = document.querySelector(`option[data-vacationtype-category='${vacationType}']`).value;
+  const value = document.querySelector(`option[data-vacationtype-category='${CSS.escape(vacationType)}']`).value;
   const selectElement = document.querySelector("#vacationType");
   selectElement.value = value;
   selectElement.dispatchEvent(new Event("change"));

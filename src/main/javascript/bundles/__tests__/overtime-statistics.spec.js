@@ -15,16 +15,14 @@ describe("overtime-statistics", function () {
 
   beforeEach(function () {
     vi.resetModules();
-    globalThis.localStorage.clear();
-    globalThis.uv = { userId: "user-1" };
+    localStorage.clear();
+    vi.stubGlobal("uv", { userId: "user-1" });
 
     chartInstances = [];
     MockApexCharts = vi.fn().mockImplementation(function (element, options) {
-      this.element = element;
-      this.options = options;
-      this.render = vi.fn();
-      this.updateOptions = vi.fn().mockResolvedValue();
-      chartInstances.push(this);
+      const chart = { element, options, render: vi.fn(), updateOptions: vi.fn().mockResolvedValue() };
+      chartInstances.push(chart);
+      return chart;
     });
 
     themeObservable = observable("light");
@@ -32,7 +30,7 @@ describe("overtime-statistics", function () {
 
     vi.doMock("apexcharts/core", () => ({ default: MockApexCharts }));
     vi.doMock("../../js/use-theme", () => ({ useTheme: () => ({ theme: themeObservable }) }));
-    vi.doMock("../../js/motion", () => ({ prefersReducedMotion: () => reducedMotion }));
+    vi.doMock("../../js/motion", () => ({ isReducedMotionPreferred: () => reducedMotion }));
 
     document.body.innerHTML = `
       <div id="overtime-statistics-chart"></div>
@@ -41,14 +39,14 @@ describe("overtime-statistics", function () {
   });
 
   afterEach(function () {
-    document.body.innerHTML = "";
+    document.body.replaceChildren();
     delete globalThis.overtimeStatistics;
     delete globalThis.uv;
-    globalThis.localStorage.clear();
+    localStorage.clear();
   });
 
   function setOvertimeStatistics(overrides) {
-    globalThis.overtimeStatistics = {
+    vi.stubGlobal("overtimeStatistics", {
       xaxisLabels: ["Jan", "Feb", "Mär"],
       tooltipLabels: ["Januar", "Februar", "März"],
       yaxisTitle: "Stunden",
@@ -81,7 +79,7 @@ describe("overtime-statistics", function () {
         { year: 2025, values: [1, 1.5, 2], valuesText: ["1 Std.", "1 Std. 30 Min.", "2 Std."] },
       ],
       ...overrides,
-    };
+    });
   }
 
   it("renders one stacked bar chart with accrual upwards and reduction downwards", async function () {
@@ -284,7 +282,7 @@ describe("overtime-statistics", function () {
     });
 
     it("restores a series the user hid before the reload", async function () {
-      globalThis.localStorage.setItem(
+      localStorage.setItem(
         "uv:chart-series-visibility:user-1:overtime-statistics-balance",
         JSON.stringify({ version: new Date("2026-08-01").toISOString(), hiddenIds: ["balance-compare"] }),
       );
@@ -298,7 +296,7 @@ describe("overtime-statistics", function () {
     });
 
     it("ignores a persisted state that belongs to an older data structure", async function () {
-      globalThis.localStorage.setItem(
+      localStorage.setItem(
         "uv:chart-series-visibility:user-1:overtime-statistics-balance",
         JSON.stringify({ version: new Date("2020-01-01").toISOString(), hiddenIds: ["balance-compare"] }),
       );

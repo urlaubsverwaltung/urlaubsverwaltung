@@ -12,8 +12,8 @@ describe("autosubmit", function () {
     vi.useRealTimers();
   });
 
-  function dispatch(type, element, options = {}) {
-    const event = new Event(type, { bubbles: true, cancelable: true, ...options });
+  function dispatch(type, element) {
+    const event = new Event(type, { bubbles: true, cancelable: true });
     element.dispatchEvent(event);
     return event;
   }

@@ -19,10 +19,10 @@ const propertyNoon = (v) => property("--absence-bar-color-noon", `var(--absence-
 const propertyFull = (v) => property("--absence-bar-color", `var(--absence-color-${v})`);
 
 /**
- *
- * @param node {HTMLElement}
- * @param absences {Array}
- */
+
+@param node {HTMLElement}
+@param absences {Array}
+*/
 export function addAbsenceTypeStyleToNode(node, absences) {
   const properties = getStylePropertiesForDate(absences);
   for (let { name, value } of properties) {
@@ -31,9 +31,8 @@ export function addAbsenceTypeStyleToNode(node, absences) {
 }
 
 /**
- *
- * @param node {HTMLElement}
- */
+@param node {HTMLElement}
+*/
 export function removeAbsenceTypeStyleFromNode(node) {
   node.style.removeProperty("--absence-bar-color-morning");
   node.style.removeProperty("--absence-bar-color-noon");
@@ -41,10 +40,10 @@ export function removeAbsenceTypeStyleFromNode(node) {
 }
 
 /**
- *
- * @param absences {Array}
- * @returns {{name, value}[]}
- */
+
+@param absences {Array}
+@returns {{name, value}[]}
+*/
 function getStylePropertiesForDate(absences) {
   const [colorMorningOrFull, colorNoon] = getVacationTypeColors(absences);
   return [
@@ -64,10 +63,10 @@ function getStylePropertiesForDate(absences) {
 }
 
 /**
- *
- * @param absences {Array}
- * @returns {string[]}
- */
+
+@param absences {Array}
+@returns {string[]}
+*/
 function getVacationTypeColors(absences) {
   let typeIdMorningOrFull;
   let typeIdNoon;
@@ -75,8 +74,7 @@ function getVacationTypeColors(absences) {
   for (let absence of absences) {
     if (absence.absent === "FULL" || absence.absent === "MORNING") {
       typeIdMorningOrFull = absence.typeId;
-    }
-    if (absence.absent === "NOON") {
+    } else if (absence.absent === "NOON") {
       typeIdNoon = absence.typeId;
     }
   }

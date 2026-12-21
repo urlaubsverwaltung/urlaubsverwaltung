@@ -19,11 +19,9 @@ describe("absence-statistics", function () {
 
     chartInstances = [];
     MockApexCharts = vi.fn().mockImplementation(function (element, options) {
-      this.element = element;
-      this.options = options;
-      this.render = vi.fn();
-      this.updateOptions = vi.fn().mockResolvedValue();
-      chartInstances.push(this);
+      const chart = { element, options, render: vi.fn(), updateOptions: vi.fn().mockResolvedValue() };
+      chartInstances.push(chart);
+      return chart;
     });
 
     themeObservable = observable("light");
@@ -31,7 +29,7 @@ describe("absence-statistics", function () {
 
     vi.doMock("apexcharts/core", () => ({ default: MockApexCharts }));
     vi.doMock("../../js/use-theme", () => ({ useTheme: () => ({ theme: themeObservable }) }));
-    vi.doMock("../../js/motion", () => ({ prefersReducedMotion: () => reducedMotion }));
+    vi.doMock("../../js/motion", () => ({ isReducedMotionPreferred: () => reducedMotion }));
 
     document.documentElement.lang = "de-DE";
     document.body.innerHTML = `
@@ -42,12 +40,12 @@ describe("absence-statistics", function () {
   });
 
   afterEach(function () {
-    document.body.innerHTML = "";
+    document.body.replaceChildren();
     delete globalThis.absenceStatistics;
   });
 
   function setAbsenceStatistics(overrides) {
-    globalThis.absenceStatistics = {
+    vi.stubGlobal("absenceStatistics", {
       xaxisLabels: ["Jan", "Feb", "Mar"],
       yaxisTitle: "Tage",
       types: [
@@ -56,7 +54,7 @@ describe("absence-statistics", function () {
       ],
       vacationDaysTakenPercentage: 67,
       ...overrides,
-    };
+    });
   }
 
   async function loadModule() {

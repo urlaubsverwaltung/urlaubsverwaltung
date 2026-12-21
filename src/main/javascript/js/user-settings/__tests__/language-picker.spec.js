@@ -40,14 +40,12 @@ describe("language-picker", function () {
       dispatchOn(localeDe, "focusout");
     });
 
-    function dispatchOn(element, type, extra = {}) {
-      const event = new Event(type, { bubbles: true, ...extra });
-      Object.assign(event, extra);
-      element.dispatchEvent(event);
+    function dispatchOn(element, type) {
+      element.dispatchEvent(new Event(type, { bubbles: true }));
     }
 
     function keyup(key) {
-      globalThis.dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key }));
+      dispatchEvent(new KeyboardEvent("keyup", { bubbles: true, key }));
     }
 
     function click(element) {
@@ -138,7 +136,7 @@ describe("language-picker", function () {
     });
 
     afterEach(function () {
-      document.body.innerHTML = "";
+      document.body.replaceChildren();
       sessionStorage.clear();
     });
 

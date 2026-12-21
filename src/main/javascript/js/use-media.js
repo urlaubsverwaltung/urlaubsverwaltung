@@ -1,12 +1,12 @@
 import { observable } from "./observable";
 
 /**
- * Creates an object to determine if the document supports the media query
- * @param {string} query
- * @return {{matches: observable}}
- */
+Creates an object to determine if the document supports the media query
+@param {string} query
+@return {{matches: observable}}
+*/
 export function useMedia(query) {
-  const media = globalThis.matchMedia(query);
+  const media = matchMedia(query);
   const matches = observable(media.matches);
 
   try {

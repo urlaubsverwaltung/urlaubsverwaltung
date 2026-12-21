@@ -5,7 +5,7 @@ import { getWorkdays } from "./get-workdays";
 
 export default async function sendGetDaysRequest(urlPrefix, startDate, toDate, dayLength, personId, elementSelector) {
   const element = document.querySelector(elementSelector);
-  element.innerHTML = "";
+  element.replaceChildren();
 
   if ((!personId && !startDate && !toDate) || isAfter(startDate, toDate)) {
     return;
@@ -29,15 +29,17 @@ export default async function sendGetDaysRequest(urlPrefix, startDate, toDate, d
     closest.classList.remove("hidden");
   }
 
-  if (getYear(startDate) !== getYear(toDate)) {
-    element.innerHTML += '<span class="days-turn-of-the-year"></span>';
-    await sendGetDaysRequestForTurnOfTheYear(
-      urlPrefix,
-      startDate,
-      toDate,
-      dayLength,
-      personId,
-      `${elementSelector} .days-turn-of-the-year`,
-    );
+  if (getYear(startDate) === getYear(toDate)) {
+    return;
   }
+
+  element.innerHTML += '<span class="days-turn-of-the-year"></span>';
+  await sendGetDaysRequestForTurnOfTheYear(
+    urlPrefix,
+    startDate,
+    toDate,
+    dayLength,
+    personId,
+    `${elementSelector} .days-turn-of-the-year`,
+  );
 }

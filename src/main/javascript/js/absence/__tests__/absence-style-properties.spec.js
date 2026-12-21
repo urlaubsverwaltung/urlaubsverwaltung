@@ -2,7 +2,7 @@ import { addAbsenceTypeStyleToNode, removeAbsenceTypeStyleFromNode } from "../ab
 
 describe("absence-style-properties", () => {
   it("adds nothing without absences on a page without vacation type colors", () => {
-    globalThis.uv = {};
+    vi.stubGlobal("uv", {});
     const div = document.createElement("div");
 
     addAbsenceTypeStyleToNode(div, []);
@@ -12,7 +12,7 @@ describe("absence-style-properties", () => {
 
   describe("addAbsenceTypeStyleToNode", () => {
     beforeEach(() => {
-      globalThis.uv = {};
+      vi.stubGlobal("uv", {});
       globalThis.uv.vacationTypes = {};
       globalThis.uv.vacationTypes.colors = {};
       globalThis.uv.vacationTypes.colors[1] = "color-1";

@@ -6,7 +6,7 @@ import "apexcharts/bar";
 import "apexcharts/pie";
 import "apexcharts/features/legend";
 import "apexcharts/features/keyboard";
-import { prefersReducedMotion } from "../js/motion";
+import { isReducedMotionPreferred } from "../js/motion";
 import { chartDefaults, noHoverStates } from "../js/charts/chart-defaults";
 import { tooltipHtml, tooltipRowHtml } from "../js/charts/chart-tooltip";
 import { escapeHtml, escapeHtmlContent } from "../js/escape-html";
@@ -62,7 +62,7 @@ const monthlyOptions = {
     height: CHART_HEIGHT,
     parentHeightOffset: 0,
     background: "var(--uv-chart-background)",
-    ...chartDefaults(prefersReducedMotion()),
+    ...chartDefaults(isReducedMotionPreferred()),
   },
   theme: {
     mode: themeMode(),
@@ -140,7 +140,7 @@ const distributionOptions = {
     width: PIE_SIZE,
     parentHeightOffset: 0,
     background: "var(--uv-chart-background)",
-    ...chartDefaults(prefersReducedMotion()),
+    ...chartDefaults(isReducedMotionPreferred()),
   },
   theme: {
     mode: themeMode(),
@@ -200,7 +200,7 @@ const ringOptions = {
     width: RING_SIZE,
     parentHeightOffset: 0,
     background: "var(--uv-chart-background)",
-    ...chartDefaults(prefersReducedMotion()),
+    ...chartDefaults(isReducedMotionPreferred()),
   },
   theme: {
     mode: themeMode(),

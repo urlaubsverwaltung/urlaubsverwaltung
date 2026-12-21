@@ -8,9 +8,9 @@ describe("morph", () => {
   });
 
   /**
-   * The DOM after `createDatepicker` has replaced the server side `input[type=date]`: the id of that input
-   * now lives on the inner input of the datepicker, the name on a hidden input of it.
-   */
+  The DOM after `createDatepicker` has replaced the server side `input[type=date]`: the id of that input
+  now lives on the inner input of the datepicker, the name on a hidden input of it.
+  */
   function hydratedPage() {
     document.body.innerHTML = `
       <form>
@@ -36,8 +36,8 @@ describe("morph", () => {
   }
 
   /**
-   * The page as the server renders it, with a plain `input[type=date]` instead of the datepicker.
-   */
+  The page as the server renders it, with a plain `input[type=date]` instead of the datepicker.
+  */
   function serverSidePage({ inputClass = "sicknote-extend-button", feedback = "no preview yet" } = {}) {
     const body = document.createElement("body");
     body.innerHTML = `
@@ -66,7 +66,7 @@ describe("morph", () => {
     expect(datepicker).not.toBeNull();
     // the datepicker is useless without the input it renders, which carries the id of the server side one
     expect(datepicker.querySelector("input#extend-to-date-input")).not.toBeNull();
-    expect(document.querySelector("form").children[0]).toBe(datepicker);
+    expect(document.querySelector("form").firstElementChild).toBe(datepicker);
     // the rest of the page is morphed as usual
     expect(document.querySelector("#feedback").textContent).toBe("preview until 2. Oktober");
   });
@@ -131,6 +131,7 @@ describe("morph", () => {
     morphKeepingDatepickers(currentPage, newPage);
 
     expect(document.querySelector("duet-date-picker").classList).toContain("hydrated");
+    // eslint-disable-next-line unicorn/no-incorrect-query-selector -- asserts that the id is not duplicated
     expect(document.querySelectorAll("#extend-to-date-input")).toHaveLength(1);
     expect(document.querySelector("duet-date-picker #extend-to-date-input")).not.toBeNull();
   });
@@ -151,7 +152,7 @@ describe("morph", () => {
 
   it("removes the link to a validation error that is gone", () => {
     const currentPage = hydratedPage();
-    const pickerInput = currentPage.querySelector("duet-date-picker input.duet-date__input");
+    const pickerInput = currentPage.querySelector(":scope duet-date-picker input.duet-date__input");
     pickerInput.setAttribute("aria-invalid", "true");
     pickerInput.setAttribute("aria-describedby", "date-error");
 

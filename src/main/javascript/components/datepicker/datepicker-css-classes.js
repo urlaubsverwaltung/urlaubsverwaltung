@@ -59,21 +59,20 @@ const css = {
 const isPast = () => false;
 
 /**
- *
- * @param node {HTMLElement}
- */
+@param node {HTMLElement}
+*/
 export function removeDatepickerCssClassesFromNode(node) {
   node.classList.remove(...Object.values(css));
 }
 
 /**
- *
- * @param node {HTMLElement}
- * @param date {Date}
- * @param absences {Array}
- * @param publicHolidays {Array}
- * @param blackoutPeriods {Array}
- */
+
+@param node {HTMLElement}
+@param date {Date}
+@param absences {Array}
+@param publicHolidays {Array}
+@param blackoutPeriods {Array}
+*/
 export function addDatepickerCssClassesToNode(node, date, absences, publicHolidays, blackoutPeriods) {
   const cssClasses = getCssClassesForDate(date, absences, publicHolidays, blackoutPeriods);
   node.classList.add(...cssClasses);
@@ -83,7 +82,7 @@ function getCssClassesForDate(date, absences, publicHolidays, blackoutPeriods = 
   return [
     css.day,
     isToday(date) && css.today,
-    isPast(date) && css.past,
+    isPast() && css.past,
     isWeekend(date) && css.weekend,
     isPublicHoliday(publicHolidays) && css.publicHolidayFull,
     isPublicHolidayMorning(publicHolidays) && css.publicHolidayMorning,

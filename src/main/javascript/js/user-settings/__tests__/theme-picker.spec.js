@@ -8,8 +8,8 @@ describe("theme-picker", function () {
   });
 
   afterEach(function () {
-    document.body.innerHTML = "";
-    document.head.innerHTML = "";
+    document.body.replaceChildren();
+    document.head.replaceChildren();
     document.documentElement.className = "";
     delete globalThis.matchMedia;
     vi.clearAllMocks();
@@ -43,7 +43,10 @@ describe("theme-picker", function () {
     `;
 
     const mediaQueryDark = fakeMediaQueryList(matches);
-    globalThis.matchMedia = vi.fn(() => mediaQueryDark);
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => mediaQueryDark),
+    );
 
     await import("../theme-picker");
 
@@ -51,7 +54,7 @@ describe("theme-picker", function () {
   }
 
   function selectTheme(form, value) {
-    const radio = form.querySelector(`input[value='${value}']`);
+    const radio = form.querySelector(`input[value='${CSS.escape(value)}']`);
     radio.checked = true;
     radio.dispatchEvent(new Event("change", { bubbles: true }));
   }
@@ -198,7 +201,10 @@ describe("theme-picker", function () {
         }),
         addListener: vi.fn(),
       };
-      globalThis.matchMedia = vi.fn(() => mediaQueryDark);
+      vi.stubGlobal(
+        "matchMedia",
+        vi.fn(() => mediaQueryDark),
+      );
 
       await import("../theme-picker");
 
@@ -220,7 +226,10 @@ describe("theme-picker", function () {
           throw new Error("not supported either");
         }),
       };
-      globalThis.matchMedia = vi.fn(() => mediaQueryDark);
+      vi.stubGlobal(
+        "matchMedia",
+        vi.fn(() => mediaQueryDark),
+      );
 
       await import("../theme-picker");
 

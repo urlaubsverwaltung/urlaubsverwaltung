@@ -99,7 +99,7 @@ function formatPeriodDay(date) {
 
 function parseISO(dateStringValue) {
   // date-fns v2.x returned Date(NaN) previously. so just keep using this for falsy argument...
-  return dateStringValue ? dateFnsParseISO(dateStringValue) : new Date(Number.NaN);
+  return dateStringValue ? dateFnsParseISO(dateStringValue) : new Date(NaN);
 }
 
 const Assertion = (function () {
@@ -111,7 +111,9 @@ const Assertion = (function () {
       return isWeekend(date);
     },
     isPast: function (date) {
-      /* NOTE: Today is not in the past! */
+      /*
+      NOTE: Today is not in the past!
+      */
       return !isToday(date) && isPast(date);
     },
   };
@@ -142,7 +144,7 @@ const View = (function () {
     button: '<button class="{{css}}">{{text}}</button>',
 
     month:
-      '<div class="calendar-month-container {{css}}" data-datepicker-month="{{month}}" data-datepicker-year="{{year}}"><p id="calendar-month-{{month}}" class="calendar-month-caption">{{caption}}</p><ol class="calendar-month-grid m-0 p-0 list-none grid" style="grid-template-columns: repeat(7, 1fr);" aria-describedby="calendar calendar-month-{{month}}">{{weekdays}}{{weeks}}</ol></div>',
+      '<div class="calendar-month-container" data-datepicker-month="{{month}}" data-datepicker-year="{{year}}"><p id="calendar-month-{{month}}" class="calendar-month-caption">{{caption}}</p><ol class="calendar-month-grid m-0 p-0 list-none grid" style="grid-template-columns: repeat(7, 1fr);" aria-describedby="calendar calendar-month-{{month}}">{{weekdays}}{{weeks}}</ol></div>',
 
     // {{0}}......{{6}}
     weekdays: `{{${[0, 1, 2, 3, 4, 5, 6].join("}}{{")}}}`,
@@ -172,10 +174,6 @@ const View = (function () {
 
   function render(tmpl, data) {
     return tmpl.replaceAll(/{{(\w+)}}/g, function (_, type) {
-      if (typeof data === "function") {
-        return data.apply(this, arguments);
-      }
-
       const value = data[type];
       return typeof value === "function" ? value() : value;
     });
@@ -213,12 +211,11 @@ const View = (function () {
     });
   }
 
-  function renderMonth(date, cssClasses) {
+  function renderMonth(date) {
     const m = getMonth(date);
     let d = startOfMonth(date);
 
     return render(TMPL.month, {
-      css: cssClasses || "",
       caption: format(d, "MMMM yyyy"),
       month: getMonth(d),
       year: getYear(d),
@@ -393,10 +390,9 @@ const View = (function () {
         // when first of month is sunday -> col_start == 7 otherwise the day value. monday is the first column
         const gridColumnStart = date.getDate() === 1 ? (day === 0 ? 7 : day) : 0;
         return `grid-column-start: ${gridColumnStart};`;
-      } else {
-        // every other day just follows the flow
-        return ``;
       }
+      // every other day just follows the flow
+      return ``;
     }
 
     const blackoutPeriodDescription = holidayService.getBlackoutPeriodDescription(date);
@@ -480,7 +476,7 @@ const View = (function () {
     }
     const key =
       workDays === 1 ? "overview.calendar.day-popover.work-days.one" : "overview.calendar.day-popover.work-days";
-    return i18n(key).replace("{0}", formatNumber(workDays));
+    return i18n(key).replace("{0}", () => formatNumber(workDays));
   }
 
   // a bridged absence runs across the day without being on it, so it has no day length of its own
@@ -589,17 +585,21 @@ const View = (function () {
   function withoutTooltip(dayElement) {
     hideTooltip();
     const text = dayElement.dataset.title ?? dayElement.getAttribute("title");
-    if (text) {
-      disposeTooltip(dayElement);
-      dayWithoutTooltip = { element: dayElement, text };
+    if (!text) {
+      return;
     }
+
+    disposeTooltip(dayElement);
+    dayWithoutTooltip = { element: dayElement, text };
   }
 
   function restoreTooltip() {
-    if (dayWithoutTooltip) {
-      prepareTooltip(dayWithoutTooltip.element, { text: dayWithoutTooltip.text });
-      dayWithoutTooltip = undefined;
+    if (!dayWithoutTooltip) {
+      return;
     }
+
+    prepareTooltip(dayWithoutTooltip.element, { text: dayWithoutTooltip.text });
+    dayWithoutTooltip = undefined;
   }
 
   const View = {
@@ -648,7 +648,7 @@ const View = (function () {
       );
     },
 
-    displayDayPopover(dayElement) {
+    async displayDayPopover(dayElement) {
       const dayPopover = rootElement.querySelector("#calendar-day-popover");
       const date = getDateFromElement(dayElement);
       dayPopover.innerHTML = renderDayPopover(date);
@@ -662,11 +662,10 @@ const View = (function () {
 
       // an absence may continue in a year the calendar has not loaded
       const absences = popoverAbsences(date);
-      return Promise.all(absences.map((absence) => holidayService.fetchAbsencePeriod(absence))).then((loaded) => {
-        if (loaded.some(Boolean) && dayElement.classList.contains(CSS.dayPopoverAnchor)) {
-          dayPopover.innerHTML = renderDayPopover(date);
-        }
-      });
+      const loaded = await Promise.all(absences.map((absence) => holidayService.fetchAbsencePeriod(absence)));
+      if (loaded.some(Boolean) && dayElement.classList.contains(CSS.dayPopoverAnchor)) {
+        dayPopover.innerHTML = renderDayPopover(date);
+      }
     },
 
     displayNext: function () {
@@ -721,54 +720,54 @@ const Controller = (function () {
   let canApplyForLeave;
 
   const datepickerHandlers = {
-    mousedown: function (event) {
-      if (event.button !== mouseButtons.left || !canApplyForLeave) {
+    mousedown: function (dayElement, event) {
+      if (!canApplyForLeave || event.button !== mouseButtons.left) {
         return;
       }
 
       document.body.classList.add(CSS.mousedown);
 
-      const dateThis = getDateFromElement(this);
+      const dateThis = getDateFromElement(dayElement);
 
       const start = selectionFrom();
       const end = selectionTo();
-      if (!isValidDate(start) || !isValidDate(end) || !isWithinInterval(dateThis, { start, end })) {
-        clearSelection();
-
-        view.getRootElement().dataset[DATA.selected] = dateThis;
-
-        selectionFrom(dateThis);
-        selectionTo(dateThis);
+      if (isValidDate(start) && isValidDate(end) && isWithinInterval(dateThis, { start, end })) {
+        return;
       }
+
+      clearSelection();
+
+      view.getRootElement().dataset[DATA.selected] = dateThis;
+
+      selectionFrom(dateThis);
+      selectionTo(dateThis);
     },
 
     mouseup: function () {
       document.body.classList.remove(CSS.mousedown);
     },
 
-    mouseover: function () {
-      if (!canApplyForLeave) {
+    mouseover: function (dayElement) {
+      if (!canApplyForLeave || !document.body.classList.contains(CSS.mousedown)) {
         return;
       }
 
-      if (document.body.classList.contains(CSS.mousedown)) {
-        const dateThis = getDateFromElement(this);
-        const dateSelected = new Date(view.getRootElement().dataset[DATA.selected]);
+      const dateThis = getDateFromElement(dayElement);
+      const dateSelected = new Date(view.getRootElement().dataset[DATA.selected]);
 
-        const isThisBefore = isBefore(dateThis, dateSelected);
+      const isThisBefore = isBefore(dateThis, dateSelected);
 
-        selectionFrom(isThisBefore ? dateThis : dateSelected);
-        selectionTo(isThisBefore ? dateSelected : dateThis);
-      }
+      selectionFrom(isThisBefore ? dateThis : dateSelected);
+      selectionTo(isThisBefore ? dateSelected : dateThis);
     },
 
-    click: function () {
+    click: function (dayElement) {
       const dateFrom = selectionFrom();
       const dateTo = selectionTo();
 
-      const dateThis = getDateFromElement(this);
+      const dateThis = getDateFromElement(dayElement);
 
-      const isSelectable = this.dataset.datepickerSelectable;
+      const isSelectable = dayElement.dataset.datepickerSelectable;
       const isWithinSelection =
         isValidDate(dateFrom) &&
         isValidDate(dateTo) &&
@@ -776,16 +775,16 @@ const Controller = (function () {
           start: dateFrom,
           end: dateTo,
         });
-      // a selection of a single day is the one mousedown just started on this day. a range may contain days not
+      // a selection of a single day is the one mousedown just started on dayElement day. a range may contain days not
       // selectable on their own, e.g. a public holiday - the range is applied for anyway.
       const isWithinSelectedRange = isWithinSelection && !isSameDay(dateFrom, dateTo);
 
       if (isWithinSelectedRange && !holidayService.getPersonalAbsences(dateThis).some(Boolean)) {
         holidayService.bookHoliday(dateFrom, dateTo);
       } else if (view.hasDayPopover(dateThis)) {
-        // mousedown started a selection on this day, which is not meant to be applied for now
+        // mousedown started a selection on dayElement day, which is not meant to be applied for now
         clearSelection();
-        view.displayDayPopover(this);
+        view.displayDayPopover(dayElement);
       } else if (isSelectable === "true" && isWithinSelection) {
         holidayService.bookHoliday(dateFrom, dateTo);
       }
@@ -825,7 +824,7 @@ const Controller = (function () {
   // the browser back button restores the shown months instead of the ones around today
   function rememberShownMonths(firstMonth) {
     // in the url, not in history.state: turbo replaces the whole history.state on page load
-    const url = new URL(globalThis.location);
+    const url = new URL(location);
     // the reference date is the fifth of the shown months, see renderCalendar
     url.searchParams.set("calendarMonth", format(addMonths(firstMonth, 4), "yyyy-MM"));
     history.replaceState(history.state, "", url);
@@ -869,17 +868,17 @@ const Controller = (function () {
     const endIsValid = isValidDate(end);
 
     for (let dayElement of document.querySelectorAll(`.${CSS.day}`)) {
-      if (!startIsValid || !endIsValid) {
-        select(dayElement, false);
-      } else {
+      if (startIsValid && endIsValid) {
         const date = parseISO(dayElement.dataset[DATA.date]);
         select(dayElement, isWithinInterval(date, { start, end }));
+      } else {
+        select(dayElement, false);
       }
     }
   }
 
   function select(element, select) {
-    if (!element.dataset[DATA.selectable]) {
+    if (!element.dataset.datepickerSelectable) {
       return;
     }
 
@@ -901,25 +900,25 @@ const Controller = (function () {
       view.getRootElement().addEventListener("mousedown", function (event) {
         const element = matches(event.target, `.${CSS.day}`);
         if (element) {
-          datepickerHandlers.mousedown.call(element, event);
+          datepickerHandlers.mousedown(element, event);
         }
       });
 
       view.getRootElement().addEventListener("mouseover", function (event) {
         const element = matches(event.target, `.${CSS.day}`);
         if (element) {
-          datepickerHandlers.mouseover.call(element, event);
+          datepickerHandlers.mouseover(element);
         }
       });
 
       view.getRootElement().addEventListener("click", function (event) {
-        let element = matches(event.target, `.${CSS.day}`);
+        const element = matches(event.target, `.${CSS.day}`);
         if (element) {
-          datepickerHandlers.click.call(element, event);
-        } else if ((element = matches(event.target, `.${CSS.previous}`))) {
-          datepickerHandlers.clickPrevious.call(element, event);
-        } else if ((element = matches(event.target, `.${CSS.next}`))) {
-          datepickerHandlers.clickNext.call(element, event);
+          datepickerHandlers.click(element);
+        } else if (matches(event.target, `.${CSS.previous}`)) {
+          datepickerHandlers.clickPrevious();
+        } else if (matches(event.target, `.${CSS.next}`)) {
+          datepickerHandlers.clickNext();
         }
       });
 
@@ -933,7 +932,7 @@ const Controller = (function () {
         document.body.classList.remove(CSS.mousedown);
       });
 
-      const smScreenQuery = globalThis.matchMedia("(max-width: 640px)");
+      const smScreenQuery = matchMedia("(max-width: 640px)");
       if (smScreenQuery.matches) {
         for (const button of view.getRootElement().querySelectorAll("button")) {
           button.classList.add("button");

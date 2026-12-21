@@ -2,10 +2,11 @@ import "./department-picker";
 
 describe("department-picker", function () {
   afterEach(function () {
-    document.body.innerHTML = "";
+    document.body.replaceChildren();
   });
 
-  function render({ all = false, selected = [], departments = ["Admins", "Marketing", "Vertrieb"] } = {}) {
+  function render({ all = false, selected = [] } = {}) {
+    const departments = ["Admins", "Marketing", "Vertrieb"];
     document.body.innerHTML = `
       <form id="host">
         <uv-department-picker>
@@ -37,7 +38,7 @@ describe("department-picker", function () {
       form,
       popover: document.querySelector("[popover]"),
       all: document.querySelector("[data-department-picker-all]"),
-      department: (name) => document.querySelector(`[data-department-picker-department][value="${name}"]`),
+      department: (name) => document.querySelector(`[data-department-picker-department][value="${CSS.escape(name)}"]`),
       search: document.querySelector("[data-department-picker-search]"),
       noHit: document.querySelector("[data-department-picker-no-hit]"),
       confirm: document.querySelector("[data-department-picker-confirm]"),
@@ -79,7 +80,7 @@ describe("department-picker", function () {
     toggle(popover, "open");
     department("Marketing").click();
     confirm.click();
-    globalThis.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
 
     expect(department("Admins").checked).toBe(true);
     expect(department("Marketing").checked).toBe(false);
