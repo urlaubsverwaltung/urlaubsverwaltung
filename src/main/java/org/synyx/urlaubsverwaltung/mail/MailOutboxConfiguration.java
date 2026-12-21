@@ -32,7 +32,9 @@ class MailOutboxConfiguration implements SchedulingConfigurer {
     @Override
     public void configureTasks(ScheduledTaskRegistrar taskRegistrar) {
         final Duration sendInterval = mailProperties.getSendInterval();
-        final Runnable sendDue = scheduleLocking.withLock("SendMailOutbox", this::sendDue, LOCK_AT_MOST_FOR, sendInterval.dividedBy(2));
+        // each run sends the mails of a whole interval, so no other instance may run within it
+        final Duration lockAtLeastFor = sendInterval.compareTo(LOCK_AT_MOST_FOR) < 0 ? sendInterval : LOCK_AT_MOST_FOR;
+        final Runnable sendDue = scheduleLocking.withLock("SendMailOutbox", this::sendDue, LOCK_AT_MOST_FOR, lockAtLeastFor);
 
         taskRegistrar.setScheduler(taskScheduler);
         taskRegistrar.addFixedDelayTask(new FixedDelayTask(sendDue, sendInterval, sendInterval));

@@ -1,8 +1,11 @@
 package org.synyx.urlaubsverwaltung.mail;
 
+import net.javacrumbs.shedlock.core.LockConfiguration;
+import net.javacrumbs.shedlock.core.LockingTaskExecutor;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.scheduling.TaskScheduler;
@@ -31,6 +34,8 @@ class MailOutboxConfigurationTest {
     private ScheduleLocking scheduleLocking;
     @Mock
     private TaskScheduler taskScheduler;
+    @Mock
+    private LockingTaskExecutor lockingTaskExecutor;
 
     @BeforeEach
     void setUp() {
@@ -39,7 +44,7 @@ class MailOutboxConfigurationTest {
 
     @Test
     void sendsTheBudgetOfOneIntervalEveryTenSecondsUnderALock() {
-        when(scheduleLocking.withLock(eq("SendMailOutbox"), any(Runnable.class), eq(Duration.ofMinutes(15)), eq(Duration.ofSeconds(5))))
+        when(scheduleLocking.withLock(eq("SendMailOutbox"), any(Runnable.class), eq(Duration.ofMinutes(15)), eq(Duration.ofSeconds(10))))
             .thenAnswer(returnsSecondArg());
 
         final ScheduledTaskRegistrar taskRegistrar = new ScheduledTaskRegistrar();
@@ -53,5 +58,20 @@ class MailOutboxConfigurationTest {
 
         task.getRunnable().run();
         verify(mailOutboxSender).sendDue(100);
+    }
+
+    @Test
+    void holdsTheLockNoLongerThanAllowedForALongInterval() {
+        final MailProperties mailProperties = new MailProperties();
+        mailProperties.setSendInterval(Duration.ofHours(1));
+        sut = new MailOutboxConfiguration(mailProperties, mailOutboxSender, new ScheduleLocking(lockingTaskExecutor), taskScheduler);
+
+        final ScheduledTaskRegistrar taskRegistrar = new ScheduledTaskRegistrar();
+        sut.configureTasks(taskRegistrar);
+        taskRegistrar.getFixedDelayTaskList().getFirst().getRunnable().run();
+
+        final ArgumentCaptor<LockConfiguration> lockCaptor = ArgumentCaptor.forClass(LockConfiguration.class);
+        verify(lockingTaskExecutor).executeWithLock(any(Runnable.class), lockCaptor.capture());
+        assertThat(lockCaptor.getValue().getLockAtLeastFor()).isEqualTo(Duration.ofMinutes(15));
     }
 }
