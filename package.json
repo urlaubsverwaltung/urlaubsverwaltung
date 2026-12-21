@@ -57,7 +57,7 @@
     "cssnano": "10.0.1",
     "esbuild": "0.28.2",
     "eslint": "10.17.0",
-    "eslint-plugin-unicorn": "64.0.0",
+    "eslint-plugin-unicorn": "81.0.2",
     "fast-glob": "3.3.3",
     "fetch-mock": "12.6.0",
     "globals": "17.15.0",
