@@ -1,6 +1,6 @@
 import "../js/common";
 import { Idiomorph } from "idiomorph/dist/idiomorph.esm.js";
-import { prefersReducedMotion } from "../js/motion";
+import { isReducedMotionPreferred } from "../js/motion";
 
 const frame = document.querySelector("#frame-company-overview");
 
@@ -84,7 +84,7 @@ function animateNumber(element, oldValue, toValue, duration = 300) {
   const from = parseLocaleNumber(oldValue);
   const to = parseLocaleNumber(toValue);
 
-  if (prefersReducedMotion() || from.value === to.value) {
+  if (isReducedMotionPreferred() || from.value === to.value) {
     element.textContent = toValue;
     return;
   }

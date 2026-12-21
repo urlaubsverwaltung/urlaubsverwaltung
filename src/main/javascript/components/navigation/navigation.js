@@ -97,14 +97,14 @@ function isNavCollapsed() {
 Apply the collapsed state to the DOM (attribute, aria, tooltips) and persist
 it to the backend, but only when it actually changed.
 
-@param {boolean} collapsed
+@param {boolean} isCollapsed
 */
-function setNavCollapsed(collapsed) {
-  if (collapsed === isNavCollapsed()) {
+function setNavCollapsed(isCollapsed) {
+  if (isCollapsed === isNavCollapsed()) {
     return;
   }
-  applyNavState(collapsed);
-  persistNavCollapsed(collapsed);
+  applyNavState(isCollapsed);
+  persistNavCollapsed(isCollapsed);
 }
 
 function persistNavCollapsed(collapsed) {

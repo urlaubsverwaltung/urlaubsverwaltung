@@ -34,7 +34,7 @@ describe("sick-notes-statistics", function () {
 
     vi.doMock("apexcharts/core", () => ({ default: MockApexCharts }));
     vi.doMock("../../js/use-theme", () => ({ useTheme: () => ({ theme: themeObservable }) }));
-    vi.doMock("../../js/motion", () => ({ prefersReducedMotion: () => reducedMotion }));
+    vi.doMock("../../js/motion", () => ({ isReducedMotionPreferred: () => reducedMotion }));
 
     document.body.innerHTML = `
       <div id="sicknote-statistic-chart"></div>

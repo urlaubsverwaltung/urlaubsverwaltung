@@ -31,7 +31,7 @@ describe("absence-statistics", function () {
 
     vi.doMock("apexcharts/core", () => ({ default: MockApexCharts }));
     vi.doMock("../../js/use-theme", () => ({ useTheme: () => ({ theme: themeObservable }) }));
-    vi.doMock("../../js/motion", () => ({ prefersReducedMotion: () => reducedMotion }));
+    vi.doMock("../../js/motion", () => ({ isReducedMotionPreferred: () => reducedMotion }));
 
     document.documentElement.lang = "de-DE";
     document.body.innerHTML = `

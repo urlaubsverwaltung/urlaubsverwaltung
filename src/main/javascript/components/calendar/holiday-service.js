@@ -146,13 +146,14 @@ export const HolidayService = (function () {
     return publicHolidaysForYear.filter((absence) => absence.date === formattedDate);
   }
 
-  const covers = (absent, half) => absent === "FULL" || absent === half;
+  const isHalfCovered = (absent, half) => absent === "FULL" || absent === half;
 
   // the vacation or sick note on the half ("MORNING" or "NOON") of a day
   function personalAbsenceOn({ date, half }) {
     return getAbsencesForDate(date).find(
       (absence) =>
-        (absence.absenceType === "VACATION" || absence.absenceType === "SICK_NOTE") && covers(absence.absent, half),
+        (absence.absenceType === "VACATION" || absence.absenceType === "SICK_NOTE") &&
+        isHalfCovered(absence.absent, half),
     );
   }
 
@@ -161,8 +162,9 @@ export const HolidayService = (function () {
   function isWorkingHalf({ date, half }) {
     return (
       getAbsencesForDate(date).every(
-        (absence) => !(absence.absenceType === "NO_WORKDAY" && covers(absence.absent, half)),
-      ) && getPublicHolidaysForDate(date).every((publicHoliday) => !covers(publicHoliday.absencePeriodName, half))
+        (absence) => !(absence.absenceType === "NO_WORKDAY" && isHalfCovered(absence.absent, half)),
+      ) &&
+      getPublicHolidaysForDate(date).every((publicHoliday) => !isHalfCovered(publicHoliday.absencePeriodName, half))
     );
   }
 

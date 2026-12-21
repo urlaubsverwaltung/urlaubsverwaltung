@@ -40,12 +40,12 @@ globalThis.addEventListener("keyup", function (event) {
 });
 
 globalThis.addEventListener("click", function (event) {
-  if (!childOfLanguage(event.target)) {
+  if (!isChildOfLanguage(event.target)) {
     focusManager.clean();
   }
 });
 
-function childOfLanguage(element) {
+function isChildOfLanguage(element) {
   return Boolean(element?.closest?.("#fieldset-language"));
 }
 

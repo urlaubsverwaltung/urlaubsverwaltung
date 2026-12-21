@@ -4,14 +4,14 @@ statistics pages: animations follow the user's reduced-motion preference, and th
 toolbar (zoom/pan/download icons) is always hidden - none of these charts are interactive in
 that way.
 
-@param {boolean} reducedMotion whether the user prefers reduced motion
+@param {boolean} isReducedMotionPreferred whether the user prefers reduced motion
 @return {{ animations: ApexChart.ApexOptions["chart"]["animations"], toolbar: ApexChart.ApexOptions["chart"]["toolbar"] }}
   options to spread into an ApexCharts `chart` option object
 */
-export function chartDefaults(reducedMotion) {
+export function chartDefaults(isReducedMotionPreferred) {
   return {
     animations: {
-      enabled: !reducedMotion,
+      enabled: !isReducedMotionPreferred,
       speed: 200,
     },
     toolbar: {
