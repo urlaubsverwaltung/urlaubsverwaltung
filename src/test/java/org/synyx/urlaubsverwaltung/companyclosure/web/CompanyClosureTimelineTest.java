@@ -5,6 +5,7 @@ import org.springframework.context.support.StaticMessageSource;
 import org.synyx.urlaubsverwaltung.application.vacationtype.ProvidedVacationType;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureExclusion;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.companyclosure.web.CompanyClosureTimelineEntry.Change;
@@ -14,6 +15,7 @@ import org.synyx.urlaubsverwaltung.companyclosure.web.CompanyClosureTimelineEntr
 import org.synyx.urlaubsverwaltung.companyclosure.web.CompanyClosureTimelineEntry.Today;
 import org.synyx.urlaubsverwaltung.companyclosure.web.CompanyClosureTimelineEntry.Version;
 import org.synyx.urlaubsverwaltung.period.DayLength;
+import org.synyx.urlaubsverwaltung.person.PersonId;
 
 import java.time.LocalDate;
 import java.time.MonthDay;
@@ -46,7 +48,7 @@ class CompanyClosureTimelineTest {
         final CompanyClosureEntry christmasEve = closure(1L, "Heiligabend", new CompanyClosureVersion(CHRISTMAS_EVE, FULL, null));
         final CompanyClosureEntry summer = closure(2L, "Sommerpause", new CompanyClosureVersion(SUMMER, FULL, null));
 
-        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(christmasEve, summer), THIS_YEAR, NEXT_YEAR, TODAY, Map.of(), GERMAN, false);
+        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(christmasEve, summer), THIS_YEAR, NEXT_YEAR, TODAY, Map.of(), Map.of(), GERMAN, false);
 
         assertThat(timeline).extracting(CompanyClosureTimelineYear::year).containsExactly(2027, 2026);
         assertThat(timeline.get(0).entries()).containsExactly(
@@ -63,7 +65,7 @@ class CompanyClosureTimelineTest {
         final CompanyClosurePeriod christmasBreak = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 27), MonthDay.of(JANUARY, 2));
         final CompanyClosureEntry closure = closure(1L, "Weihnachtspause", new CompanyClosureVersion(christmasBreak, FULL, null));
 
-        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(closure), THIS_YEAR, THIS_YEAR, TODAY, Map.of(), GERMAN, false);
+        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(closure), THIS_YEAR, THIS_YEAR, TODAY, Map.of(), Map.of(), GERMAN, false);
 
         // the days starting in the year before reach into the first days of this year
         assertThat(timeline).extracting(CompanyClosureTimelineYear::year).containsExactly(2026, 2025);
@@ -91,7 +93,7 @@ class CompanyClosureTimelineTest {
         final CompanyClosurePeriod december = new CompanyClosurePeriod(MonthDay.of(DECEMBER, 14), MonthDay.of(DECEMBER, 16));
         final CompanyClosureEntry closure = closure(1L, "Inventur", new CompanyClosureVersion(december, FULL, null));
 
-        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(closure), THIS_YEAR, THIS_YEAR, TODAY, Map.of(), GERMAN, false);
+        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(closure), THIS_YEAR, THIS_YEAR, TODAY, Map.of(), Map.of(), GERMAN, false);
 
         assertThat(timeline.getFirst().entries()).containsExactly(
             new Today(TODAY),
@@ -105,7 +107,7 @@ class CompanyClosureTimelineTest {
         final VacationType<?> holiday = ProvidedVacationType.builder(labels).id(42L).color(YELLOW).messageKey("application.data.vacationType.holiday").build();
         final CompanyClosureEntry summer = closure(1L, "Sommerpause", new CompanyClosureVersion(SUMMER, FULL, null, 42L));
 
-        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(summer), NEXT_YEAR, NEXT_YEAR, TODAY, Map.of(42L, holiday), GERMAN, false);
+        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(summer), NEXT_YEAR, NEXT_YEAR, TODAY, Map.of(42L, holiday), Map.of(), GERMAN, false);
 
         assertThat(timeline.getFirst().entries()).containsExactly(
             new Occurrence(LocalDate.of(2027, AUGUST, 3), LocalDate.of(2027, AUGUST, 14), 1L, "Sommerpause", FULL, "Erholungsurlaub", YELLOW, false, false));
@@ -121,7 +123,7 @@ class CompanyClosureTimelineTest {
             new CompanyClosureVersion(SUMMER, FULL, null),
             new CompanyClosureVersion(SHORTER_SUMMER, FULL, nextNewYear, 42L));
 
-        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(newYearsEve, summer), NEXT_YEAR, NEXT_YEAR, TODAY, Map.of(), GERMAN, false);
+        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(newYearsEve, summer), NEXT_YEAR, NEXT_YEAR, TODAY, Map.of(), Map.of(), GERMAN, false);
 
         assertThat(timeline.getFirst().entries()).filteredOn(Changes.class::isInstance).containsExactly(
             new Changes(nextNewYear, false, List.of(
@@ -137,12 +139,37 @@ class CompanyClosureTimelineTest {
             new CompanyClosureVersion(CHRISTMAS_EVE, FULL, LocalDate.of(2026, AUGUST, 1)),
             new CompanyClosureVersion(CHRISTMAS_EVE, ZERO, LocalDate.of(2027, JANUARY, 1)));
 
-        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(closure), THIS_YEAR, NEXT_YEAR, TODAY, Map.of(), GERMAN, false);
+        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(closure), THIS_YEAR, NEXT_YEAR, TODAY, Map.of(), Map.of(), GERMAN, false);
 
         assertThat(timeline.get(0).entries()).containsExactly(
             new Changes(LocalDate.of(2027, JANUARY, 1), false, List.of(new Change(1L, "Heiligabend", ChangeKind.DROPPED, CHRISTMAS_EVE, null, ZERO, null, false, null, null))));
         assertThat(timeline.get(1).entries()).filteredOn(Changes.class::isInstance).containsExactly(
             new Changes(created, true, List.of(new Change(1L, "Heiligabend", ChangeKind.NEW, CHRISTMAS_EVE, null, FULL, null, false, null, null))));
+    }
+
+    @Test
+    void ensureChangesNameExcludedPersonsAndPersonsIncludedAgain() {
+        final LocalDate created = LocalDate.of(2026, JANUARY, 1);
+        final LocalDate changed = LocalDate.of(2026, AUGUST, 1);
+        final PersonId hans = new PersonId(1L);
+        final PersonId anne = new PersonId(2L);
+        final PersonId elena = new PersonId(3L);
+        final CompanyClosureEntry closure = new CompanyClosureEntry(1L, locale -> "Inventur", Map.of(),
+            List.of(new CompanyClosureVersion(SUMMER, FULL, created)), null, List.of(
+            new CompanyClosureExclusion(hans, created, null),
+            new CompanyClosureExclusion(anne, created, changed.minusDays(1)),
+            new CompanyClosureExclusion(elena, changed, null)));
+        final Map<PersonId, String> personNames = Map.of(hans, "Hans Dampf", anne, "Anne Roth", elena, "Elena Schneider");
+
+        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(closure), THIS_YEAR, THIS_YEAR, TODAY, Map.of(), personNames, GERMAN, false);
+
+        assertThat(timeline.getFirst().entries()).filteredOn(Changes.class::isInstance).containsExactly(
+            new Changes(changed, true, List.of(
+                Change.ofPersons(1L, "Inventur", ChangeKind.EXCLUDED, List.of("Elena Schneider")),
+                Change.ofPersons(1L, "Inventur", ChangeKind.INCLUDED, List.of("Anne Roth")))),
+            new Changes(created, true, List.of(
+                new Change(1L, "Inventur", ChangeKind.NEW, SUMMER, null, FULL, null, false, null, null),
+                Change.ofPersons(1L, "Inventur", ChangeKind.EXCLUDED, List.of("Anne Roth", "Hans Dampf")))));
     }
 
     @Test
@@ -152,7 +179,7 @@ class CompanyClosureTimelineTest {
             new CompanyClosureVersion(NEW_YEARS_EVE, NOON, null),
             new CompanyClosureVersion(NEW_YEARS_EVE, FULL, nextNewYear));
 
-        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(newYearsEve), NEXT_YEAR, NEXT_YEAR, TODAY, Map.of(), GERMAN, true);
+        final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(List.of(newYearsEve), NEXT_YEAR, NEXT_YEAR, TODAY, Map.of(), Map.of(), GERMAN, true);
 
         assertThat(timeline.getFirst().entries()).containsExactly(
             occurrence(1L, "Silvester", LocalDate.of(2027, DECEMBER, 31), LocalDate.of(2027, DECEMBER, 31), false, FULL),

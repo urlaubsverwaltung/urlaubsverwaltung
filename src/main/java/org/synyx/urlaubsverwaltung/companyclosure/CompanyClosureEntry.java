@@ -3,6 +3,7 @@ package org.synyx.urlaubsverwaltung.companyclosure;
 import org.jspecify.annotations.Nullable;
 import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.period.DayLength;
+import org.synyx.urlaubsverwaltung.person.PersonId;
 
 import java.time.LocalDate;
 import java.time.MonthDay;
@@ -11,10 +12,12 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
+import java.util.Set;
 import java.util.function.Function;
 import java.util.stream.Stream;
 
 import static java.util.Comparator.naturalOrder;
+import static java.util.stream.Collectors.toSet;
 import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
 
 /**
@@ -28,16 +31,27 @@ import static org.synyx.urlaubsverwaltung.period.DayLength.ZERO;
  *                     the latest version last. {@link #versionAt(LocalDate)} relies on this order.
  * @param legacyDay    the day the closure was published to extensions with before closures covered a period, the start
  *                     of the period it was created with. {@code null} for one that is not stored yet.
+ * @param exclusions   the persons the closure does not apply to, each for a range of days. A person may have several
+ *                     exclusions that do not overlap, at most one of them without an end.
  */
 public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale, Map<Locale, String> names,
-                                  List<CompanyClosureVersion> versions, @Nullable MonthDay legacyDay) {
+                                  List<CompanyClosureVersion> versions, @Nullable MonthDay legacyDay,
+                                  List<CompanyClosureExclusion> exclusions) {
 
     /**
-     * A closure that is not stored or not published, without a legacy day.
+     * A closure that is not stored or not published, without a legacy day and without exclusions.
      */
     public CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale, Map<Locale, String> names,
                                List<CompanyClosureVersion> versions) {
         this(id, nameByLocale, names, versions, null);
+    }
+
+    /**
+     * A closure without exclusions.
+     */
+    public CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale, Map<Locale, String> names,
+                               List<CompanyClosureVersion> versions, @Nullable MonthDay legacyDay) {
+        this(id, nameByLocale, names, versions, legacyDay, List.of());
     }
 
     /**
@@ -135,6 +149,39 @@ public record CompanyClosureEntry(Long id, Function<Locale, String> nameByLocale
      */
     public CompanyClosurePeriod periodAt(LocalDate date) {
         return versionAt(date).orElseGet(versions::getFirst).period();
+    }
+
+    /**
+     * @return whether the closure does not apply to the person at the given date
+     */
+    public boolean isExcluded(PersonId personId, LocalDate date) {
+        return exclusions.stream().anyMatch(exclusion -> isExclusionOf(exclusion, personId, date));
+    }
+
+    private static boolean isExclusionOf(CompanyClosureExclusion exclusion, PersonId personId, LocalDate date) {
+        return exclusion.personId().equals(personId) && exclusion.includes(date);
+    }
+
+    /**
+     * @return the persons excluded now and from now on, the ones of exclusions without an end
+     */
+    public Set<PersonId> excludedPersonIds() {
+        return exclusions.stream()
+            .filter(CompanyClosureExclusion::isCurrent)
+            .map(CompanyClosureExclusion::personId)
+            .collect(toSet());
+    }
+
+    /**
+     * Changes the excluded persons from the given date on, see {@link CompanyClosureExclusion#withSelection}.
+     *
+     * @param selectedPersonIds the persons to exclude from the date on
+     * @param from              first day the selection applies to: the start of a new closure, today for a change
+     * @return the closure with the changed exclusions
+     */
+    public CompanyClosureEntry withExcludedPersons(Set<PersonId> selectedPersonIds, LocalDate from) {
+        final List<CompanyClosureExclusion> changed = CompanyClosureExclusion.withSelection(exclusions, selectedPersonIds, from);
+        return new CompanyClosureEntry(id, nameByLocale, names, versions, legacyDay, changed);
     }
 
     /**

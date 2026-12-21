@@ -2987,6 +2987,9 @@
       "id": 1,
       "exceptions": [
         {"personExternalId": "user", "occurrenceYear": 2025, "applicationId": 2}
+      ],
+      "excludedPersons": [
+        {"personExternalId": "user", "from": "2025-01-01", "until": "2025-06-30"}
       ]
     },
     {
@@ -3003,7 +3006,8 @@
         {"dayLength": "NOON", "start": "--12-31", "end": "--12-31", "validFrom": null, "lastModifiedAt": null, "externalIdOfLastModifier": null, "vacationTypeId": null}
       ],
       "id": 2,
-      "exceptions": []
+      "exceptions": [],
+      "excludedPersons": []
     }
   ]
 }

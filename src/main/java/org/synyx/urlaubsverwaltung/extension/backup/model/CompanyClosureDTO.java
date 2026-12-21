@@ -17,10 +17,12 @@ import java.util.Map;
  * @param id                       id of the closure in the backup, {@code null} in a backup written before applications
  *                                 referred to closures
  * @param exceptions               {@code null} in a backup written before closures had exceptions
+ * @param excludedPersons          {@code null} in a backup written before persons could be excluded from closures
  */
 public record CompanyClosureDTO(@Nullable Integer month, @Nullable Integer dayOfMonth, String messageKey, Map<Locale, String> names, @Nullable Instant lastModifiedAt,
                                 @Nullable String externalIdOfLastModifier, List<CompanyClosureVersionDTO> versions,
-                                @Nullable Long id, @Nullable List<CompanyClosureExceptionDTO> exceptions) {
+                                @Nullable Long id, @Nullable List<CompanyClosureExceptionDTO> exceptions,
+                                @Nullable List<CompanyClosureExcludedPersonDTO> excludedPersons) {
 
     public CompanyClosureEntity toEntity(@Nullable Person lastModifier) {
         final CompanyClosureEntity entity = new CompanyClosureEntity();

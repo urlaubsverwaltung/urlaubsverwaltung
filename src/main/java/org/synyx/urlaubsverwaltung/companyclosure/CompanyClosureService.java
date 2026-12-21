@@ -3,6 +3,7 @@ package org.synyx.urlaubsverwaltung.companyclosure;
 import org.jspecify.annotations.Nullable;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
+import org.synyx.urlaubsverwaltung.person.PersonId;
 
 import java.time.LocalDate;
 import java.util.Collection;
@@ -10,16 +11,36 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 public interface CompanyClosureService {
 
     /**
+     * The closures of the company, regardless of the persons excluded from them. Ask with the persons for the days that
+     * are closed for a person, see {@link #getCompanyClosures(Collection, LocalDate, LocalDate)}.
+     *
      * @param from start of the range, inclusive
      * @param to   end of the range, inclusive
      * @return one entry per date in the range with a closure that is not {@link DayLength#ZERO}, sorted by date
      * @throws IllegalArgumentException if the range is too long, see {@code DateLimits#requireCalculableDuration}
      */
     List<CompanyClosure> getCompanyClosures(LocalDate from, LocalDate to);
+
+    /**
+     * @param personIds the persons to ask for
+     * @param from      start of the range, inclusive
+     * @param to        end of the range, inclusive
+     * @return per given person one entry per date in the range with a closure that is not {@link DayLength#ZERO} and
+     * the person is not excluded from at the date, sorted by date. Every given person is a key, with an empty list if
+     * no day is closed for the person.
+     * @throws IllegalArgumentException if the range is too long, see {@code DateLimits#requireCalculableDuration}
+     */
+    Map<PersonId, List<CompanyClosure>> getCompanyClosures(Collection<PersonId> personIds, LocalDate from, LocalDate to);
+
+    /**
+     * @return the closed days of one person, see {@link #getCompanyClosures(Collection, LocalDate, LocalDate)}
+     */
+    List<CompanyClosure> getCompanyClosures(PersonId personId, LocalDate from, LocalDate to);
 
     /**
      * Changes versions, adds a version and renames an existing company closure in one transaction, so either all
@@ -36,6 +57,9 @@ public interface CompanyClosureService {
      *                              names apply to all years. They replace all names of the closure, also the
      *                              translations of a closure provided by the application. At least one of them not
      *                              blank, blank names are not stored, these languages show a generic name.
+     * @param excludedPersonIds     the persons to exclude from today on, {@code null} to keep the excluded persons. Persons
+     *                              no longer given are excluded until yesterday, see
+     *                              {@link CompanyClosureExclusion#withSelection}.
      * @param modifier              person who changes the closure
      * @throws IllegalArgumentException if there is no closure with the id, a version to change does not exist or
      *                                  starts before the current year, a version would start before the current year,
@@ -46,7 +70,7 @@ public interface CompanyClosureService {
      */
     void updateCompanyClosure(Long id, Map<LocalDate, CompanyClosureVersion> changesByOldValidFrom,
                               @Nullable CompanyClosureVersion newVersion, @Nullable Map<Locale, String> names,
-                              Person modifier);
+                              @Nullable Set<PersonId> excludedPersonIds, Person modifier);
 
     /**
      * @return all company closures sorted by the start of the period valid today, from 01.01. to 31.12. The versions
@@ -80,11 +104,13 @@ public interface CompanyClosureService {
      * @param dayLength closed portion of each day, a half day only for a single day period
      * @param validFrom first date the closure applies to, not before the start of the current year
      * @param vacationTypeId id of the absence type the days are given as vacation with, {@code null} for closed days
+     * @param excludedPersonIds the persons the closure does not apply to, from validFrom on
      * @param creator   person who creates the closure
      * @return the id of the new closure
      * @throws IllegalArgumentException if validFrom lies before the current year, the period starts or ends on 29.02.,
      *                                  a half day is given for a period of several days, all names are blank or the
      *                                  closure would overlap another one
      */
-    Long createCompanyClosure(CompanyClosurePeriod period, Map<Locale, String> names, DayLength dayLength, LocalDate validFrom, @Nullable Long vacationTypeId, Person creator);
+    Long createCompanyClosure(CompanyClosurePeriod period, Map<Locale, String> names, DayLength dayLength, LocalDate validFrom,
+                              @Nullable Long vacationTypeId, Set<PersonId> excludedPersonIds, Person creator);
 }

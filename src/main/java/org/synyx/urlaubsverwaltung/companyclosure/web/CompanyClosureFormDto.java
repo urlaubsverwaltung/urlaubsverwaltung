@@ -6,6 +6,7 @@ import org.springframework.util.StringUtils;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.period.DayLength;
+import org.synyx.urlaubsverwaltung.person.PersonId;
 
 import java.io.Serializable;
 import java.time.LocalDate;
@@ -17,9 +18,11 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 import static java.util.Locale.forLanguageTag;
 import static java.util.Optional.ofNullable;
+import static java.util.stream.Collectors.toSet;
 import static org.springframework.util.StringUtils.hasText;
 import static org.synyx.urlaubsverwaltung.util.DateAndTimeFormat.DD_MM_YYYY;
 import static org.synyx.urlaubsverwaltung.util.DateAndTimeFormat.D_M_YY;
@@ -51,6 +54,11 @@ public class CompanyClosureFormDto implements Serializable {
      * the versions of an existing closure day that have not started yet, the latest first
      */
     private List<CompanyClosureVersionFormDto> versions = new ArrayList<>();
+    /**
+     * ids of the persons the closure does not apply to: from its start for a new closure, from today on for a change
+     */
+    private List<Long> excludedPersons = new ArrayList<>();
+
     public CompanyClosurePeriodFormDto getPeriod() {
         return period;
     }
@@ -126,6 +134,24 @@ public class CompanyClosureFormDto implements Serializable {
 
     public void setVersions(List<CompanyClosureVersionFormDto> versions) {
         this.versions = versions;
+    }
+
+    public List<Long> getExcludedPersons() {
+        return excludedPersons;
+    }
+
+    public void setExcludedPersons(List<Long> excludedPersons) {
+        this.excludedPersons = excludedPersons;
+    }
+
+    /**
+     * @return the persons the closure does not apply to, without duplicates
+     */
+    public Set<PersonId> excludedPersonIds() {
+        return excludedPersons.stream()
+            .filter(Objects::nonNull)
+            .map(PersonId::new)
+            .collect(toSet());
     }
 
     /**

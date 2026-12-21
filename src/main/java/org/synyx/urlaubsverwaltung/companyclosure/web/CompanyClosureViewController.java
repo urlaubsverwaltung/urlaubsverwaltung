@@ -19,13 +19,14 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationType;
 import org.synyx.urlaubsverwaltung.application.vacationtype.VacationTypeService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntry;
+import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureExclusion;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersion;
 import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService;
 import org.synyx.urlaubsverwaltung.companyclosure.application.CompanyClosureApplicationService.Impact;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
-import org.synyx.urlaubsverwaltung.person.PersonService;
+import org.synyx.urlaubsverwaltung.person.PersonId;import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.search.HasPersonSearch;
 import org.synyx.urlaubsverwaltung.search.PersonSearchUiFragmentSupplier;
 import org.synyx.urlaubsverwaltung.search.PersonSuggestionUrlStrategy;
@@ -36,24 +37,30 @@ import java.time.LocalDate;
 import java.time.Year;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
-import static java.util.Comparator.comparing;
+import static java.lang.String.CASE_INSENSITIVE_ORDER;
 import static java.util.Collections.max;
 import static java.util.Collections.min;
+import static java.util.Comparator.comparing;
 import static java.util.Comparator.naturalOrder;
 import static java.util.Comparator.nullsLast;
 import static java.util.Comparator.reverseOrder;
 import static java.util.function.Function.identity;
+import static java.util.function.Predicate.not;
 import static java.util.stream.Collectors.toCollection;
 import static java.util.stream.Collectors.toMap;
+import static java.util.stream.Collectors.toSet;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
-import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.HOLIDAY;
+import static org.springframework.util.StringUtils.hasText;
 import static org.springframework.validation.BindingResult.MODEL_KEY_PREFIX;
+import static org.synyx.urlaubsverwaltung.application.vacationtype.VacationCategory.HOLIDAY;
 import static org.synyx.urlaubsverwaltung.period.DayLength.FULL;
 import static org.synyx.urlaubsverwaltung.period.DayLength.MORNING;
 import static org.synyx.urlaubsverwaltung.period.DayLength.NOON;
@@ -81,6 +88,10 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
      * id of the turbo-frame of the list with the filter, the timeline and the link to the year before it
      */
     private static final String TIMELINE_TURBO_FRAME = "frame-company-closure-timeline";
+    /**
+     * id of the turbo-frame with the persons to exclude, rendered again by a search
+     */
+    private static final String EXCLUDED_PERSONS_TURBO_FRAME = "frame-company-closure-excluded-persons";
     /**
      * The options of the form in the order they are shown: in two columns the half days share the first one.
      */
@@ -151,7 +162,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         final Year latest = yearsGiven ? Year.of(max(years)) : lastYearOf(shownEntries, currentYear);
         final Year to = earliestOf(latest, lastShownYearFrom(from));
         final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(shownEntries, from, to, today,
-            vacationTypesById(), locale, false);
+            vacationTypesById(), excludedPersonNames(shownEntries), locale, false);
         final List<CompanyClosureFilterDto> filters = entries.stream()
             .map(entry -> toFilter(entry, locale))
             .toList();
@@ -246,7 +257,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
 
         final Person signedInUser = personService.getSignedInUser();
         final Long id = companyClosureService.createCompanyClosure(form.getPeriod().toPeriod(), form.getNameByLocale(),
-            form.getDayLength(), form.getValidFrom(), form.getVacationTypeId(), signedInUser);
+            form.getDayLength(), form.getValidFrom(), form.getVacationTypeId(), form.excludedPersonIds(), signedInUser);
         if (form.getVacationTypeId() != null) {
             companyClosureApplicationService.syncEntry(id, signedInUser, Year.now(clock).atDay(1));
         }
@@ -272,6 +283,7 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
             form.setDayLength(entry.dayLengthAt(today));
             form.setVacationTypeId(entry.vacationTypeIdAt(today).orElse(null));
             form.setVersions(editableVersionsOf(entry));
+            form.setExcludedPersons(idsOf(entry.excludedPersonIds()));
             model.addAttribute(COMPANY_CLOSURE, form);
         }
         addEditModel(model, entry, locale);
@@ -303,11 +315,75 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
             ? null
             : form.getNameByLocale();
         final Person signedInUser = personService.getSignedInUser();
-        companyClosureService.updateCompanyClosure(entry.id(), changesByOldValidFrom, newVersion, names, signedInUser);
+        companyClosureService.updateCompanyClosure(entry.id(), changesByOldValidFrom, newVersion, names, form.excludedPersonIds(), signedInUser);
         syncApplications(entry, getEntry(entry.id()), signedInUser);
         redirectAttributes.addFlashAttribute("updatedCompanyClosureName", form.nameFor(locale));
 
         return REDIRECT_TO_LIST;
+    }
+
+    /**
+     * Shows the persons to exclude whose name contains the query, the persons chosen so far stay chosen. Renders only
+     * the turbo-frame of the persons when it is asked for, the whole form otherwise.
+     *
+     * @param id identifies the closure to change, {@code null} for a new closure
+     */
+    @PreAuthorize(IS_BOSS_OR_OFFICE)
+    @PostMapping(value = {"/new", "/{id}/edit"}, params = "do-person-search")
+    public String searchPersonsToExclude(@PathVariable(name = "id", required = false) Long id,
+                                         @ModelAttribute(COMPANY_CLOSURE) CompanyClosureFormDto form,
+                                         @RequestParam(name = "excludedPersonQuery", defaultValue = "") String query,
+                                         @RequestHeader(name = TURBO_FRAME_HEADER, required = false) String turboFrame,
+                                         Model model, Locale locale) {
+        // an unknown closure is not found, also when only the persons are asked for
+        final CompanyClosureEntry entry = id == null ? null : getEntry(id);
+        if (EXCLUDED_PERSONS_TURBO_FRAME.equals(turboFrame)) {
+            addPersonsToExclude(form, query, model);
+            return FORM_VIEW + "::#" + EXCLUDED_PERSONS_TURBO_FRAME;
+        }
+        if (entry == null) {
+            addFormModel(model, locale, holidayTypes());
+        } else {
+            addEditModel(model, entry, locale);
+        }
+        addPersonsToExclude(form, query, model);
+        return FORM_VIEW;
+    }
+
+    /**
+     * Adds the persons whose name contains the query: the active ones and the chosen ones that are inactive now, the
+     * chosen first. The chosen persons the query leaves out stay in the form as hidden values.
+     */
+    private void addPersonsToExclude(CompanyClosureFormDto form, String query, Model model) {
+        final List<Long> chosen = form.getExcludedPersons();
+        final List<Person> candidates = new ArrayList<>(personService.getActivePersons());
+        if (!chosen.isEmpty()) {
+            personService.getAllPersonsByIds(chosen.stream().map(PersonId::new).toList()).stream()
+                .filter(person -> !candidates.contains(person))
+                .forEach(candidates::add);
+        }
+        final Comparator<Person> chosenFirst = comparing(person -> !chosen.contains(person.getId()));
+        final List<Person> shown = candidates.stream()
+            .filter(person -> matches(person, query))
+            .sorted(chosenFirst.thenComparing(Person::getNiceName, CASE_INSENSITIVE_ORDER))
+            .toList();
+        final Set<Long> shownIds = shown.stream().map(Person::getId).collect(toSet());
+        final List<Long> hidden = chosen.stream().filter(not(shownIds::contains)).sorted().toList();
+
+        model.addAttribute("personsToExclude", shown);
+        model.addAttribute("hiddenExcludedPersons", hidden);
+        model.addAttribute("excludedPersonQuery", query);
+    }
+
+    private static boolean matches(Person person, String query) {
+        return !hasText(query) || person.getNiceName().toLowerCase().contains(query.strip().toLowerCase());
+    }
+
+    private static List<Long> idsOf(Set<PersonId> personIds) {
+        return personIds.stream()
+            .map(PersonId::value)
+            .sorted()
+            .toList();
     }
 
     /**
@@ -410,12 +486,28 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
         final Year currentYear = Year.from(today);
         final List<CompanyClosureEntry> entries = List.of(entry);
         final Year to = lastYearOf(entries, currentYear);
+        // the form shows the versions only, the excluded persons have a group of their own
         final List<CompanyClosureTimelineYear> timeline = CompanyClosureTimeline.of(entries, currentYear, to, today,
-            vacationTypesById(), locale, true);
+            vacationTypesById(), Map.of(), locale, true);
         model.addAttribute("timeline", timeline);
         final CompanyClosureFormDto form = (CompanyClosureFormDto) model.getAttribute(COMPANY_CLOSURE);
         model.addAttribute("versionIndexByValidFrom", versionIndexByValidFrom(form));
         addFormModel(model, locale, vacationTypesOf(entry));
+    }
+
+    /**
+     * @return the names of the persons the closures exclude now or did exclude, by id
+     */
+    private Map<PersonId, String> excludedPersonNames(List<CompanyClosureEntry> entries) {
+        final Set<PersonId> personIds = entries.stream()
+            .flatMap(entry -> entry.exclusions().stream())
+            .map(CompanyClosureExclusion::personId)
+            .collect(toSet());
+        if (personIds.isEmpty()) {
+            return Map.of();
+        }
+        return personService.getAllPersonsByIds(personIds).stream()
+            .collect(toMap(Person::getIdAsPersonId, Person::getNiceName));
     }
 
     /**
@@ -489,6 +581,8 @@ class CompanyClosureViewController implements HasLaunchpad, HasPersonSearch {
     }
 
     private void addFormModel(Model model, Locale locale, List<VacationType<?>> vacationTypes) {
+        final CompanyClosureFormDto form = (CompanyClosureFormDto) model.getAttribute(COMPANY_CLOSURE);
+        addPersonsToExclude(form, "", model);
         model.addAttribute(MIN_VALID_FROM, minValidFrom());
         model.addAttribute("namePlaceholders", namePlaceholders(locale));
         model.addAttribute("dayLengths", DAY_LENGTHS);

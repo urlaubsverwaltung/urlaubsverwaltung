@@ -1,0 +1,52 @@
+<?xml version="1.1" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+  <changeSet author="seber" id="company-closure-excluded-person">
+    <preConditions onFail="HALT">
+      <tableExists tableName="company_closure"/>
+      <tableExists tableName="person"/>
+    </preConditions>
+
+    <createSequence cacheSize="1" cycle="false" dataType="bigint" incrementBy="1" maxValue="9223372036854775807"
+                    minValue="1" sequenceName="company_closure_excluded_person_id_seq" startValue="1"/>
+
+    <createTable tableName="company_closure_excluded_person">
+      <column name="tenant_id" type="text"/>
+      <column name="id" type="bigint">
+        <constraints primaryKey="true" nullable="false" primaryKeyName="company_closure_excluded_person_pkey"/>
+      </column>
+      <column name="company_closure_id" type="bigint">
+        <constraints nullable="false"/>
+      </column>
+      <column name="person_id" type="bigint">
+        <constraints nullable="false"/>
+      </column>
+      <column name="excluded_from" type="date">
+        <constraints nullable="false"/>
+      </column>
+      <column name="excluded_until" type="date"/>
+    </createTable>
+
+    <addForeignKeyConstraint baseTableName="company_closure_excluded_person"
+                             baseColumnNames="company_closure_id"
+                             constraintName="fk_company_closure_excluded_person_company_closure"
+                             referencedTableName="company_closure"
+                             referencedColumnNames="id"
+                             onDelete="CASCADE"/>
+    <addForeignKeyConstraint baseTableName="company_closure_excluded_person"
+                             baseColumnNames="person_id"
+                             constraintName="fk_company_closure_excluded_person_person"
+                             referencedTableName="person"
+                             referencedColumnNames="id"
+                             onDelete="CASCADE"/>
+
+    <createIndex tableName="company_closure_excluded_person" indexName="idx_company_closure_excluded_person_closure">
+      <column name="company_closure_id"/>
+    </createIndex>
+    <createIndex tableName="company_closure_excluded_person" indexName="idx_company_closure_excluded_person_person">
+      <column name="person_id"/>
+    </createIndex>
+  </changeSet>
+</databaseChangeLog>

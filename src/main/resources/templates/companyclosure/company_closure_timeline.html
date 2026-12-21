@@ -129,7 +129,7 @@
       </th:block>
     </li>
 
-    <!--/* what a version changes, e.g. "ganztägig statt nachmittags" */-->
+    <!--/* what a version changes, e.g. "ganztägig statt nachmittags", or whom the closure excludes or includes again */-->
     <th:block th:fragment="change-text(change)">
       <th:block th:if="${change.kind.name() == 'NEW'}"
         ><th:block th:text="#{company-closure.timeline.change.new}">neu</th:block>,
@@ -143,6 +143,16 @@
       >
       <th:block th:if="${change.kind.name() == 'DROPPED'}" th:text="#{company-closure.timeline.change.dropped}"
         >entfällt</th:block
+      >
+      <th:block
+        th:if="${change.kind.name() == 'EXCLUDED'}"
+        th:text="#{company-closure.timeline.change.excluded(${#strings.listJoin(change.personNames, ', ')})}"
+        >Hans Dampf, Anne Roth ausgenommen</th:block
+      >
+      <th:block
+        th:if="${change.kind.name() == 'INCLUDED'}"
+        th:text="#{company-closure.timeline.change.included(${#strings.listJoin(change.personNames, ', ')})}"
+        >Anne Roth wieder einbezogen</th:block
       >
       <th:block th:if="${change.kind.name() == 'CHANGED'}"
         ><th:block th:if="${change.previousPeriod != null}"

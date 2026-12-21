@@ -16,10 +16,14 @@ public class CompanyClosureImportService {
 
     private final CompanyClosureRepository companyClosureRepository;
     private final CompanyClosureVersionRepository companyClosureVersionRepository;
+    private final CompanyClosureExcludedPersonRepository companyClosureExcludedPersonRepository;
 
-    CompanyClosureImportService(CompanyClosureRepository companyClosureRepository, CompanyClosureVersionRepository companyClosureVersionRepository) {
+    CompanyClosureImportService(CompanyClosureRepository companyClosureRepository,
+                                CompanyClosureVersionRepository companyClosureVersionRepository,
+                                CompanyClosureExcludedPersonRepository companyClosureExcludedPersonRepository) {
         this.companyClosureRepository = companyClosureRepository;
         this.companyClosureVersionRepository = companyClosureVersionRepository;
+        this.companyClosureExcludedPersonRepository = companyClosureExcludedPersonRepository;
     }
 
     @Transactional(readOnly = true)
@@ -30,6 +34,19 @@ public class CompanyClosureImportService {
     @Transactional(readOnly = true)
     public List<CompanyClosureVersionEntity> findAllVersions() {
         return companyClosureVersionRepository.findAll();
+    }
+
+    @Transactional(readOnly = true)
+    public List<CompanyClosureExcludedPersonEntity> findAllExcludedPersons() {
+        return companyClosureExcludedPersonRepository.findAll();
+    }
+
+    /**
+     * @param excludedPersons the excluded persons of a closure imported before, with its new id
+     */
+    @Transactional
+    public void importExcludedPersons(List<CompanyClosureExcludedPersonEntity> excludedPersons) {
+        companyClosureExcludedPersonRepository.saveAll(excludedPersons);
     }
 
     @Transactional
@@ -43,6 +60,7 @@ public class CompanyClosureImportService {
 
     @Transactional
     public void deleteAll() {
+        companyClosureExcludedPersonRepository.deleteAll();
         companyClosureVersionRepository.deleteAll();
         companyClosureRepository.deleteAll();
     }

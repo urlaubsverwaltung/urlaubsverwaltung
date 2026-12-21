@@ -14,16 +14,22 @@ import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosure;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureService;
 import org.synyx.urlaubsverwaltung.period.DayLength;
 import org.synyx.urlaubsverwaltung.person.Person;
+import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.publicholiday.PublicHolidaysServiceImpl;
 
 import java.math.BigDecimal;
 import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.MonthDay;
+import java.util.Collection;
 import java.util.List;
 import java.util.Map;
 import java.util.SortedMap;
 
+import static java.util.function.Function.identity;
+import static java.util.stream.Collectors.toMap;
+import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.Mockito.lenient;
 import static java.math.BigDecimal.TEN;
 import static java.math.BigDecimal.ZERO;
 import static java.time.DayOfWeek.FRIDAY;
@@ -76,14 +82,20 @@ class WorkDaysCountServiceTest {
      * The default company closures of a tenant: 24.12. and 31.12. closed in the afternoon.
      */
     private void withDefaultCompanyClosures() {
-        when(companyClosureService.getCompanyClosures(any(LocalDate.class), any(LocalDate.class))).thenAnswer(invocation -> {
-            final LocalDate from = invocation.getArgument(0);
-            final LocalDate to = invocation.getArgument(1);
-            return new DateRange(from, to).stream()
-                .filter(WorkDaysCountServiceTest::isDefaultCompanyClosure)
-                .map(WorkDaysCountServiceTest::defaultCompanyClosure)
-                .toList();
+        lenient().when(companyClosureService.getCompanyClosures(any(PersonId.class), any(LocalDate.class), any(LocalDate.class)))
+            .thenAnswer(invocation -> defaultCompanyClosures(invocation.getArgument(1), invocation.getArgument(2)));
+        lenient().when(companyClosureService.getCompanyClosures(anyCollection(), any(LocalDate.class), any(LocalDate.class))).thenAnswer(invocation -> {
+            final Collection<PersonId> personIds = invocation.getArgument(0);
+            final List<CompanyClosure> closures = defaultCompanyClosures(invocation.getArgument(1), invocation.getArgument(2));
+            return personIds.stream().collect(toMap(identity(), personId -> closures));
         });
+    }
+
+    private static List<CompanyClosure> defaultCompanyClosures(LocalDate from, LocalDate to) {
+        return new DateRange(from, to).stream()
+            .filter(WorkDaysCountServiceTest::isDefaultCompanyClosure)
+            .map(WorkDaysCountServiceTest::defaultCompanyClosure)
+            .toList();
     }
 
     private static boolean isDefaultCompanyClosure(LocalDate date) {
@@ -100,10 +112,11 @@ class WorkDaysCountServiceTest {
     void companyClosureNoonCountsHalfDay() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate day = LocalDate.of(2026, DECEMBER, 24);
         final WorkingTime workingTime = createWorkingTime(person, day, MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY);
         when(workingTimeService.getWorkingTimesByPersonAndDateRange(eq(person), any(DateRange.class))).thenReturn(Map.of(new DateRange(day, day), workingTime));
-        when(companyClosureService.getCompanyClosures(day, day)).thenReturn(List.of(new CompanyClosure(day, NOON, locale -> "Heiligabend")));
+        when(companyClosureService.getCompanyClosures(person.getIdAsPersonId(), day, day)).thenReturn(List.of(new CompanyClosure(day, NOON, locale -> "Heiligabend")));
 
         assertThat(sut.getWorkDaysCount(FULL, day, day, person)).isEqualByComparingTo(new BigDecimal("0.5"));
     }
@@ -112,10 +125,11 @@ class WorkDaysCountServiceTest {
     void halfDayOnTheClosedHalfOfACompanyClosureCountsNothing() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate day = LocalDate.of(2026, DECEMBER, 23);
         final WorkingTime workingTime = createWorkingTime(person, day, MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY);
         when(workingTimeService.getWorkingTimesByPersonAndDateRange(eq(person), any(DateRange.class))).thenReturn(Map.of(new DateRange(day, day), workingTime));
-        when(companyClosureService.getCompanyClosures(day, day)).thenReturn(List.of(new CompanyClosure(day, NOON, locale -> "Closure")));
+        when(companyClosureService.getCompanyClosures(person.getIdAsPersonId(), day, day)).thenReturn(List.of(new CompanyClosure(day, NOON, locale -> "Closure")));
 
         assertThat(sut.getWorkDaysCount(NOON, day, day, person)).isEqualByComparingTo(ZERO);
         assertThat(sut.getWorkDaysCount(MORNING, day, day, person)).isEqualByComparingTo(new BigDecimal("0.5"));
@@ -125,11 +139,12 @@ class WorkDaysCountServiceTest {
     void halfDayApplicationOnTheClosedHalfOfACompanyClosureCountsNothing() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate day = LocalDate.of(2026, DECEMBER, 23);
         final Application application = application(person, day, day, MORNING);
         final WorkingTime workingTime = createWorkingTime(person, day, MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY);
         when(workingTimeService.getByPersons(List.of(person))).thenReturn(List.of(workingTime));
-        when(companyClosureService.getCompanyClosures(day, day)).thenReturn(List.of(new CompanyClosure(day, MORNING, locale -> "Closure")));
+        when(companyClosureService.getCompanyClosures(List.of(person.getIdAsPersonId()), day, day)).thenReturn(Map.of(person.getIdAsPersonId(), List.of(new CompanyClosure(day, MORNING, locale -> "Closure"))));
 
         assertThat(sut.getWorkDaysCountForApplications(List.of(application)).get(application)).isEqualByComparingTo(ZERO);
         assertThat(sut.getWorkDaysCountByYearForApplications(List.of(application)).get(application).get(2026)).isEqualByComparingTo(ZERO);
@@ -139,10 +154,11 @@ class WorkDaysCountServiceTest {
     void holidayAndClosureOnSameDayCountOnce() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate day = LocalDate.of(2026, DECEMBER, 25);
         final WorkingTime workingTime = createWorkingTime(person, day, MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY);
         when(workingTimeService.getWorkingTimesByPersonAndDateRange(eq(person), any(DateRange.class))).thenReturn(Map.of(new DateRange(day, day), workingTime));
-        when(companyClosureService.getCompanyClosures(day, day)).thenReturn(List.of(new CompanyClosure(day, NOON, locale -> "Closure")));
+        when(companyClosureService.getCompanyClosures(person.getIdAsPersonId(), day, day)).thenReturn(List.of(new CompanyClosure(day, NOON, locale -> "Closure")));
 
         assertThat(sut.getWorkDaysCount(FULL, day, day, person)).isEqualByComparingTo(ZERO);
     }
@@ -153,6 +169,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate startDate = LocalDate.of(2010, DECEMBER, 17);
         final LocalDate endDate = LocalDate.of(2010, DECEMBER, 31);
 
@@ -175,6 +192,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate startDate = LocalDate.of(2009, DECEMBER, 17);
         final LocalDate endDate = LocalDate.of(2009, DECEMBER, 31);
 
@@ -195,6 +213,7 @@ class WorkDaysCountServiceTest {
     void getWorkDaySkipsDayNotCoveredByAnyWorkingTime() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         // Mon Jan 8 to Fri Jan 12, 2024
         final LocalDate startDate = LocalDate.of(2024, JANUARY, 8);
         final LocalDate endDate = LocalDate.of(2024, JANUARY, 12);
@@ -216,6 +235,7 @@ class WorkDaysCountServiceTest {
     void getWorkDaysWithMultipleWorkingTimesOverOneAbsence() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate startDate = LocalDate.of(2022, JANUARY, 10);
         final LocalDate midDate = LocalDate.of(2022, JANUARY, 17);
         final LocalDate endDate = LocalDate.of(2022, JANUARY, 23);
@@ -238,6 +258,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         // Period: Dec 20, 2023 (Wednesday) - Jan 5, 2024 (Friday)
         final LocalDate startDate = LocalDate.of(2023, DECEMBER, 20);
         final LocalDate midDate = LocalDate.of(2024, JANUARY, 1);
@@ -290,6 +311,7 @@ class WorkDaysCountServiceTest {
     void getWorkDaysWithHalfDayMorning() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate startDate = LocalDate.of(2011, JANUARY, 4);
         final LocalDate endDate = LocalDate.of(2011, JANUARY, 4);
 
@@ -304,6 +326,7 @@ class WorkDaysCountServiceTest {
     void getWorkDaysWithHalfDaysMorning() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate startDate = LocalDate.of(2011, JANUARY, 4);
         final LocalDate endDate = LocalDate.of(2011, JANUARY, 8);
 
@@ -318,6 +341,7 @@ class WorkDaysCountServiceTest {
     void getWorkDaysWithHalfDayNoon() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate startDate = LocalDate.of(2011, JANUARY, 4);
         final LocalDate endDate = LocalDate.of(2011, JANUARY, 4);
 
@@ -332,6 +356,7 @@ class WorkDaysCountServiceTest {
     void getWorkDaysWithHalfDaysNoon() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate startDate = LocalDate.of(2011, JANUARY, 4);
         final LocalDate endDate = LocalDate.of(2011, JANUARY, 8);
 
@@ -347,6 +372,7 @@ class WorkDaysCountServiceTest {
     void getWorkDaysWithSundayToSaturday() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         // start date is Sunday, end date Saturday
         final LocalDate startDate = LocalDate.of(2011, JANUARY, 2);
         final LocalDate endDate = LocalDate.of(2011, JANUARY, 8);
@@ -362,6 +388,7 @@ class WorkDaysCountServiceTest {
     void getWorkDaysWithPublicHolidaysOverLabourDay() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         // Labour Day (1st May)
         final LocalDate startDate = LocalDate.of(2009, APRIL, 27);
         final LocalDate endDate = LocalDate.of(2009, MAY, 2);
@@ -379,6 +406,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         // start date and end date are not in the same year
         final LocalDate startDate = LocalDate.of(2011, DECEMBER, 26);
         final LocalDate endDate = LocalDate.of(2012, JANUARY, 15);
@@ -396,6 +424,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
 
         final LocalDate startDate = LocalDate.of(2013, DECEMBER, 16);
         final LocalDate endDate = LocalDate.of(2013, DECEMBER, 31);
@@ -413,6 +442,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate startDate = LocalDate.of(2013, DECEMBER, 16);
         final LocalDate endDate = LocalDate.of(2013, DECEMBER, 31);
 
@@ -427,6 +457,7 @@ class WorkDaysCountServiceTest {
     void testGetWorkDaysHalfDay() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
 
         // monday
         final LocalDate startDate = LocalDate.of(2013, NOVEMBER, 25);
@@ -443,6 +474,7 @@ class WorkDaysCountServiceTest {
     void testGetWorkDaysZero() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
 
         // saturday
         final LocalDate startDate = LocalDate.of(2013, NOVEMBER, 23);
@@ -459,6 +491,7 @@ class WorkDaysCountServiceTest {
     void testGetWorkDaysHalfDayZero() {
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
 
         // Saturday
         final LocalDate date = LocalDate.of(2013, NOVEMBER, 23);
@@ -476,6 +509,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate date = LocalDate.of(2013, DECEMBER, 24);
 
         final WorkingTime workingTime = createWorkingTime(person, date, MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY);
@@ -491,6 +525,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate date = LocalDate.of(2013, DECEMBER, 24);
 
         final WorkingTime workingTime = createWorkingTime(person, date, MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY);
@@ -506,6 +541,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate date = LocalDate.of(2013, DECEMBER, 31);
 
         final WorkingTime workingTime = createWorkingTime(person, date, MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY);
@@ -521,6 +557,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate date = LocalDate.of(2013, DECEMBER, 31);
 
         final WorkingTime workingTime = createWorkingTime(person, date, MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY);
@@ -536,6 +573,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate startDate = LocalDate.of(2013, DECEMBER, 23);
         final LocalDate endDate = LocalDate.of(2014, JANUARY, 2);
 
@@ -552,6 +590,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate startDate = LocalDate.of(2013, DECEMBER, 23);
         final LocalDate endDate = LocalDate.of(2014, JANUARY, 2);
 
@@ -592,7 +631,7 @@ class WorkDaysCountServiceTest {
         verify(workingTimeService).getByPersons(List.of(marlene, peter));
         verify(workingTimeService, never()).getWorkingTimesByPersonAndDateRange(any(), any());
         // company closures are loaded once for all applications as well
-        verify(companyClosureService, times(1)).getCompanyClosures(startDate, endDate);
+        verify(companyClosureService, times(1)).getCompanyClosures(List.of(marlene.getIdAsPersonId(), peter.getIdAsPersonId()), startDate, endDate);
     }
 
     @Test
@@ -666,6 +705,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate startDate = LocalDate.of(2010, DECEMBER, 17);
         final LocalDate endDate = LocalDate.of(2010, DECEMBER, 31);
 
@@ -682,6 +722,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate startDate = LocalDate.of(2013, DECEMBER, 23);
         final LocalDate endDate = LocalDate.of(2014, JANUARY, 2);
 
@@ -701,6 +742,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate startDate = LocalDate.of(2013, DECEMBER, 23);
         final LocalDate endDate = LocalDate.of(2014, JANUARY, 2);
 
@@ -717,6 +759,7 @@ class WorkDaysCountServiceTest {
         withDefaultCompanyClosures();
 
         final Person person = new Person("muster", "Muster", "Marlene", "muster@example.org");
+        person.setId(1L);
         final LocalDate startDate = LocalDate.of(2021, DECEMBER, 25);
         final LocalDate endDate = LocalDate.of(2022, JANUARY, 1);
 
