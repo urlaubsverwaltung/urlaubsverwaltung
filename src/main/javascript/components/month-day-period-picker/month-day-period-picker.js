@@ -171,13 +171,20 @@ function showMonth(picker, offset) {
   const popover = picker.querySelector("[popover]");
   const month = Number(popover.dataset.month);
   popover.dataset.month = String(((month - 1 + offset + 12) % 12) + 1);
+  popover.dataset.monthsFromStart = String(Number(popover.dataset.monthsFromStart) + offset);
   render(picker);
 }
 
-// an earlier day of the month of the start is a slip rather than a period over the new year of almost a year: it is the
-// start again. a period over the new year ends in an earlier month
-function startsAgain(start, monthDay) {
-  return Boolean(start) && monthDay.month === start.month && monthDay.day < start.day;
+// the period from the start to the given last day. a day before the start, in a month paged back to or earlier in the
+// month of the start, is its first day instead: the days are chosen the other way round. a period over the new year
+// ends in a month paged forward to
+function periodTo(popover, start, monthDay) {
+  if (!start) {
+    return { start: monthDay, end: monthDay };
+  }
+  const monthsFromStart = Number(popover.dataset.monthsFromStart);
+  const beforeStart = monthsFromStart < 0 || (monthsFromStart === 0 && monthDay.day < start.day);
+  return beforeStart ? { start: monthDay, end: start } : { start, end: monthDay };
 }
 
 // the first day chosen is also the last one, until the last day is chosen: a single day needs no second choice and
@@ -186,10 +193,11 @@ function choose(picker, button) {
   const popover = picker.querySelector("[popover]");
   const monthDay = { month: Number(popover.dataset.month), day: Number(button.dataset.monthDayPeriodPickerDay) };
   const inputs = inputsOf(picker);
-  const choosesEnd = popover.dataset.step === "end" && !startsAgain(readPeriod(picker).start, monthDay);
-  const changed = choosesEnd
-    ? writeMonthDay(inputs.end, monthDay)
-    : [...writeMonthDay(inputs.start, monthDay), ...writeMonthDay(inputs.end, monthDay)];
+  const choosesEnd = popover.dataset.step === "end";
+  const period = choosesEnd
+    ? periodTo(popover, readPeriod(picker).start, monthDay)
+    : { start: monthDay, end: monthDay };
+  const changed = [...writeMonthDay(inputs.start, period.start), ...writeMonthDay(inputs.end, period.end)];
   // one change for the whole choice, listeners to it need not run for each input
   changed.at(-1)?.dispatchEvent(new Event("change", { bubbles: true }));
 
@@ -197,6 +205,7 @@ function choose(picker, button) {
     popover.hidePopover();
   } else {
     popover.dataset.step = "end";
+    popover.dataset.monthsFromStart = "0";
     render(picker);
     // the list of days was rendered again, the focus stays on the chosen day
     popover.querySelector(`[data-month-day-period-picker-day="${monthDay.day}"]`)?.focus();
@@ -210,7 +219,7 @@ function preview(picker, target) {
   const day = target.closest(DAY);
   if (popover.dataset.step === "end" && day && !day.disabled) {
     const end = { month: Number(popover.dataset.month), day: Number(day.dataset.monthDayPeriodPickerDay) };
-    markDays(popover, { start: startsAgain(period.start, end) ? end : period.start, end }, period);
+    markDays(popover, periodTo(popover, period.start, end), period);
   } else {
     markDays(popover, period, period);
   }

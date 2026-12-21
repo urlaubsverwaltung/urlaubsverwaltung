@@ -146,26 +146,35 @@ describe("month-day-period-picker", () => {
     expect(popover.hidePopover).toHaveBeenCalled();
   });
 
-  it("starts again with an earlier day of the month of the start, a period over the new year ends in another month", () => {
+  it("takes a day before the start as first day, a period over the new year ends in a month paged forward to", () => {
     const popover = renderPicker({ startDay: "1", startMonth: "12", endDay: "1", endMonth: "12" });
-    open(popover);
     const period = () => [value("startDay"), value("startMonth"), value("endDay"), value("endMonth")];
+    const previous = () => document.querySelector("[data-month-day-period-picker-previous]").click();
+    const next = () => document.querySelector("[data-month-day-period-picker-next]").click();
 
+    // earlier in the month of the start
+    open(popover);
     day(24).click();
     day(20).dispatchEvent(new Event("pointerover", { bubbles: true }));
+    expect(day(22).dataset.inRange !== undefined).toBe(true);
     expect(day(1).dataset.inRange !== undefined).toBe(false);
     day(20).click();
-    expect(period()).toEqual(["20", "12", "20", "12"]);
-    expect(instruction()).toBe("Letzter Tag?");
-    expect(popover.hidePopover).not.toHaveBeenCalled();
+    expect(period()).toEqual(["20", "12", "24", "12"]);
+    expect(popover.hidePopover).toHaveBeenCalledTimes(1);
 
-    day(27).click();
-    expect(period()).toEqual(["20", "12", "27", "12"]);
-    expect(popover.hidePopover).toHaveBeenCalled();
-
+    // in a month paged back to
     open(popover);
+    day(24).click();
+    previous();
+    day(1).click();
+    expect(period()).toEqual(["1", "11", "24", "12"]);
+    expect(popover.hidePopover).toHaveBeenCalledTimes(2);
+
+    // in a month paged forward to, over the new year. it opens at the month of the start, november
+    open(popover);
+    next();
     day(27).click();
-    document.querySelector("[data-month-day-period-picker-next]").click();
+    next();
     day(2).click();
     expect(period()).toEqual(["27", "12", "2", "1"]);
   });
