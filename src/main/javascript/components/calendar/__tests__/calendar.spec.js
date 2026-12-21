@@ -1231,7 +1231,7 @@ describe("calendar", () => {
       renderCalendar(holidayService);
     }
 
-    const vacation = (date, absent = "FULL", { id = 1, status = "ALLOWED" } = {}) => ({
+    const vacation = (date, { absent = "FULL", id = 1, status = "ALLOWED" } = {}) => ({
       date,
       absent,
       absenceType: "VACATION",
@@ -1239,12 +1239,12 @@ describe("calendar", () => {
       status,
       typeId: 1,
     });
-    const sickNote = (date, absent = "FULL", { id = 2, status = "ACTIVE" } = {}) => ({
+    const sickNote = (date, { absent = "FULL" } = {}) => ({
       date,
       absent,
       absenceType: "SICK_NOTE",
-      id,
-      status,
+      id: 2,
+      status: "ACTIVE",
     });
     const noWorkday = (date) => ({ date, absent: "FULL", absenceType: "NO_WORKDAY", status: "ACTIVE" });
     const publicHoliday = (date) => ({ date, absencePeriodName: "FULL", dayLength: "0", description: "Christmas" });
@@ -1263,7 +1263,7 @@ describe("calendar", () => {
     });
 
     test("ending where the next absence starts", async () => {
-      await renderWithAbsences([vacation("2017-12-11", "FULL", { id: 1 }), vacation("2017-12-12", "FULL", { id: 3 })]);
+      await renderWithAbsences([vacation("2017-12-11", { id: 1 }), vacation("2017-12-12", { id: 3 })]);
 
       expect(classesOf("2017-12-11")).not.toContain("absence-full--continues-after");
       expect(classesOf("2017-12-12")).not.toContain("absence-full--continues-before");
@@ -1338,8 +1338,8 @@ describe("calendar", () => {
         noWorkday("2017-12-15"),
         noWorkday("2017-12-16"),
         noWorkday("2017-12-17"),
-        { ...vacation("2017-12-18", "FULL", { id: 2 }), ...period },
-        { ...vacation("2017-12-19", "FULL", { id: 2 }), ...period },
+        { ...vacation("2017-12-18", { id: 2 }), ...period },
+        { ...vacation("2017-12-19", { id: 2 }), ...period },
       ]);
 
       expect(classesOf("2017-12-14")).not.toContain("absence-full--continues-after");
@@ -1367,7 +1367,7 @@ describe("calendar", () => {
 
     test("without the free half of a single day", async () => {
       await renderWithAbsences([
-        { ...vacation("2017-12-15", "MORNING"), from: "2017-12-15", to: "2017-12-15" },
+        { ...vacation("2017-12-15", { absent: "MORNING" }), from: "2017-12-15", to: "2017-12-15" },
         { date: "2017-12-15", absent: "NOON", absenceType: "NO_WORKDAY", status: "ACTIVE" },
       ]);
 
@@ -1376,10 +1376,10 @@ describe("calendar", () => {
 
     test("keeping the outline of a waiting absence on its bridge", async () => {
       await renderWithAbsences([
-        vacation("2017-12-15", "FULL", { status: "WAITING" }),
+        vacation("2017-12-15", { status: "WAITING" }),
         noWorkday("2017-12-16"),
         noWorkday("2017-12-17"),
-        vacation("2017-12-18", "FULL", { status: "WAITING" }),
+        vacation("2017-12-18", { status: "WAITING" }),
       ]);
 
       expect(classesOf("2017-12-16")).toEqual(
@@ -1388,7 +1388,8 @@ describe("calendar", () => {
     });
 
     describe("filling the first half of the whole bar of a temporarily allowed vacation", () => {
-      const temporarilyAllowed = (date, absent = "FULL") => vacation(date, absent, { status: "TEMPORARY_ALLOWED" });
+      const temporarilyAllowed = (date, { absent = "FULL" } = {}) =>
+        vacation(date, { absent, status: "TEMPORARY_ALLOWED" });
       const fillOf = (date) =>
         document
           .querySelector(`[data-datepicker-date="${CSS.escape(date)}"]`)
@@ -1438,7 +1439,10 @@ describe("calendar", () => {
       });
 
       test("counting the half days of a bar starting in the afternoon", async () => {
-        await renderWithAbsences([temporarilyAllowed("2017-12-13", "NOON"), temporarilyAllowed("2017-12-14")]);
+        await renderWithAbsences([
+          temporarilyAllowed("2017-12-13", { absent: "NOON" }),
+          temporarilyAllowed("2017-12-14"),
+        ]);
 
         // three half days: the afternoon is the first half and a half, the next day the rest
         expect(fillOf("2017-12-13")).toEqual(["-noon", "100"]);
@@ -1460,7 +1464,7 @@ describe("calendar", () => {
     });
 
     test("ending in the middle of a day with a half-day absence", async () => {
-      await renderWithAbsences([sickNote("2017-12-11"), sickNote("2017-12-12", "MORNING")]);
+      await renderWithAbsences([sickNote("2017-12-11"), sickNote("2017-12-12", { absent: "MORNING" })]);
 
       expect(classesOf("2017-12-11")).toContain("absence-full--continues-after");
       expect(classesOf("2017-12-12")).toContain("absence-morning--continues-before");
@@ -1468,7 +1472,7 @@ describe("calendar", () => {
     });
 
     test("starting in the middle of a day with a half-day absence", async () => {
-      await renderWithAbsences([vacation("2017-12-11", "NOON"), vacation("2017-12-12")]);
+      await renderWithAbsences([vacation("2017-12-11", { absent: "NOON" }), vacation("2017-12-12")]);
 
       expect(classesOf("2017-12-11")).not.toContain("absence-noon--continues-before");
       expect(classesOf("2017-12-11")).toContain("absence-noon--continues-after");
@@ -1529,7 +1533,7 @@ describe("calendar", () => {
 
     test("bridging the afternoon off of a half working day", async () => {
       await renderWithAbsences([
-        vacation("2017-12-15", "MORNING"),
+        vacation("2017-12-15", { absent: "MORNING" }),
         { ...noWorkday("2017-12-15"), absent: "NOON" },
         noWorkday("2017-12-16"),
         noWorkday("2017-12-17"),
