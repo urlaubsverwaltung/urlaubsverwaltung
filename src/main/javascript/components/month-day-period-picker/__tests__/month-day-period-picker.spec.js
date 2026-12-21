@@ -146,6 +146,30 @@ describe("month-day-period-picker", () => {
     expect(popover.hidePopover).toHaveBeenCalled();
   });
 
+  it("starts again with an earlier day of the month of the start, a period over the new year ends in another month", () => {
+    const popover = renderPicker({ startDay: "1", startMonth: "12", endDay: "1", endMonth: "12" });
+    open(popover);
+    const period = () => [value("startDay"), value("startMonth"), value("endDay"), value("endMonth")];
+
+    day(24).click();
+    day(20).dispatchEvent(new Event("pointerover", { bubbles: true }));
+    expect(day(1).dataset.inRange !== undefined).toBe(false);
+    day(20).click();
+    expect(period()).toEqual(["20", "12", "20", "12"]);
+    expect(instruction()).toBe("Letzter Tag?");
+    expect(popover.hidePopover).not.toHaveBeenCalled();
+
+    day(27).click();
+    expect(period()).toEqual(["20", "12", "27", "12"]);
+    expect(popover.hidePopover).toHaveBeenCalled();
+
+    open(popover);
+    day(27).click();
+    document.querySelector("[data-month-day-period-picker-next]").click();
+    day(2).click();
+    expect(period()).toEqual(["27", "12", "2", "1"]);
+  });
+
   it("shows the period the day pointed at would end, without changing the inputs", () => {
     const popover = renderPicker({ startDay: "10", startMonth: "8", endDay: "10", endMonth: "8" });
     open(popover);

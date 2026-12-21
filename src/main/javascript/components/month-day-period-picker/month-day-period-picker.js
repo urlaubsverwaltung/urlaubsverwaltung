@@ -174,20 +174,26 @@ function showMonth(picker, offset) {
   render(picker);
 }
 
+// an earlier day of the month of the start is a slip rather than a period over the new year of almost a year: it is the
+// start again. a period over the new year ends in an earlier month
+function startsAgain(start, monthDay) {
+  return Boolean(start) && monthDay.month === start.month && monthDay.day < start.day;
+}
+
 // the first day chosen is also the last one, until the last day is chosen: a single day needs no second choice and
 // the inputs always hold a period
 function choose(picker, button) {
   const popover = picker.querySelector("[popover]");
   const monthDay = { month: Number(popover.dataset.month), day: Number(button.dataset.monthDayPeriodPickerDay) };
   const inputs = inputsOf(picker);
-  const changed =
-    popover.dataset.step === "end"
-      ? writeMonthDay(inputs.end, monthDay)
-      : [...writeMonthDay(inputs.start, monthDay), ...writeMonthDay(inputs.end, monthDay)];
+  const choosesEnd = popover.dataset.step === "end" && !startsAgain(readPeriod(picker).start, monthDay);
+  const changed = choosesEnd
+    ? writeMonthDay(inputs.end, monthDay)
+    : [...writeMonthDay(inputs.start, monthDay), ...writeMonthDay(inputs.end, monthDay)];
   // one change for the whole choice, listeners to it need not run for each input
   changed.at(-1)?.dispatchEvent(new Event("change", { bubbles: true }));
 
-  if (popover.dataset.step === "end") {
+  if (choosesEnd) {
     popover.hidePopover();
   } else {
     popover.dataset.step = "end";
@@ -204,7 +210,7 @@ function preview(picker, target) {
   const day = target.closest(DAY);
   if (popover.dataset.step === "end" && day && !day.disabled) {
     const end = { month: Number(popover.dataset.month), day: Number(day.dataset.monthDayPeriodPickerDay) };
-    markDays(popover, { start: period.start, end }, period);
+    markDays(popover, { start: startsAgain(period.start, end) ? end : period.start, end }, period);
   } else {
     markDays(popover, period, period);
   }
