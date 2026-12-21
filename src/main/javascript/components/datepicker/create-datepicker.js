@@ -211,7 +211,7 @@ function hydrateDatepicker(duetDateElement, options) {
 
   // duet-date-picker updates this visually hidden heading ("<month> <year>") whenever the
   // visible month changes. observing it covers every navigation variant.
-  const monthYearHeading = duetDateElement.querySelector(".duet-date__header h2");
+  const monthYearHeading = duetDateElement.querySelector(":scope .duet-date__header h2");
   new MutationObserver(showAbsences).observe(monthYearHeading, {
     childList: true,
     characterData: true,

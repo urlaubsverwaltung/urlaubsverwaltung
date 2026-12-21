@@ -12,7 +12,7 @@ function initTableSortable(table) {
   let tbody = table.querySelector("tbody"); // we only have tables with one tbody. there is no list to consider.
   let currentSortedColumn;
 
-  const ths = table.querySelectorAll("thead > tr > th");
+  const ths = table.querySelectorAll(":scope > thead > tr > th");
 
   for (const [index, th] of ths.entries()) {
     const sortType = th.dataset.sortType ?? "string";

@@ -152,7 +152,7 @@ describe("morph", () => {
 
   it("removes the link to a validation error that is gone", () => {
     const currentPage = hydratedPage();
-    const pickerInput = currentPage.querySelector("duet-date-picker input.duet-date__input");
+    const pickerInput = currentPage.querySelector(":scope duet-date-picker input.duet-date__input");
     pickerInput.setAttribute("aria-invalid", "true");
     pickerInput.setAttribute("aria-describedby", "date-error");
 
