@@ -4,11 +4,12 @@ export class CheckboxAll extends HTMLInputElement {
   connectedCallback() {
     const handleChange = (event) => {
       const ignore = this.dataset.ignore ?? "";
-      const form = this.closest("form");
 
       if (event.target.getAttribute("id") === ignore) {
         return;
       }
+
+      const form = this.closest("form");
 
       if (form === event.target.closest("form")) {
         if (this === event.target) {

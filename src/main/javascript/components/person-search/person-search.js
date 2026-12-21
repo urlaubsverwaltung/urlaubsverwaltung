@@ -75,7 +75,6 @@ export class PersonSearch extends HTMLElement {
       }
 
       const input = this.#searchInput;
-      const suggestions = [...this.querySelectorAll("[data-person-search-suggestion]")];
 
       if (event.key === "Escape") {
         event.preventDefault();
@@ -83,6 +82,8 @@ export class PersonSearch extends HTMLElement {
         input.focus();
         return;
       }
+
+      const suggestions = [...this.querySelectorAll("[data-person-search-suggestion]")];
 
       if (!this.#popoverVisible || suggestions.length === 0) {
         return;
