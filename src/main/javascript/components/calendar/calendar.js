@@ -653,7 +653,7 @@ const View = (function () {
       );
     },
 
-    displayDayPopover(dayElement) {
+    async displayDayPopover(dayElement) {
       const dayPopover = rootElement.querySelector("#calendar-day-popover");
       const date = getDateFromElement(dayElement);
       dayPopover.innerHTML = renderDayPopover(date);
@@ -667,11 +667,10 @@ const View = (function () {
 
       // an absence may continue in a year the calendar has not loaded
       const absences = popoverAbsences(date);
-      return Promise.all(absences.map((absence) => holidayService.fetchAbsencePeriod(absence))).then((loaded) => {
-        if (loaded.some(Boolean) && dayElement.classList.contains(CSS.dayPopoverAnchor)) {
-          dayPopover.innerHTML = renderDayPopover(date);
-        }
-      });
+      const loaded = await Promise.all(absences.map((absence) => holidayService.fetchAbsencePeriod(absence)));
+      if (loaded.some(Boolean) && dayElement.classList.contains(CSS.dayPopoverAnchor)) {
+        dayPopover.innerHTML = renderDayPopover(date);
+      }
     },
 
     displayNext: function () {

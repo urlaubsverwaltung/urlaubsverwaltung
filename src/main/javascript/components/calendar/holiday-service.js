@@ -608,12 +608,15 @@ export const HolidayService = (function () {
         representation: "date",
       });
 
-      const request = fetch(endpoint, { from: firstDayOfYear, to: lastDayOfYear, ...parameters })
-        .then(cacheHandler(year))
-        .finally(() => {
+      const cache = cacheHandler(year);
+      const request = (async () => {
+        try {
+          return cache(await fetch(endpoint, { from: firstDayOfYear, to: lastDayOfYear, ...parameters }));
+        } finally {
           // a failed request is sent again the next time the year is asked for
           delete _PENDING[cacheKey][year];
-        });
+        }
+      })();
       _PENDING[cacheKey][year] = request;
       return request;
     },
@@ -626,9 +629,16 @@ export const HolidayService = (function () {
     @returns {Promise}
     */
     fetchPublicHolidays: function (year) {
+      const fetchCompanyClosures = async () => {
+        try {
+          return await this.fetchAndCache("/company-closures", year, {}, "companyClosure", cacheCompanyClosures);
+        } catch {
+          return [];
+        }
+      };
       return Promise.all([
         this.fetchAndCache("/persons/" + personId + "/public-holidays", year, {}, "publicHoliday", cachePublicHoliday),
-        this.fetchAndCache("/company-closures", year, {}, "companyClosure", cacheCompanyClosures).catch(() => []),
+        fetchCompanyClosures(),
       ]);
     },
 

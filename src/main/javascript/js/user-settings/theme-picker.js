@@ -8,7 +8,7 @@ const userSettingsForm = document.querySelector("#user-settings-form");
 let darkTheme =
   html.classList.contains("theme-dark") || (html.classList.contains("theme-system") && mediaQueryDark.matches);
 
-userSettingsForm.addEventListener("change", function (event) {
+userSettingsForm.addEventListener("change", async function (event) {
   if (event.target.name !== "theme") {
     return;
   }
@@ -22,17 +22,16 @@ userSettingsForm.addEventListener("change", function (event) {
 
   const formData = new FormData(userSettingsForm);
 
-  post(userSettingsForm.action, {
-    body: formData,
-  })
-    .then(function (response) {
-      if (!response.ok || response.status < 200 || response.status >= 300) {
-        console.log("theme change could not be persisted.");
-      }
-    })
-    .catch(function () {
-      console.log("theme change could not be persisted.");
+  try {
+    const response = await post(userSettingsForm.action, {
+      body: formData,
     });
+    if (!response.ok || response.status < 200 || response.status >= 300) {
+      console.log("theme change could not be persisted.");
+    }
+  } catch {
+    console.log("theme change could not be persisted.");
+  }
 });
 
 try {

@@ -35,19 +35,24 @@ export class UVFeedbackBox extends HTMLDivElement {
       // ignore, use default
     }
 
-    Promise.race([
-      new Promise((resolve) => {
-        this.addEventListener("transitionend", resolve, { once: true });
-      }),
-      // fallback, despite 'transitionend' should work?
-      // add a small delay to let transitionend win the race
-      wait(duration + 50),
-    ]).then(() => {
-      super.remove();
+    void this.#fadeOut(duration);
+  }
+
+  async #fadeOut(duration) {
+    const transitionEnd = new Promise((resolve) => {
+      this.addEventListener("transitionend", resolve, { once: true });
     });
 
     // add css class to start transition
     this.classList.add("uv-feedback-box--fade-out");
+
+    await Promise.race([
+      transitionEnd,
+      // fallback, despite 'transitionend' should work?
+      // add a small delay to let transitionend win the race
+      wait(duration + 50),
+    ]);
+    super.remove();
   }
 }
 
