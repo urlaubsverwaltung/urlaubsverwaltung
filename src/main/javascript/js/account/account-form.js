@@ -17,22 +17,21 @@ const isFieldsetGloballyEnabled = fieldset.dataset.globallyEnabled === "true";
 
 form.addEventListener("change", function enabledDisableVacationDaysExpireElements(event) {
   const { target } = event;
-  if (
-    target.matches("[name=overrideVacationDaysExpire]") ||
-    target.matches("[name=doRemainingVacationDaysExpireLocally]")
-  ) {
-    const formData = new FormData(form);
-    const override = formData.get("overrideVacationDaysExpire");
-    const locally = formData.get("doRemainingVacationDaysExpireLocally");
+  if (!target.matches("[name=overrideVacationDaysExpire], [name=doRemainingVacationDaysExpireLocally]")) {
+    return;
+  }
 
-    fieldset.toggleAttribute(
-      "disabled",
-      !((override === "true" && locally === "true") || (override !== "true" && isFieldsetGloballyEnabled)),
-    );
+  const formData = new FormData(form);
+  const override = formData.get("overrideVacationDaysExpire");
+  const locally = formData.get("doRemainingVacationDaysExpireLocally");
 
-    const radioButtons = document.querySelectorAll("[name='doRemainingVacationDaysExpireLocally']");
-    for (const button of radioButtons) {
-      button.toggleAttribute("disabled", override !== "true");
-    }
+  fieldset.toggleAttribute(
+    "disabled",
+    !((override === "true" && locally === "true") || (override !== "true" && isFieldsetGloballyEnabled)),
+  );
+
+  const radioButtons = document.querySelectorAll("[name='doRemainingVacationDaysExpireLocally']");
+  for (const button of radioButtons) {
+    button.toggleAttribute("disabled", override !== "true");
   }
 });

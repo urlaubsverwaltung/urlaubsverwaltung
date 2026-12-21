@@ -109,23 +109,25 @@ class ColorPicker extends HTMLDivElement {
       let target = event.target;
       let clickedLabel = target.closest("label");
 
-      if (clickedLabel) {
-        // prevent scrolling up to the absolute positioned checkbox.
-        event.preventDefault();
+      if (!clickedLabel) {
+        return;
+      }
 
-        const checkbox = this.querySelector(`#${target.getAttribute("for")}`);
-        checkbox.checked = true;
+      // prevent scrolling up to the absolute positioned checkbox.
+      event.preventDefault();
 
-        // update selected color visualisation
-        for (let index = 0; index < this.#colorOptions.length; index++) {
-          const option = this.#colorOptions[index];
-          const optionInput = option.querySelector("input");
-          if (optionInput === checkbox) {
-            this.#value = optionInput.value;
-            this.#focusedElementIndex = index;
-            this.#renderSelectedColor();
-            break;
-          }
+      const checkbox = this.querySelector(`#${target.getAttribute("for")}`);
+      checkbox.checked = true;
+
+      // update selected color visualisation
+      for (let index = 0; index < this.#colorOptions.length; index++) {
+        const option = this.#colorOptions[index];
+        const optionInput = option.querySelector("input");
+        if (optionInput === checkbox) {
+          this.#value = optionInput.value;
+          this.#focusedElementIndex = index;
+          this.#renderSelectedColor();
+          break;
         }
       }
     };

@@ -17,27 +17,31 @@ document.addEventListener("click", function (event) {
   */
   const target = event.target;
   const tabList = target.closest("[role=tablist]");
-  if (tabList) {
-    const clickedTab = target.closest("[role=tab]");
-    if (clickedTab) {
-      // toggle active tab
-      for (let tab of getTabs(tabList)) {
-        tab.classList.toggle("tab--active", tab === clickedTab);
-      }
+  if (!tabList) {
+    return;
+  }
 
-      // toggle active tab-panel
-      const tabPanelId = clickedTab.getAttribute("aria-controls");
-      const tabPanelToShow = document.querySelector("#" + tabPanelId);
-      if (tabPanelToShow) {
-        event.preventDefault();
-        // only one tabPanel can be visible. set class on active panel, remove on other panels
-        for (let tabPanel of getTabPanels(tabList)) {
-          tabPanel.classList.toggle("tab-panel--active", tabPanel === tabPanelToShow);
-        }
-      } else {
-        console.warn("Could not find tabPanel with id=%s", tabPanelId);
-      }
+  const clickedTab = target.closest("[role=tab]");
+  if (!clickedTab) {
+    return;
+  }
+
+  // toggle active tab
+  for (let tab of getTabs(tabList)) {
+    tab.classList.toggle("tab--active", tab === clickedTab);
+  }
+
+  // toggle active tab-panel
+  const tabPanelId = clickedTab.getAttribute("aria-controls");
+  const tabPanelToShow = document.querySelector("#" + tabPanelId);
+  if (tabPanelToShow) {
+    event.preventDefault();
+    // only one tabPanel can be visible. set class on active panel, remove on other panels
+    for (let tabPanel of getTabPanels(tabList)) {
+      tabPanel.classList.toggle("tab-panel--active", tabPanel === tabPanelToShow);
     }
+  } else {
+    console.warn("Could not find tabPanel with id=%s", tabPanelId);
   }
 });
 

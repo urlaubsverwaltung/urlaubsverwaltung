@@ -180,22 +180,24 @@ function retargetTo(anchor) {
   tooltip.dataset.placement = placement;
   activeAnchor = anchor;
 
-  if (previousAnchorRect) {
-    const nextAnchorRect = anchor.getBoundingClientRect();
-    // both ends of a handoff share the same placement, so the reference point follows it
-    let dx;
-    let dy;
-    if (placement === "right") {
-      // tooltip is left-aligned right of anchor.right and vertically centered on the anchor
-      dx = previousAnchorRect.right - nextAnchorRect.right;
-      dy = previousAnchorRect.top + previousAnchorRect.height / 2 - (nextAnchorRect.top + nextAnchorRect.height / 2);
-    } else {
-      // tooltip is centered horizontally over the anchor and bottom-aligned above anchor.top
-      dx = previousAnchorRect.left + previousAnchorRect.width / 2 - (nextAnchorRect.left + nextAnchorRect.width / 2);
-      dy = previousAnchorRect.top - nextAnchorRect.top;
-    }
-    slideAnim = slideFrom(tooltip, dx, dy);
+  if (!previousAnchorRect) {
+    return;
   }
+
+  const nextAnchorRect = anchor.getBoundingClientRect();
+  // both ends of a handoff share the same placement, so the reference point follows it
+  let dx;
+  let dy;
+  if (placement === "right") {
+    // tooltip is left-aligned right of anchor.right and vertically centered on the anchor
+    dx = previousAnchorRect.right - nextAnchorRect.right;
+    dy = previousAnchorRect.top + previousAnchorRect.height / 2 - (nextAnchorRect.top + nextAnchorRect.height / 2);
+  } else {
+    // tooltip is centered horizontally over the anchor and bottom-aligned above anchor.top
+    dx = previousAnchorRect.left + previousAnchorRect.width / 2 - (nextAnchorRect.left + nextAnchorRect.width / 2);
+    dy = previousAnchorRect.top - nextAnchorRect.top;
+  }
+  slideAnim = slideFrom(tooltip, dx, dy);
 }
 
 function ensureMigratedTitle(anchor) {

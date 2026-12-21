@@ -32,22 +32,24 @@ export function initAutosubmit() {
 
 function submit(event) {
   const { target } = event;
-  if ("autoSubmit" in target.dataset) {
-    const { autoSubmit = "", autoSubmitDelay = 0 } = target.dataset;
-    const element = autoSubmit ? document.querySelector("#" + autoSubmit) : target.closest("form");
-    const submit = () => {
-      if (element instanceof HTMLFormElement) {
-        element.requestSubmit();
-      } else {
-        element.closest("form").requestSubmit(element);
-      }
-    };
-    if (autoSubmitDelay) {
-      clearTimeout(submitDelayHandle);
-      submitDelayHandle = setTimeout(submit, Number(autoSubmitDelay));
+  if (!("autoSubmit" in target.dataset)) {
+    return;
+  }
+
+  const { autoSubmit = "", autoSubmitDelay = 0 } = target.dataset;
+  const element = autoSubmit ? document.querySelector("#" + autoSubmit) : target.closest("form");
+  const submit = () => {
+    if (element instanceof HTMLFormElement) {
+      element.requestSubmit();
     } else {
-      submit();
+      element.closest("form").requestSubmit(element);
     }
+  };
+  if (autoSubmitDelay) {
+    clearTimeout(submitDelayHandle);
+    submitDelayHandle = setTimeout(submit, Number(autoSubmitDelay));
+  } else {
+    submit();
   }
 }
 

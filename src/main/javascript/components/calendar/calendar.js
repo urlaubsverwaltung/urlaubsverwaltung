@@ -758,15 +758,17 @@ const Controller = (function () {
         return;
       }
 
-      if (document.body.classList.contains(CSS.mousedown)) {
-        const dateThis = getDateFromElement(this);
-        const dateSelected = new Date(view.getRootElement().dataset[DATA.selected]);
-
-        const isThisBefore = isBefore(dateThis, dateSelected);
-
-        selectionFrom(isThisBefore ? dateThis : dateSelected);
-        selectionTo(isThisBefore ? dateSelected : dateThis);
+      if (!document.body.classList.contains(CSS.mousedown)) {
+        return;
       }
+
+      const dateThis = getDateFromElement(this);
+      const dateSelected = new Date(view.getRootElement().dataset[DATA.selected]);
+
+      const isThisBefore = isBefore(dateThis, dateSelected);
+
+      selectionFrom(isThisBefore ? dateThis : dateSelected);
+      selectionTo(isThisBefore ? dateSelected : dateThis);
     },
 
     click: function () {
