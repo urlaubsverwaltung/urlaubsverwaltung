@@ -1,18 +1,13 @@
 package org.synyx.urlaubsverwaltung.overtime;
 
-import com.icegreen.greenmail.junit5.GreenMailExtension;
-import com.icegreen.greenmail.util.ServerSetupTest;
 import jakarta.mail.Message;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.InternetAddress;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.transaction.BeforeTransaction;
 import org.springframework.transaction.annotation.Transactional;
-import org.synyx.urlaubsverwaltung.SingleTenantTestContainersBase;
+import org.synyx.urlaubsverwaltung.MailTestContainersBase;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 
@@ -32,21 +27,9 @@ import static org.synyx.urlaubsverwaltung.person.MailNotification.NOTIFICATION_E
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.USER;
 
-@SpringBootTest(properties = {"spring.mail.port=3025", "spring.mail.host=localhost", "uv.mail.sendInterval=100ms", "uv.mail.maxPerMinute=60000"})
+@SpringBootTest
 @Transactional
-class OvertimeMailServiceIT extends SingleTenantTestContainersBase {
-
-    @RegisterExtension
-    static final GreenMailExtension greenMail = new GreenMailExtension(ServerSetupTest.SMTP_IMAP);
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @BeforeTransaction
-    void deleteMailsOfOtherTests() {
-        // the test contexts share one database, rows of other test classes must not reach this GreenMail
-        jdbcTemplate.update("delete from mail_outbox");
-    }
+class OvertimeMailServiceIT extends MailTestContainersBase {
 
     @Autowired
     private OvertimeMailService sut;

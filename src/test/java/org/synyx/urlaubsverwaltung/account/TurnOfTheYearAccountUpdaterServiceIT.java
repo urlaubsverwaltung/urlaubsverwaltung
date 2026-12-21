@@ -1,12 +1,9 @@
 package org.synyx.urlaubsverwaltung.account;
 
-import com.icegreen.greenmail.junit5.GreenMailExtension;
-import com.icegreen.greenmail.util.ServerSetupTest;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 import org.simplejavamail.api.email.AttachmentResource;
 import org.simplejavamail.api.email.Email;
 import org.simplejavamail.converter.EmailConverter;
@@ -14,11 +11,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
-import org.springframework.test.context.transaction.BeforeTransaction;
 import org.springframework.transaction.annotation.Transactional;
-import org.synyx.urlaubsverwaltung.SingleTenantTestContainersBase;
+import org.synyx.urlaubsverwaltung.MailTestContainersBase;
 import org.synyx.urlaubsverwaltung.department.DepartmentService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonId;
@@ -45,21 +40,9 @@ import static org.synyx.urlaubsverwaltung.person.MailNotification.NOTIFICATION_E
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.USER;
 
-@SpringBootTest(properties = {"spring.mail.port=3025", "spring.mail.host=localhost", "uv.mail.sendInterval=100ms", "uv.mail.maxPerMinute=60000", "spring.main.allow-bean-definition-overriding=true"})
+@SpringBootTest(properties = "spring.main.allow-bean-definition-overriding=true")
 @Transactional
-class TurnOfTheYearAccountUpdaterServiceIT extends SingleTenantTestContainersBase {
-
-    @RegisterExtension
-    static final GreenMailExtension greenMail = new GreenMailExtension(ServerSetupTest.SMTP_IMAP);
-
-    @Autowired
-    private JdbcTemplate jdbcTemplate;
-
-    @BeforeTransaction
-    void deleteMailsOfOtherTests() {
-        // the test contexts share one database, rows of other test classes must not reach this GreenMail
-        jdbcTemplate.update("delete from mail_outbox");
-    }
+class TurnOfTheYearAccountUpdaterServiceIT extends MailTestContainersBase {
 
     @Autowired
     private TurnOfTheYearAccountUpdaterService sut;

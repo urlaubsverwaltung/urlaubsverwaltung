@@ -48,7 +48,7 @@ class MailSenderServiceTest {
 
     @Test
     void sendsAllMailsInOneCall() throws Exception {
-        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
+        givenMimeMessages();
 
         final MailSenderResult result = sut.send(List.of(mail("hans@dampf.com", "subject", "text"), mail("franz@dampf.com", "other", "body")));
 
@@ -65,7 +65,7 @@ class MailSenderServiceTest {
 
     @Test
     void sendsSubjectAndBodyWithUmlauts() throws Exception {
-        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
+        givenMimeMessages();
         final String sender = new InternetAddress("j@example.org", "Jürgen Müller", "UTF-8").toString();
 
         sut.send(List.of(new MailOutboxEntity(sender, "replyTo@example.org", "hans@dampf.com", "Überstunden für Jürgen", "Grüße\näöüß", List.of(), Instant.now())));
@@ -78,7 +78,7 @@ class MailSenderServiceTest {
 
     @Test
     void sendsAttachmentsInOrder() throws Exception {
-        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
+        givenMimeMessages();
         final List<MailOutboxAttachment> attachments = List.of(
             new MailOutboxAttachment("b.csv", "B".getBytes(UTF_8)),
             new MailOutboxAttachment("a.ics", "A".getBytes(UTF_8))
@@ -94,7 +94,7 @@ class MailSenderServiceTest {
 
     @Test
     void returnsTheMailsTheServerRejected() {
-        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
+        givenMimeMessages();
         final MessagingException rejection = new MessagingException("550 mailbox unavailable");
         doAnswer(invocation -> {
             final MimeMessage rejected = invocation.getArgument(1);
@@ -110,7 +110,7 @@ class MailSenderServiceTest {
 
     @Test
     void returnsMailThatCannotBeBuiltAndSendsTheOthers() throws Exception {
-        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
+        givenMimeMessages();
         final MailOutboxEntity broken = mail("hans@dampf.com, franz@dampf.com", "subject", "text");
         final MailOutboxEntity fine = mail("hans@dampf.com", "subject", "text");
 
@@ -126,7 +126,7 @@ class MailSenderServiceTest {
 
     @Test
     void returnsTheUnsentMailsAndServerFailureWhenTheConnectionFails() {
-        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
+        givenMimeMessages();
         final MessagingException refused = new MessagingException("connection refused");
         doAnswer(invocation -> {
             final MimeMessage unsent = invocation.getArgument(1);
@@ -142,7 +142,7 @@ class MailSenderServiceTest {
 
     @Test
     void treatsAllMailsAsSentWhenOnlyClosingTheConnectionFails() {
-        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
+        givenMimeMessages();
         doThrow(new MailSendException("Failed to close server connection after message sending", new MessagingException("closed")))
             .when(javaMailSender).send(any(MimeMessage[].class));
 
@@ -153,7 +153,7 @@ class MailSenderServiceTest {
 
     @Test
     void throwsWhenTheLoginFails() {
-        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
+        givenMimeMessages();
         doThrow(new MailAuthenticationException("login failed")).when(javaMailSender).send(any(MimeMessage[].class));
         final List<MailOutboxEntity> mails = List.of(mail("hans@dampf.com", "subject", "text"));
 
@@ -166,6 +166,10 @@ class MailSenderServiceTest {
 
         assertThat(result).isEqualTo(new MailSenderResult(Map.of(), false));
         verifyNoInteractions(javaMailSender);
+    }
+
+    private void givenMimeMessages() {
+        when(javaMailSender.createMimeMessage()).thenAnswer(_ -> new MimeMessage(getInstance(new Properties(), null)));
     }
 
     private MimeMessage[] sentMessages() {
