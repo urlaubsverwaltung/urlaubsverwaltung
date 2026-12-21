@@ -187,7 +187,9 @@ export class PersonSearch extends HTMLElement {
         two: this.dataset.messageResultsTwo,
         few: this.dataset.messageResultsFew,
       };
-      message = (forms[pluralCategory(count)] ?? this.dataset.messageResultsOther ?? "").replace("{0}", () => String(count));
+      message = (forms[pluralCategory(count)] ?? this.dataset.messageResultsOther ?? "").replace("{0}", () =>
+        String(count),
+      );
     }
 
     this.#statusRegion.textContent = message;

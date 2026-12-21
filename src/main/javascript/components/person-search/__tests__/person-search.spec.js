@@ -15,7 +15,6 @@ describe("person-search", function () {
 
   function renderPersonSearch({
     suggestionCount = 2,
-    messageNothingFound = "Nichts gefunden",
     messageResultsOne = "1 Ergebnis",
     messageResultsOther = "{0} Ergebnisse",
     pluralForms = "",
@@ -27,7 +26,7 @@ describe("person-search", function () {
 
     document.body.innerHTML = `
       <uv-person-search
-        data-message-nothing-found="${messageNothingFound}"
+        data-message-nothing-found="Nichts gefunden"
         data-message-results-one="${messageResultsOne}"
         data-message-results-other="${messageResultsOther}"
         ${pluralForms}
