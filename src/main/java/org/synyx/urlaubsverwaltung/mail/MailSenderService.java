@@ -31,7 +31,7 @@ class MailSenderService {
      *
      * @param mails the rendered mails, one per recipient
      * @return the mails that could not be built or were not sent, and whether the mail server failed
-     * @throws MailException if no mail was sent and it is unknown which, e.g. when the login failed
+     * @throws MailException if it is unknown which mails were sent, e.g. when the login failed after a lost connection
      */
     MailSenderResult send(List<MailOutboxEntity> mails) {
         final Map<MailOutboxEntity, Exception> failedMails = new HashMap<>();

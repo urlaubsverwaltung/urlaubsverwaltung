@@ -3,8 +3,8 @@ package org.synyx.urlaubsverwaltung.mail;
 /**
  * What one call of {@link MailOutboxSender#sendDue(int)} did.
  *
- * @param sent   number of mails the mail server accepted
- * @param failed whether the call stopped because a mail could not be sent
+ * @param attempted number of mails handed to the mail server, also the ones it rejected: they count against the limit
+ * @param failed    whether the call stopped because the mail server failed, not only single mails
  */
-public record MailOutboxSendResult(int sent, boolean failed) {
+public record MailOutboxSendResult(int attempted, boolean failed) {
 }

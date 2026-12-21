@@ -28,6 +28,8 @@ public class MailOutboxSender {
 
     private static final Duration RETRY_DELAY = Duration.ofMinutes(5);
     private static final Duration GIVE_UP_AFTER = Duration.ofHours(24);
+    private static final Duration RESERVED_FOR = Duration.ofHours(1);
+    private static final int GROUP_SIZE = 10;
 
     private final MailOutboxRepository mailOutboxRepository;
     private final MailSenderService mailSenderService;
@@ -40,11 +42,11 @@ public class MailOutboxSender {
     }
 
     /**
-     * Sends the due mails, oldest first, over one connection. A mail that was not sent is tried again later, or
-     * given up when it is older than a day.
+     * Sends the due mails, oldest first, in groups over one connection each. A mail that was not sent is tried again
+     * later, or given up when it is older than a day.
      *
      * @param max the most mails to send
-     * @return how many mails were sent and whether the mail server failed
+     * @return how many mails were handed to the mail server and whether it failed
      */
     public MailOutboxSendResult sendDue(int max) {
         final Instant now = clock.instant();
@@ -53,18 +55,40 @@ public class MailOutboxSender {
             return new MailOutboxSendResult(0, false);
         }
 
-        final List<MailOutboxEntity> dueMails = mailOutboxRepository.findByIdInOrderByIdAsc(dueIds);
-        final MailSenderResult result = send(dueMails);
+        // a run on a slow mail server can outlast its lock, the next run must not find the same mails
+        // shortcut: only for an hour, stop the run at that time if maxPerMinute is raised so far that a run takes longer
+        mailOutboxRepository.reschedule(dueIds, now.plus(RESERVED_FOR));
+
+        int attempted = 0;
+        for (int start = 0; start < dueIds.size(); start += GROUP_SIZE) {
+            final int end = Math.min(start + GROUP_SIZE, dueIds.size());
+            final List<MailOutboxEntity> mails = mailOutboxRepository.findByIdInOrderByIdAsc(dueIds.subList(start, end));
+            attempted += mails.size();
+            if (sendGroup(mails)) {
+                mailOutboxRepository.reschedule(dueIds.subList(end, dueIds.size()), clock.instant().plus(RETRY_DELAY));
+                return new MailOutboxSendResult(attempted, true);
+            }
+        }
+        return new MailOutboxSendResult(attempted, false);
+    }
+
+    /**
+     * Sends the mails and stores the result, so that an interrupted run repeats the mails of one group at most.
+     *
+     * @return whether the mail server failed
+     */
+    private boolean sendGroup(List<MailOutboxEntity> mails) {
+        final MailSenderResult result = send(mails);
         final Map<MailOutboxEntity, Exception> failedMails = result.failedMails();
         if (!result.serverFailed()) {
             failedMails.forEach(MailOutboxSender::logRetry);
         }
 
-        final List<MailOutboxEntity> sentMails = dueMails.stream()
+        final List<MailOutboxEntity> sentMails = mails.stream()
             .filter(mail -> !failedMails.containsKey(mail))
             .toList();
-        retryOrGiveUp(sentMails, failedMails, now);
-        return new MailOutboxSendResult(sentMails.size(), result.serverFailed());
+        retryOrGiveUp(sentMails, failedMails, clock.instant());
+        return result.serverFailed();
     }
 
     private MailSenderResult send(List<MailOutboxEntity> mails) {
@@ -88,7 +112,7 @@ public class MailOutboxSender {
         final Map<Boolean, List<MailOutboxEntity>> failedMailsByTooOld = failedMails.keySet().stream()
             .collect(partitioningBy(mail -> mail.getCreatedAt().isBefore(giveUpBefore)));
         final List<MailOutboxEntity> givenUpMails = failedMailsByTooOld.get(true);
-        givenUpMails.forEach(mail -> logGiveUp(mail, failedMails.get(mail)));
+        givenUpMails.forEach(mail -> logGiveUp(mail, failedMails));
 
         mailOutboxRepository.deleteAllWithIds(idsOf(Stream.concat(sentMails.stream(), givenUpMails.stream()).toList()));
         mailOutboxRepository.reschedule(idsOf(failedMailsByTooOld.get(false)), now.plus(RETRY_DELAY));
@@ -105,7 +129,7 @@ public class MailOutboxSender {
         LOG.warn("Sending mail with id {} failed, trying again after {}: {}", mail.getId(), RETRY_DELAY, exception.getMessage());
     }
 
-    private static void logGiveUp(MailOutboxEntity mail, Exception exception) {
-        LOG.error("Giving up mail with id {} to {}, it could not be sent for {}", mail.getId(), mail.getRecipient(), GIVE_UP_AFTER, exception);
+    private static void logGiveUp(MailOutboxEntity mail, Map<MailOutboxEntity, Exception> failedMails) {
+        LOG.error("Giving up mail with id {} to {}, it could not be sent for {}", mail.getId(), mail.getRecipient(), GIVE_UP_AFTER, failedMails.get(mail));
     }
 }

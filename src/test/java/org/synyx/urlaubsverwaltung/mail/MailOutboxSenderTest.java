@@ -4,6 +4,7 @@ import jakarta.mail.MessagingException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.domain.Limit;
@@ -15,10 +16,12 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.LongStream;
 
 import static java.time.ZoneOffset.UTC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -29,6 +32,7 @@ class MailOutboxSenderTest {
 
     private static final Instant NOW = Instant.parse("2026-12-11T10:00:00Z");
     private static final Instant RETRY_AT = NOW.plus(Duration.ofMinutes(5));
+    private static final Instant RESERVED_UNTIL = NOW.plus(Duration.ofHours(1));
 
     private MailOutboxSender sut;
 
@@ -58,6 +62,57 @@ class MailOutboxSenderTest {
     }
 
     @Test
+    void reservesTheDueMailsBeforeSendingThem() {
+        final MailOutboxEntity mail = mail(1L, NOW);
+        when(mailOutboxRepository.findDueIds(NOW, Limit.of(10))).thenReturn(List.of(1L));
+        when(mailOutboxRepository.findByIdInOrderByIdAsc(List.of(1L))).thenReturn(List.of(mail));
+        when(mailSenderService.send(List.of(mail))).thenReturn(new MailSenderResult(Map.of(), false));
+
+        sut.sendDue(10);
+
+        final InOrder inOrder = inOrder(mailOutboxRepository, mailSenderService);
+        inOrder.verify(mailOutboxRepository).reschedule(List.of(1L), RESERVED_UNTIL);
+        inOrder.verify(mailSenderService).send(List.of(mail));
+        inOrder.verify(mailOutboxRepository).deleteAllWithIds(List.of(1L));
+    }
+
+    @Test
+    void deletesTheSentMailsOfAGroupBeforeSendingTheNextOne() {
+        final List<Long> firstIds = ids(1, 10);
+        final List<MailOutboxEntity> firstGroup = mails(firstIds);
+        final List<MailOutboxEntity> secondGroup = mails(List.of(11L));
+        when(mailOutboxRepository.findDueIds(NOW, Limit.of(20))).thenReturn(ids(1, 11));
+        when(mailOutboxRepository.findByIdInOrderByIdAsc(firstIds)).thenReturn(firstGroup);
+        when(mailOutboxRepository.findByIdInOrderByIdAsc(List.of(11L))).thenReturn(secondGroup);
+        when(mailSenderService.send(any())).thenReturn(new MailSenderResult(Map.of(), false));
+
+        final MailOutboxSendResult result = sut.sendDue(20);
+
+        assertThat(result).isEqualTo(new MailOutboxSendResult(11, false));
+        final InOrder inOrder = inOrder(mailOutboxRepository, mailSenderService);
+        inOrder.verify(mailSenderService).send(firstGroup);
+        inOrder.verify(mailOutboxRepository).deleteAllWithIds(firstIds);
+        inOrder.verify(mailSenderService).send(secondGroup);
+        inOrder.verify(mailOutboxRepository).deleteAllWithIds(List.of(11L));
+    }
+
+    @Test
+    void stopsWhenTheServerFailsAndRetriesTheMailsOfTheOtherGroupsToo() {
+        final List<Long> firstIds = ids(1, 10);
+        final List<MailOutboxEntity> firstGroup = mails(firstIds);
+        when(mailOutboxRepository.findDueIds(NOW, Limit.of(20))).thenReturn(ids(1, 12));
+        when(mailOutboxRepository.findByIdInOrderByIdAsc(firstIds)).thenReturn(firstGroup);
+        when(mailSenderService.send(firstGroup)).thenThrow(new MailAuthenticationException("login failed"));
+
+        final MailOutboxSendResult result = sut.sendDue(20);
+
+        assertThat(result).isEqualTo(new MailOutboxSendResult(10, true));
+        verify(mailSenderService).send(any());
+        verify(mailOutboxRepository).reschedule(firstIds, RETRY_AT);
+        verify(mailOutboxRepository).reschedule(List.of(11L, 12L), RETRY_AT);
+    }
+
+    @Test
     void asksForAtMostMaxDueMails() {
         when(mailOutboxRepository.findDueIds(NOW, Limit.of(3))).thenReturn(List.of());
 
@@ -77,7 +132,7 @@ class MailOutboxSenderTest {
 
         final MailOutboxSendResult result = sut.sendDue(10);
 
-        assertThat(result).isEqualTo(new MailOutboxSendResult(1, false));
+        assertThat(result).isEqualTo(new MailOutboxSendResult(2, false));
         verify(mailOutboxRepository).deleteAllWithIds(List.of(2L));
         verify(mailOutboxRepository).reschedule(List.of(1L), RETRY_AT);
     }
@@ -91,7 +146,7 @@ class MailOutboxSenderTest {
 
         final MailOutboxSendResult result = sut.sendDue(10);
 
-        assertThat(result).isEqualTo(new MailOutboxSendResult(0, false));
+        assertThat(result).isEqualTo(new MailOutboxSendResult(1, false));
         verify(mailOutboxRepository).deleteAllWithIds(List.of(1L));
         verify(mailOutboxRepository).reschedule(List.of(), RETRY_AT);
     }
@@ -119,7 +174,7 @@ class MailOutboxSenderTest {
 
         final MailOutboxSendResult result = sut.sendDue(10);
 
-        assertThat(result).isEqualTo(new MailOutboxSendResult(1, true));
+        assertThat(result).isEqualTo(new MailOutboxSendResult(2, true));
         verify(mailOutboxRepository).deleteAllWithIds(List.of(1L));
         verify(mailOutboxRepository).reschedule(List.of(2L), RETRY_AT);
     }
@@ -133,7 +188,7 @@ class MailOutboxSenderTest {
 
         final MailOutboxSendResult result = sut.sendDue(10);
 
-        assertThat(result).isEqualTo(new MailOutboxSendResult(0, true));
+        assertThat(result).isEqualTo(new MailOutboxSendResult(1, true));
         verify(mailOutboxRepository).reschedule(List.of(1L), RETRY_AT);
     }
 
@@ -148,6 +203,14 @@ class MailOutboxSenderTest {
 
         assertThat(result).isEqualTo(new MailOutboxSendResult(1, false));
         verify(mailOutboxRepository).deleteAllWithIds(List.of(2L));
+    }
+
+    private static List<Long> ids(long first, long last) {
+        return LongStream.rangeClosed(first, last).boxed().toList();
+    }
+
+    private static List<MailOutboxEntity> mails(List<Long> ids) {
+        return ids.stream().map(id -> mail(id, NOW)).toList();
     }
 
     private static MailSenderResult rejected(MailOutboxEntity mail) {
