@@ -34,18 +34,18 @@ describe("person/overview", function () {
     document.body.innerHTML = `<div id="datepicker"></div>`;
 
     const holidayServiceInstance = fakeHolidayService();
-    globalThis.Urlaubsverwaltung = {
+    vi.stubGlobal("Urlaubsverwaltung", {
       HolidayService: { create: vi.fn(() => holidayServiceInstance) },
       Calendar: { init: vi.fn() },
-    };
-    globalThis.uv = {
+    });
+    vi.stubGlobal("uv", {
       personId: "7",
       webPrefix: "/web",
       apiPrefix: "/api",
       i18n,
       canApplyForLeave,
       allowHalfDays,
-    };
+    });
 
     document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true, cancelable: true }));
     // multiple microtask hops: initCalendar's Promise.all + the async DOMContentLoaded handler itself

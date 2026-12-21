@@ -2,9 +2,12 @@ import { isReducedMotionPreferred, slideFrom } from "../motion";
 
 describe("motion", () => {
   function mockReducedMotion(reduce) {
-    globalThis.matchMedia = vi.fn((query) => ({
-      matches: reduce && query === "(prefers-reduced-motion: reduce)",
-    }));
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn((query) => ({
+        matches: reduce && query === "(prefers-reduced-motion: reduce)",
+      })),
+    );
   }
 
   afterEach(() => {

@@ -47,7 +47,7 @@ describe("absence-statistics", function () {
   });
 
   function setAbsenceStatistics(overrides) {
-    globalThis.absenceStatistics = {
+    vi.stubGlobal("absenceStatistics", {
       xaxisLabels: ["Jan", "Feb", "Mar"],
       yaxisTitle: "Tage",
       types: [
@@ -56,7 +56,7 @@ describe("absence-statistics", function () {
       ],
       vacationDaysTakenPercentage: 67,
       ...overrides,
-    };
+    });
   }
 
   async function loadModule() {

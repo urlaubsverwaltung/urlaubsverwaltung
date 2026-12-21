@@ -23,7 +23,7 @@ describe("overtime-form", function () {
       <input id="startDate" />
       <input id="endDate" />
     `;
-    globalThis.uv = { apiPrefix: "/api" };
+    vi.stubGlobal("uv", { apiPrefix: "/api" });
 
     await import("../overtime-form");
     document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true, cancelable: true }));

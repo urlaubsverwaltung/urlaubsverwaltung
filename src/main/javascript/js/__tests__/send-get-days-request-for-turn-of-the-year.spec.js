@@ -7,7 +7,7 @@ describe("send-get-days-request-for-turn-of-the-year", function () {
   });
 
   beforeEach(function () {
-    globalThis.uv = { language: "de", i18n: { "application.applier.inYear": "in" } };
+    vi.stubGlobal("uv", { language: "de", i18n: { "application.applier.inYear": "in" } });
   });
 
   afterEach(function () {
@@ -125,7 +125,7 @@ describe("send-get-days-request-for-turn-of-the-year", function () {
   });
 
   it("uses the language and translation of the user", async function () {
-    globalThis.uv = { language: "en", i18n: { "application.applier.inYear": "in" } };
+    vi.stubGlobal("uv", { language: "en", i18n: { "application.applier.inYear": "in" } });
 
     fetchMock.route("/url-prefix/persons/1/workdays?from=2021-12-20&to=2021-12-31&length=FULL", {
       workDays: "1.0",

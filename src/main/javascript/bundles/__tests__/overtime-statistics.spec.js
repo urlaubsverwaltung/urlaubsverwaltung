@@ -16,7 +16,7 @@ describe("overtime-statistics", function () {
   beforeEach(function () {
     vi.resetModules();
     localStorage.clear();
-    globalThis.uv = { userId: "user-1" };
+    vi.stubGlobal("uv", { userId: "user-1" });
 
     chartInstances = [];
     MockApexCharts = vi.fn().mockImplementation(function (element, options) {
@@ -48,7 +48,7 @@ describe("overtime-statistics", function () {
   });
 
   function setOvertimeStatistics(overrides) {
-    globalThis.overtimeStatistics = {
+    vi.stubGlobal("overtimeStatistics", {
       xaxisLabels: ["Jan", "Feb", "Mär"],
       tooltipLabels: ["Januar", "Februar", "März"],
       yaxisTitle: "Stunden",
@@ -81,7 +81,7 @@ describe("overtime-statistics", function () {
         { year: 2025, values: [1, 1.5, 2], valuesText: ["1 Std.", "1 Std. 30 Min.", "2 Std."] },
       ],
       ...overrides,
-    };
+    });
   }
 
   it("renders one stacked bar chart with accrual upwards and reduction downwards", async function () {

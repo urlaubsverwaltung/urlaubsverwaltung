@@ -46,7 +46,7 @@ describe("app-form", function () {
 
   async function renderAndLoad(dayLengthMarkup) {
     render(dayLengthMarkup);
-    globalThis.uv = { apiPrefix: "/api" };
+    vi.stubGlobal("uv", { apiPrefix: "/api" });
     document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true, cancelable: true }));
     await flushMicrotasks();
   }

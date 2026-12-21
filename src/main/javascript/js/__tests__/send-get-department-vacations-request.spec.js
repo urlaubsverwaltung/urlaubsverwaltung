@@ -25,12 +25,12 @@ describe("send-get-department-vacations-request", () => {
   });
 
   beforeEach(() => {
-    globalThis.uv = {
+    vi.stubGlobal("uv", {
       i18n: {
         "application.applier.applicationsOfColleagues": "i18n:application.applier.applicationsOfColleagues",
         "application.applier.none": "i18n:application.applier.none",
       },
-    };
+    });
   });
 
   afterEach(() => {

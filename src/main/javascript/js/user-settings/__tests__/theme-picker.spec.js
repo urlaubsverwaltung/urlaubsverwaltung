@@ -43,7 +43,10 @@ describe("theme-picker", function () {
     `;
 
     const mediaQueryDark = fakeMediaQueryList(matches);
-    globalThis.matchMedia = vi.fn(() => mediaQueryDark);
+    vi.stubGlobal(
+      "matchMedia",
+      vi.fn(() => mediaQueryDark),
+    );
 
     await import("../theme-picker");
 
@@ -198,7 +201,10 @@ describe("theme-picker", function () {
         }),
         addListener: vi.fn(),
       };
-      globalThis.matchMedia = vi.fn(() => mediaQueryDark);
+      vi.stubGlobal(
+        "matchMedia",
+        vi.fn(() => mediaQueryDark),
+      );
 
       await import("../theme-picker");
 
@@ -220,7 +226,10 @@ describe("theme-picker", function () {
           throw new Error("not supported either");
         }),
       };
-      globalThis.matchMedia = vi.fn(() => mediaQueryDark);
+      vi.stubGlobal(
+        "matchMedia",
+        vi.fn(() => mediaQueryDark),
+      );
 
       await import("../theme-picker");
 

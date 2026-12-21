@@ -9,7 +9,7 @@ describe("blackout-period-form", () => {
     vi.resetModules();
     createDatepicker.mockClear();
 
-    globalThis.uv = { apiPrefix: "api-prefix" };
+    vi.stubGlobal("uv", { apiPrefix: "api-prefix" });
 
     document.body.innerHTML = `
       <input id="startDate" />

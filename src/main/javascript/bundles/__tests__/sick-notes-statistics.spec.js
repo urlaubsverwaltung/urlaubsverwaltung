@@ -18,7 +18,7 @@ describe("sick-notes-statistics", function () {
     vi.resetModules();
 
     localStorage.clear();
-    globalThis.uv = { userId: "user-1" };
+    vi.stubGlobal("uv", { userId: "user-1" });
 
     chartInstances = [];
     MockApexCharts = vi.fn().mockImplementation(function (element, options) {
@@ -51,7 +51,7 @@ describe("sick-notes-statistics", function () {
   });
 
   function setSicknoteStatistic(overrides) {
-    globalThis.sicknoteStatistic = {
+    vi.stubGlobal("sicknoteStatistic", {
       dataseriesNames: ["Krank", "Kind krank"],
       dataseriesValues: [
         { year: 2023, data: [1, 2, 3] },
@@ -68,7 +68,7 @@ describe("sick-notes-statistics", function () {
       ],
       dataseriesValuesForAtLeastOneSickNotePercent: [42, 37],
       ...overrides,
-    };
+    });
   }
 
   async function loadModule() {

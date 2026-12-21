@@ -30,7 +30,7 @@ class FakeIntersectionObserver {
 
 describe("sticky", function () {
   beforeAll(async function () {
-    globalThis.IntersectionObserver = FakeIntersectionObserver;
+    vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
     await import("../sticky");
   });
 

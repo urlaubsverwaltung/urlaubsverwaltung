@@ -2,10 +2,10 @@ vi.mock("../../../components/datepicker", () => ({ createDatepicker: vi.fn() }))
 
 describe("account-form", function () {
   beforeEach(function () {
-    globalThis.uv = {
+    vi.stubGlobal("uv", {
       apiPrefix: "/api",
       personId: 42,
-    };
+    });
   });
 
   afterEach(function () {

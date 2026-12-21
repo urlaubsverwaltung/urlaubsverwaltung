@@ -7,7 +7,7 @@ vi.mock("../../lib/date-fns/locale-resolver");
 
 describe("date-fns-localized", () => {
   let uvLanguage = "";
-  globalThis.uv = {};
+  vi.stubGlobal("uv", {});
 
   Object.defineProperty(globalThis.uv, "language", {
     get() {

@@ -1,8 +1,6 @@
 import { useMedia } from "../use-media";
 
 describe("useMedia", () => {
-  const originalMatchMedia = matchMedia;
-
   let mockMatchMedia;
   let mockMediaQueryList;
   let changeListeners = [];
@@ -26,11 +24,11 @@ describe("useMedia", () => {
 
     mockMatchMedia = vi.fn().mockImplementation(() => mockMediaQueryList);
 
-    globalThis.matchMedia = mockMatchMedia;
+    vi.stubGlobal("matchMedia", mockMatchMedia);
   });
 
   afterEach(() => {
-    globalThis.matchMedia = originalMatchMedia;
+    vi.unstubAllGlobals();
   });
 
   test("creates a media query observer", () => {

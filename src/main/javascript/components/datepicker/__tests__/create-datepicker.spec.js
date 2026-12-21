@@ -9,14 +9,14 @@ describe("create-datepicker", () => {
   });
 
   beforeEach(() => {
-    globalThis.uv = {
+    vi.stubGlobal("uv", {
       datepicker: {
         localisation: datepickerLocalisation(),
       },
       vacationTypes: {
         colors: {},
       },
-    };
+    });
     setLocale(de);
 
     // default fallback so tests not explicitly concerned with blackout periods still resolve.

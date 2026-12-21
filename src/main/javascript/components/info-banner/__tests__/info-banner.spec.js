@@ -1,11 +1,14 @@
 describe("info-banner", function () {
   beforeEach(function () {
-    globalThis.injectStyle = vi.fn((css) => {
-      const style = document.createElement("style");
-      style.textContent = css;
-      document.head.append(style);
-      return style;
-    });
+    vi.stubGlobal(
+      "injectStyle",
+      vi.fn((css) => {
+        const style = document.createElement("style");
+        style.textContent = css;
+        document.head.append(style);
+        return style;
+      }),
+    );
   });
 
   afterEach(function () {

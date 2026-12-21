@@ -25,7 +25,7 @@ describe("sick-note-form", function () {
       <input id="aubFrom" />
       <input id="aubTo" />
     `;
-    globalThis.uv = { apiPrefix: "/api" };
+    vi.stubGlobal("uv", { apiPrefix: "/api" });
 
     await import("../sick-note-form");
     document.dispatchEvent(new Event("DOMContentLoaded", { bubbles: true, cancelable: true }));

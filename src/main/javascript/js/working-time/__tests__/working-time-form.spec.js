@@ -9,7 +9,7 @@ describe("working-time-form", function () {
   });
 
   it("creates a datepicker for #validFrom using the current uv config", async function () {
-    globalThis.uv = { apiPrefix: "/api", personId: 42 };
+    vi.stubGlobal("uv", { apiPrefix: "/api", personId: 42 });
 
     await import("../working-time-form");
 
@@ -21,7 +21,7 @@ describe("working-time-form", function () {
   });
 
   it("getPersonId reads globalThis.uv.personId lazily", async function () {
-    globalThis.uv = { apiPrefix: "/api", personId: 1 };
+    vi.stubGlobal("uv", { apiPrefix: "/api", personId: 1 });
 
     await import("../working-time-form");
 

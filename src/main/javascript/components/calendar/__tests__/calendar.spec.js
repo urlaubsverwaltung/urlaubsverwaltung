@@ -10,23 +10,26 @@ describe("calendar", () => {
   function mockDate(isoDate) {
     /* eslint-disable unicorn/name-replacements */
 
-    globalThis.Date = class extends RealDate {
-      static [Symbol.hasInstance](instance) {
-        return instance[dateInstanceIdentifier];
-      }
+    vi.stubGlobal(
+      "Date",
+      class extends RealDate {
+        static [Symbol.hasInstance](instance) {
+          return instance[dateInstanceIdentifier];
+        }
 
-      static now() {
-        return new RealDate(isoDate).getTime();
-      }
+        static now() {
+          return new RealDate(isoDate).getTime();
+        }
 
-      // noinspection JSAnnotator
-      constructor(...args) {
-        // NOSONAR
-        let d = args.length === 0 ? new RealDate(isoDate) : new RealDate(...args);
-        d[dateInstanceIdentifier] = true;
-        return d;
-      }
-    };
+        // noinspection JSAnnotator
+        constructor(...args) {
+          // NOSONAR
+          let d = args.length === 0 ? new RealDate(isoDate) : new RealDate(...args);
+          d[dateInstanceIdentifier] = true;
+          return d;
+        }
+      },
+    );
   }
 
   beforeAll(() => {
@@ -42,7 +45,7 @@ describe("calendar", () => {
     document.documentElement.lang = "en";
     // default fallback, tests concerned with company closures add a more specific route
     fetchMock.route(/\/company-closures/, { companyClosures: [] }, { name: "company-closures-fallback" });
-    globalThis.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn() });
+    vi.stubGlobal("matchMedia", vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn() }));
     // jsdom does not implement the popover api
     HTMLElement.prototype.showPopover = vi.fn();
   });
@@ -51,7 +54,8 @@ describe("calendar", () => {
     document.documentElement.removeAttribute("lang");
     fetchMock.removeRoutes();
     fetchMock.clearHistory();
-    globalThis.Date = RealDate;
+    // only the date, uv is still read by renderings that finish after the test
+    vi.stubGlobal("Date", RealDate);
   });
 
   it("renders", async () => {
@@ -613,10 +617,13 @@ describe("calendar", () => {
       });
 
       it("not when reduced motion is preferred", async () => {
-        globalThis.matchMedia = vi.fn((query) => ({
-          matches: query === "(prefers-reduced-motion: reduce)",
-          addEventListener: vi.fn(),
-        }));
+        vi.stubGlobal(
+          "matchMedia",
+          vi.fn((query) => ({
+            matches: query === "(prefers-reduced-motion: reduce)",
+            addEventListener: vi.fn(),
+          })),
+        );
         await openPopoverAtFirstRow();
 
         clickDay("2017-12-17");
@@ -1555,12 +1562,15 @@ describe("calendar", () => {
   describe("small screen media query", () => {
     function mockMatchMedia(matches) {
       let changeListener;
-      globalThis.matchMedia = vi.fn().mockReturnValue({
-        matches,
-        addEventListener: (type, listener) => {
-          changeListener = listener;
-        },
-      });
+      vi.stubGlobal(
+        "matchMedia",
+        vi.fn().mockReturnValue({
+          matches,
+          addEventListener: (type, listener) => {
+            changeListener = listener;
+          },
+        }),
+      );
       return (event) => changeListener(event);
     }
 
@@ -1939,7 +1949,7 @@ describe("calendar", () => {
   }
 
   async function calendarTestSetup() {
-    globalThis.uv = {};
+    vi.stubGlobal("uv", {});
     // 0=sunday, 1=monday
     globalThis.uv.weekStartsOn = 1;
 

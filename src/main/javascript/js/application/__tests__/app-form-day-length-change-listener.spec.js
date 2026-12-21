@@ -11,7 +11,7 @@ describe("app-form-day-length-change-listener", function () {
   });
 
   beforeEach(function () {
-    globalThis.uv = { apiPrefix: "/api" };
+    vi.stubGlobal("uv", { apiPrefix: "/api" });
   });
 
   afterEach(function () {
