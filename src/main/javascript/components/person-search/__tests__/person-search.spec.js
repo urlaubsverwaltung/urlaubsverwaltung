@@ -5,6 +5,7 @@ describe("person-search", function () {
   });
 
   afterEach(function () {
+    document.documentElement.removeAttribute("lang");
     while (document.body.firstElementChild) {
       document.body.firstElementChild.remove();
     }
@@ -12,7 +13,13 @@ describe("person-search", function () {
     vi.useRealTimers();
   });
 
-  function renderPersonSearch({ suggestionCount = 2 } = {}) {
+  function renderPersonSearch({
+    suggestionCount = 2,
+    messageNothingFound = "Nichts gefunden",
+    messageResultsOne = "1 Ergebnis",
+    messageResultsOther = "{0} Ergebnisse",
+    pluralForms = "",
+  } = {}) {
     const suggestions = Array.from(
       { length: suggestionCount },
       (_, index) => `<li><a href="#suggestion-${index}" data-person-search-suggestion>Suggestion ${index}</a></li>`,
@@ -20,9 +27,10 @@ describe("person-search", function () {
 
     document.body.innerHTML = `
       <uv-person-search
-        data-message-nothing-found="Nichts gefunden"
-        data-message-results-one="1 Ergebnis"
-        data-message-results-other="{0} Ergebnisse"
+        data-message-nothing-found="${messageNothingFound}"
+        data-message-results-one="${messageResultsOne}"
+        data-message-results-other="${messageResultsOther}"
+        ${pluralForms}
       >
         <form>
           <input type="search" id="person-search-input" />
@@ -195,6 +203,25 @@ describe("person-search", function () {
       frameRender(frame);
 
       expect(statusRegion.textContent).toBe("3 Ergebnisse");
+    });
+
+    it.each([
+      [1, "Najdena je 1 oseba"],
+      [2, "Najdeni sta 2 osebi"],
+      [3, "Najdene so 3 osebe"],
+      [5, "Najdenih je 5 oseb"],
+    ])("announces the slovenian plural form for %i suggestions", function (suggestionCount, expected) {
+      document.documentElement.lang = "sl";
+      const { frame, statusRegion } = renderPersonSearch({
+        suggestionCount,
+        messageResultsOne: "Najdena je {0} oseba",
+        messageResultsOther: "Najdenih je {0} oseb",
+        pluralForms: `data-message-results-two="Najdeni sta {0} osebi" data-message-results-few="Najdene so {0} osebe"`,
+      });
+
+      frameRender(frame);
+
+      expect(statusRegion.textContent).toBe(expected);
     });
 
     it("re-announces the result count on subsequent renders while the popover stays open", function () {

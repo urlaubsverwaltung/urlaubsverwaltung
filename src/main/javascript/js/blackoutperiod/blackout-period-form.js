@@ -1,4 +1,5 @@
 import { createDatepicker } from "../../components/datepicker";
+import pluralKey from "../plural-key";
 
 // number of affected persons shown before the rest is collapsed behind a button
 const PERSONS_SHOWN_COLLAPSED = 12;
@@ -10,6 +11,10 @@ function getPersonId() {
 
 function text(key) {
   return globalThis.uv?.i18n?.[key] ?? key;
+}
+
+function hasMessage(key) {
+  return globalThis.uv?.i18n?.[key] != undefined;
 }
 
 function message(key, ...parameters) {
@@ -251,10 +256,7 @@ export function initImpact(root, dates) {
       ? text("blackoutperiod.impact.persons.less")
       : message("blackoutperiod.impact.persons.more", affected.length - PERSONS_SHOWN_COLLAPSED);
 
-    const persons = message(
-      affected.length === 1 ? "blackoutperiod.impact.persons.one" : "blackoutperiod.impact.persons.other",
-      affected.length,
-    );
+    const persons = message(pluralKey("blackoutperiod.impact.persons", affected.length, hasMessage), affected.length);
     const who = isCompanyWide
       ? message("blackoutperiod.impact.who.companyWide", persons)
       : message(
@@ -270,7 +272,7 @@ export function initImpact(root, dates) {
 
     messageInto(
       sentence,
-      affected.length === 1 ? "blackoutperiod.impact.sentence.one" : "blackoutperiod.impact.sentence.other",
+      pluralKey("blackoutperiod.impact.sentence", affected.length, hasMessage),
       strong(who),
       period(),
       strong(what),

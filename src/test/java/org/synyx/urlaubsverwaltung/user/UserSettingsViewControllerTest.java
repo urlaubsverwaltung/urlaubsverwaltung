@@ -124,6 +124,32 @@ class UserSettingsViewControllerTest {
     }
 
     @Test
+    void ensureLongLanguageNamesHaveSpaceForTruncation() throws Exception {
+
+        final Person signedInPerson = new Person();
+        signedInPerson.setId(42L);
+        when(personService.getSignedInUser()).thenReturn(signedInPerson);
+        when(userSettingsService.getUserSettingsForPerson(signedInPerson)).thenReturn(new UserSettings(Theme.DARK, false, Locale.GERMAN, null));
+
+        final Locale germanAustria = Locale.forLanguageTag("de-AT");
+        final Locale slovenian = Locale.forLanguageTag("sl");
+        when(supportedLocaleService.getSupportedLocales()).thenReturn(Set.of(Locale.GERMAN, germanAustria, slovenian));
+        when(messageSource.getMessage("locale", new Object[]{}, Locale.GERMAN)).thenReturn("Deutsch");
+        when(messageSource.getMessage("locale", new Object[]{}, germanAustria)).thenReturn("Deutsch (Österreich)");
+        when(messageSource.getMessage("locale", new Object[]{}, slovenian)).thenReturn("Slovenščina");
+
+        perform(get("/web/person/42/settings").locale(Locale.GERMAN))
+            .andExpect(status().isOk())
+            .andExpect(model().attribute("supportedLocales",
+                hasItems(
+                    allOf(hasProperty("locale", is(Locale.GERMAN)), hasProperty("displayNameOverflow", is(false))),
+                    allOf(hasProperty("locale", is(germanAustria)), hasProperty("displayNameOverflow", is(true))),
+                    allOf(hasProperty("locale", is(slovenian)), hasProperty("displayNameOverflow", is(true)))
+                )
+            ));
+    }
+
+    @Test
     void ensureGetUserSettingsThrowsWhenCalledForOtherPerson() throws Exception {
 
         final Person signedInPerson = new Person();
