@@ -207,13 +207,13 @@ spring:
 Alle weiteren `spring.mail.*` Konfigurationen können in der [Spring Dokumentation](https://docs.spring.io/spring-boot/docs/current/reference/htmlsingle/#io.email)
 eingesehen werden.
 
-| Property                    | Type     | Description                                                                                                                                      |
-|-----------------------------|----------|--------------------------------------------------------------------------------------------------------------------------------------------------|
-| uv.mail.fromDisplayName     | String   | Anzeigename des Absenders, (default) `uv.branding.name`                                                                                          |
-| uv.mail.replyToDisplayName  | String   | Anzeigename der Antwortadresse, (default) `uv.branding.name`                                                                                     |
-| uv.mail.maxPerMinute        | Integer  | Höchstzahl gesendeter E-Mails pro Minute über alle Instanzen, (default) `600`                                                                    |
-| uv.mail.sendInterval        | Duration | Abstand der Sendeläufe, so lange wartet eine E-Mail höchstens, (default) `10s`. `maxPerMinute` muss pro Sendelauf mindestens eine E-Mail ergeben |
-| uv.mail.observation.enabled | Boolean  | (default) `false`, `true` um Verbindungsaufbau und Versand von E-Mails als `mail.connect` und `mail.send` zu beobachten                          |
+| Property                    | Type     | Description                                                                                                                                                                                                       |
+|-----------------------------|----------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| uv.mail.fromDisplayName     | String   | Anzeigename des Absenders, (default) `uv.branding.name`                                                                                                                                                           |
+| uv.mail.replyToDisplayName  | String   | Anzeigename der Antwortadresse, (default) `uv.branding.name`                                                                                                                                                      |
+| uv.mail.maxPerMinute        | Integer  | Höchstzahl gesendeter E-Mails pro Minute über alle Instanzen, (default) `600`                                                                                                                                     |
+| uv.mail.sendInterval        | Duration | Abstand der Sendeläufe, (default) `10s`. Sind mehr E-Mails fällig als `maxPerMinute` pro Sendelauf erlaubt, warten die übrigen auf den nächsten. `maxPerMinute` muss pro Sendelauf mindestens eine E-Mail ergeben |
+| uv.mail.observation.enabled | Boolean  | (default) `false`, `true` um Verbindungsaufbau und Versand von E-Mails als `mail.connect` und `mail.send` zu beobachten                                                                                           |
 
 Mit `uv.mail.observation.enabled` werden z.B. fehlgeschlagene Anmeldungen, abgelehnte Verbindungen und Timeouts am
 E-Mail-Server als Metriken sichtbar. Betreff, Absender, Empfänger und Zugangsdaten werden dabei nicht erfasst.

@@ -39,7 +39,8 @@ public class MailProperties {
     private int maxPerMinute = 600;
 
     /**
-     * Time between two runs that send the mails of the outbox. A mail waits at most this long.
+     * Time between two runs that send the mails of the outbox. A mail waits longer when more
+     * mails are due than one run may send, or when it is tried again.
      */
     @NotNull
     private Duration sendInterval = Duration.ofSeconds(10);
