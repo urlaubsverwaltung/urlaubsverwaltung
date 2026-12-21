@@ -58,10 +58,10 @@ document.addEventListener("DOMContentLoaded", async function () {
   toDateElement = toDateResult.value;
 
   // CALENDAR: PRESET DATE IN APP FORM ON CLICKING DAY
-  const { from, to } = Object.fromEntries(new URLSearchParams(location.search));
+  const { from, to = from } = Object.fromEntries(new URLSearchParams(location.search));
   if (from) {
     const startDate = parseISO(from);
-    const endDate = parseISO(to || from);
+    const endDate = parseISO(to);
 
     const dayLength = getDayLength();
     const personId = getPersonId();
