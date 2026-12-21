@@ -182,7 +182,7 @@ describe("navigation", function () {
       const { link1 } = renderNav();
       link1.classList.add("navigation-link--loading");
 
-      globalThis.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
+      dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true }));
 
       expect(link1.classList.contains("navigation-link--loading")).toBe(false);
     });
@@ -191,7 +191,7 @@ describe("navigation", function () {
       const { link1 } = renderNav();
       link1.classList.add("navigation-link--loading");
 
-      globalThis.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false }));
+      dispatchEvent(new PageTransitionEvent("pageshow", { persisted: false }));
 
       expect(link1.classList.contains("navigation-link--loading")).toBe(true);
     });

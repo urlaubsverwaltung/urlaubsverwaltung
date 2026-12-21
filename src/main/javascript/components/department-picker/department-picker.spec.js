@@ -79,7 +79,7 @@ describe("department-picker", function () {
     toggle(popover, "open");
     department("Marketing").click();
     confirm.click();
-    globalThis.dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
+    dispatchEvent(Object.assign(new Event("pageshow"), { persisted: true }));
 
     expect(department("Admins").checked).toBe(true);
     expect(department("Marketing").checked).toBe(false);

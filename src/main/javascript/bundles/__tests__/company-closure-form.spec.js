@@ -78,14 +78,14 @@ describe("company-closure-form", () => {
     const onError = (event) => {
       errors.push(event.error);
     };
-    globalThis.addEventListener("error", onError);
+    addEventListener("error", onError);
 
     try {
       await import("../company-closure-form.js");
       document.dispatchEvent(new Event("turbo:render"));
       document.querySelector("input").dispatchEvent(new Event("change", { bubbles: true }));
     } finally {
-      globalThis.removeEventListener("error", onError);
+      removeEventListener("error", onError);
     }
 
     expect(errors).toEqual([]);

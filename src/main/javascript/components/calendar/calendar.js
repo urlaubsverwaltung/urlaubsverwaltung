@@ -937,7 +937,7 @@ const Controller = (function () {
         document.body.classList.remove(CSS.mousedown);
       });
 
-      const smScreenQuery = globalThis.matchMedia("(max-width: 640px)");
+      const smScreenQuery = matchMedia("(max-width: 640px)");
       if (smScreenQuery.matches) {
         for (const button of view.getRootElement().querySelectorAll("button")) {
           button.classList.add("button");

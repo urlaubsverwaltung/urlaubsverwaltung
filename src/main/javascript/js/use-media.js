@@ -6,7 +6,7 @@ Creates an object to determine if the document supports the media query
 @return {{matches: observable}}
 */
 export function useMedia(query) {
-  const media = globalThis.matchMedia(query);
+  const media = matchMedia(query);
   const matches = observable(media.matches);
 
   try {

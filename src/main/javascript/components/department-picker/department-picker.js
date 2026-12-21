@@ -111,7 +111,7 @@ export class DepartmentPicker extends HTMLElement {
     confirm.addEventListener("click", handleConfirm);
     search?.addEventListener("input", handleSearchInput);
     search?.addEventListener("keydown", preventSubmitOnEnter);
-    globalThis.addEventListener("pageshow", handlePageShow);
+    addEventListener("pageshow", handlePageShow);
 
     this.#cleanup = () => {
       this.removeEventListener("change", handleChange);
@@ -119,7 +119,7 @@ export class DepartmentPicker extends HTMLElement {
       confirm.removeEventListener("click", handleConfirm);
       search?.removeEventListener("input", handleSearchInput);
       search?.removeEventListener("keydown", preventSubmitOnEnter);
-      globalThis.removeEventListener("pageshow", handlePageShow);
+      removeEventListener("pageshow", handlePageShow);
     };
   }
 

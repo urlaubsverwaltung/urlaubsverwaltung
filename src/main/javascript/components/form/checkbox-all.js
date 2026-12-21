@@ -36,10 +36,10 @@ export class CheckboxAll extends HTMLInputElement {
       }
     };
 
-    globalThis.addEventListener("change", handleChange);
+    addEventListener("change", handleChange);
 
     this.#cleanup = () => {
-      globalThis.removeEventListener("change", handleChange);
+      removeEventListener("change", handleChange);
     };
   }
 

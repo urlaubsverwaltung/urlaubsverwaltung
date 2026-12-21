@@ -32,14 +32,14 @@ userSettingsForm.addEventListener("change", function (event) {
   }
 });
 
-globalThis.addEventListener("keyup", function (event) {
+addEventListener("keyup", function (event) {
   if (!isLanguageGroupFocused) {
     focusManager.clean();
   }
   isLanguageGroupFocusedWithKeyboard = isLanguageGroupFocused && event.key === "Tab";
 });
 
-globalThis.addEventListener("click", function (event) {
+addEventListener("click", function (event) {
   if (!isChildOfLanguage(event.target)) {
     focusManager.clean();
   }
