@@ -3,7 +3,6 @@ package org.synyx.urlaubsverwaltung.extension.backup.model;
 import jakarta.annotation.Nullable;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosurePeriod;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureVersionEntity;
-import org.synyx.urlaubsverwaltung.person.Person;
 
 import java.time.Instant;
 import java.time.LocalDate;
@@ -27,7 +26,7 @@ public record CompanyClosureVersionDTO(DayLengthDTO dayLength, @Nullable MonthDa
      *                     has the period of each version
      * @param restoredVacationTypeId the id of the restored vacation type, {@code null} if the version has none
      */
-    public CompanyClosureVersionEntity toEntity(@Nullable Person lastModifier, @Nullable MonthDay dayOfClosure, @Nullable Long restoredVacationTypeId) {
+    public CompanyClosureVersionEntity toEntity(@Nullable Long lastModifierId, @Nullable MonthDay dayOfClosure, @Nullable Long restoredVacationTypeId) {
         final CompanyClosureVersionEntity entity = new CompanyClosureVersionEntity();
         final CompanyClosurePeriod period = start() == null || end() == null
             ? CompanyClosurePeriod.of(dayOfClosure)
@@ -37,7 +36,7 @@ public record CompanyClosureVersionDTO(DayLengthDTO dayLength, @Nullable MonthDa
         entity.setValidFrom(validFrom());
         entity.setVacationTypeId(restoredVacationTypeId);
         entity.setLastModifiedAt(lastModifiedAt());
-        entity.setLastModifiedBy(lastModifier);
+        entity.setLastModifiedById(lastModifierId);
         return entity;
     }
 }

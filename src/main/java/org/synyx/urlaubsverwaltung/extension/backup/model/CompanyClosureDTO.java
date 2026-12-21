@@ -2,7 +2,6 @@ package org.synyx.urlaubsverwaltung.extension.backup.model;
 
 import jakarta.annotation.Nullable;
 import org.synyx.urlaubsverwaltung.companyclosure.CompanyClosureEntity;
-import org.synyx.urlaubsverwaltung.person.Person;
 
 import java.time.Instant;
 import java.util.List;
@@ -22,14 +21,14 @@ public record CompanyClosureDTO(@Nullable Integer month, @Nullable Integer dayOf
                                 @Nullable String externalIdOfLastModifier, List<CompanyClosureVersionDTO> versions,
                                 @Nullable Long id, @Nullable List<CompanyClosureExceptionDTO> exceptions) {
 
-    public CompanyClosureEntity toEntity(@Nullable Person lastModifier) {
+    public CompanyClosureEntity toEntity(@Nullable Long lastModifierId) {
         final CompanyClosureEntity entity = new CompanyClosureEntity();
         entity.setMonth(month());
         entity.setDayOfMonth(dayOfMonth());
         entity.setMessageKey(messageKey());
         entity.setNameByLocale(names());
         entity.setLastModifiedAt(lastModifiedAt());
-        entity.setLastModifiedBy(lastModifier);
+        entity.setLastModifiedById(lastModifierId);
         return entity;
     }
 }

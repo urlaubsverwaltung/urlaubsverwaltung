@@ -78,7 +78,7 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
         final LocalDate lastYearsChristmasEve = year.minusYears(1).atMonthDay(MonthDay.of(DECEMBER, 24));
         assertThat(sut.getCompanyClosures(christmasEve, christmasEve)).extracting(CompanyClosure::dayLength).containsExactly(FULL);
         assertThat(sut.getCompanyClosures(lastYearsChristmasEve, lastYearsChristmasEve)).extracting(CompanyClosure::dayLength).containsExactly(NOON);
-        assertThat(companyClosureVersionRepository.findByLastModifiedBy(office))
+        assertThat(companyClosureVersionRepository.findByLastModifiedById(office.getId()))
             .singleElement()
             .satisfies(version -> {
                 assertThat(version.getValidFrom()).isEqualTo(year.atDay(1));
@@ -101,7 +101,7 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
             .filteredOn(version -> year.atDay(1).equals(version.getValidFrom()))
             .singleElement()
             .satisfies(version -> {
-                assertThat(version.getLastModifiedBy()).isNull();
+                assertThat(version.getLastModifiedById()).isNull();
                 assertThat(version.getLastModifiedAt()).isNotNull();
             });
     }

@@ -41,6 +41,9 @@ class CompanyClosureDataCollectionServiceTest {
     @InjectMocks
     private CompanyClosureDataCollectionService sut;
 
+    private static final Person OFFICE = person(42L, "office");
+    private static final Person BOSS = person(43L, "boss");
+
     @Mock
     private CompanyClosureImportService companyClosureImportService;
     @Mock
@@ -53,6 +56,8 @@ class CompanyClosureDataCollectionServiceTest {
         final CompanyClosureEntity christmasEve = closure(1L, 24, "companyclosure.name.christmasEve");
         final CompanyClosureEntity newYearsEve = closure(2L, 31, "companyclosure.name.newYearsEve");
         newYearsEve.setNameByLocale(Map.of(GERMAN, "Jahresabschluss"));
+        newYearsEve.setLastModifiedAt(LAST_MODIFIED_AT);
+        newYearsEve.setLastModifiedById(BOSS.getId());
         when(companyClosureImportService.findAllClosures()).thenReturn(List.of(newYearsEve, christmasEve));
         final List<CompanyClosureVersionEntity> versions = List.of(
             changedVersion(1L, DayLength.FULL, LocalDate.of(2027, JANUARY, 1)),
@@ -62,7 +67,7 @@ class CompanyClosureDataCollectionServiceTest {
         versions.get(1).setPeriod(CompanyClosurePeriod.of(MonthDay.of(DECEMBER, 31)));
         when(companyClosureImportService.findAllVersions()).thenReturn(versions);
 
-        when(personService.getAllPersonsByIds(List.of())).thenReturn(List.of());
+        when(personService.getAllPersonsByIds(List.of(BOSS.getIdAsPersonId(), OFFICE.getIdAsPersonId()))).thenReturn(List.of(BOSS, OFFICE));
 
         final List<CompanyClosureDTO> actual = sut.collectCompanyClosures();
 
@@ -73,7 +78,7 @@ class CompanyClosureDataCollectionServiceTest {
             new CompanyClosureVersionDTO(DayLengthDTO.MORNING, MonthDay.of(DECEMBER, 31), MonthDay.of(DECEMBER, 31), null, null, null, null));
         assertThat(actual).containsExactly(
             new CompanyClosureDTO(12, 24, "companyclosure.name.christmasEve", null, null, null, christmasEveVersions, 1L, List.of()),
-            new CompanyClosureDTO(12, 31, "companyclosure.name.newYearsEve", Map.of(GERMAN, "Jahresabschluss"), null, null, newYearsEveVersions, 2L, List.of()));
+            new CompanyClosureDTO(12, 31, "companyclosure.name.newYearsEve", Map.of(GERMAN, "Jahresabschluss"), LAST_MODIFIED_AT, "boss", newYearsEveVersions, 2L, List.of()));
     }
 
     @Test
@@ -112,7 +117,7 @@ class CompanyClosureDataCollectionServiceTest {
     private static CompanyClosureVersionEntity changedVersion(Long closureId, DayLength dayLength, LocalDate validFrom) {
         final CompanyClosureVersionEntity entity = version(closureId, dayLength, validFrom);
         entity.setLastModifiedAt(LAST_MODIFIED_AT);
-        entity.setLastModifiedBy(new Person("office", "Muster", "Marlene", "muster@example.org"));
+        entity.setLastModifiedById(OFFICE.getId());
         return entity;
     }
 
@@ -123,5 +128,11 @@ class CompanyClosureDataCollectionServiceTest {
         entity.setDayLength(dayLength);
         entity.setValidFrom(validFrom);
         return entity;
+    }
+
+    private static Person person(Long id, String username) {
+        final Person person = new Person(username, "Muster", "Marlene", username + "@example.org");
+        person.setId(id);
+        return person;
     }
 }

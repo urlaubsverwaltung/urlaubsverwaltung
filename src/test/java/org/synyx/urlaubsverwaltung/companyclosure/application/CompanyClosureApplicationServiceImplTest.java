@@ -318,11 +318,42 @@ class CompanyClosureApplicationServiceImplTest {
         final Person anne = person(1L);
         givenClosureAndTypes();
         givenWorkingMondayToFriday(List.of(anne));
-        when(companyClosureService.lastModifierOfVersionAt(eq(1L), any(LocalDate.class))).thenReturn(Optional.of(modifier));
+        when(companyClosureService.lastModifierOfVersionAt(eq(1L), any(LocalDate.class))).thenReturn(Optional.of(modifier.getIdAsPersonId()));
+        when(personService.getPersonByID(10L)).thenReturn(Optional.of(modifier));
 
         sut.syncAll();
 
         verify(applicationInteractionService, times(2)).allowForCompanyClosure(any(Application.class), eq(modifier), anyString());
+    }
+
+    @Test
+    void syncAllAppliesAsLastModifierOfTheVersionOfEachClosureLookingItUpOnce() {
+        final Person modifierOfFirst = person(10L);
+        final Person modifierOfSecond = person(11L);
+        final Person anne = person(1L);
+        final Person bert = person(2L);
+        // equal versions of two closures, each changed by another person
+        final CompanyClosureEntry second = new CompanyClosureEntry(2L, locale -> "Auch zwischen den Jahren", Map.of(), ENTRY.versions());
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(ENTRY, second));
+        when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
+        givenWorkingMondayToFriday(List.of(anne, bert));
+        when(companyClosureService.lastModifierOfVersionAt(eq(1L), any(LocalDate.class))).thenReturn(Optional.of(modifierOfFirst.getIdAsPersonId()));
+        when(companyClosureService.lastModifierOfVersionAt(eq(2L), any(LocalDate.class))).thenReturn(Optional.of(modifierOfSecond.getIdAsPersonId()));
+        when(personService.getPersonByID(10L)).thenReturn(Optional.of(modifierOfFirst));
+        when(personService.getPersonByID(11L)).thenReturn(Optional.of(modifierOfSecond));
+
+        sut.syncAll();
+
+        final ArgumentCaptor<Application> applicationCaptor = ArgumentCaptor.forClass(Application.class);
+        final ArgumentCaptor<Person> modifierCaptor = ArgumentCaptor.forClass(Person.class);
+        verify(applicationInteractionService, times(8)).allowForCompanyClosure(applicationCaptor.capture(), modifierCaptor.capture(), anyString());
+        final List<Long> closureIds = applicationCaptor.getAllValues().stream().map(Application::getCompanyClosureId).toList();
+        assertThat(closureIds).containsOnly(1L, 2L);
+        for (int i = 0; i < closureIds.size(); i++) {
+            assertThat(modifierCaptor.getAllValues().get(i)).isEqualTo(closureIds.get(i) == 1L ? modifierOfFirst : modifierOfSecond);
+        }
+        verify(personService).getPersonByID(10L);
+        verify(personService).getPersonByID(11L);
     }
 
     @Test
