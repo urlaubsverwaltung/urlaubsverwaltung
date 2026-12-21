@@ -11,9 +11,12 @@
       </td>
     </tr>
 
-    <li th:fragment="item(marker)" role="presentation" class="today-marker">
-      <div th:replace="~{fragments/today-marker::content(marker=${marker}, className='col-span-full')}"></div>
-    </li>
+    <!--/* the list only holds the item in this file, a page includes the item alone into its own list */-->
+    <ul>
+      <li th:fragment="item(marker)" role="presentation" class="today-marker">
+        <div th:replace="~{fragments/today-marker::content(marker=${marker}, className='col-span-full')}"></div>
+      </li>
+    </ul>
 
     <!--/* like today in the timeline of the company closures: the date, an inverted label and a rule across. the size
            of the text is its own, a list would give it a larger one than a table */-->
