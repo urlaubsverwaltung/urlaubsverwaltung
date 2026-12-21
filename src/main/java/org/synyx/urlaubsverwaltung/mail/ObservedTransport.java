@@ -70,7 +70,7 @@ class ObservedTransport extends InstrumentedTransport {
     }
 
     private String protocol() {
-        final String protocol = url == null ? null : url.getProtocol();
+        final String protocol = url.getProtocol();
         return protocol == null || protocol.isEmpty() ? UNKNOWN : protocol;
     }
 }
