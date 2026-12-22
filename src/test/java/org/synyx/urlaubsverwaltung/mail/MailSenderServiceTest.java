@@ -219,9 +219,9 @@ class MailSenderServiceTest {
     }
 
     private static void answerAndFallSilent(ServerSocket server, String greeting, String... answers) {
-        try (Socket socket = server.accept()) {
+        try (Socket socket = server.accept();
+             BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), US_ASCII))) {
             final OutputStream out = socket.getOutputStream();
-            final BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), US_ASCII));
             out.write((greeting + "\r\n").getBytes(US_ASCII));
             for (String answer : answers) {
                 in.readLine();
