@@ -1,0 +1,71 @@
+<?xml version="1.1" encoding="UTF-8" standalone="no"?>
+<databaseChangeLog xmlns="http://www.liquibase.org/xml/ns/dbchangelog"
+                   xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                   xsi:schemaLocation="http://www.liquibase.org/xml/ns/dbchangelog https://www.liquibase.org/xml/ns/dbchangelog/dbchangelog-4.20.xsd">
+
+  <!--
+    No query of this application filters by tenant_id. The indexes are for databases that hold several tenants and
+    restrict every query to one of them, which otherwise scans the rows of all tenants.
+  -->
+  <changeSet author="schneider" id="add-index-person-tenant-id">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="person" indexName="idx_person_tenant_id"/>
+      </not>
+    </preConditions>
+
+    <createIndex tableName="person" indexName="idx_person_tenant_id">
+      <column name="tenant_id"/>
+    </createIndex>
+  </changeSet>
+
+  <changeSet author="schneider" id="add-index-department-membership-tenant-id">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="department_membership" indexName="idx_department_membership_tenant_id"/>
+      </not>
+    </preConditions>
+
+    <createIndex tableName="department_membership" indexName="idx_department_membership_tenant_id">
+      <column name="tenant_id"/>
+    </createIndex>
+  </changeSet>
+
+  <changeSet author="schneider" id="add-index-vacation-type-tenant-id">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="vacation_type" indexName="idx_vacation_type_tenant_id"/>
+      </not>
+    </preConditions>
+
+    <createIndex tableName="vacation_type" indexName="idx_vacation_type_tenant_id">
+      <column name="tenant_id"/>
+    </createIndex>
+  </changeSet>
+
+  <changeSet author="schneider" id="add-index-application-tenant-id-end-date">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="application" indexName="idx_application_tenant_id_end_date"/>
+      </not>
+    </preConditions>
+
+    <createIndex tableName="application" indexName="idx_application_tenant_id_end_date">
+      <column name="tenant_id"/>
+      <column name="end_date"/>
+    </createIndex>
+  </changeSet>
+
+  <changeSet author="schneider" id="add-index-sick-note-tenant-id-end-date">
+    <preConditions onFail="MARK_RAN">
+      <not>
+        <indexExists tableName="sick_note" indexName="idx_sick_note_tenant_id_end_date"/>
+      </not>
+    </preConditions>
+
+    <createIndex tableName="sick_note" indexName="idx_sick_note_tenant_id_end_date">
+      <column name="tenant_id"/>
+      <column name="end_date"/>
+    </createIndex>
+  </changeSet>
+</databaseChangeLog>
