@@ -33,7 +33,8 @@ public class MailProperties {
     private String applicationUrl;
 
     /**
-     * Maximum number of mails sent per minute, over all instances.
+     * Maximum number of mails sent per minute on average, over all instances. A run sends its share at full speed, so
+     * two runs within the same minute can exceed it for a moment.
      */
     @Positive
     private int maxPerMinute = 600;

@@ -10,7 +10,8 @@ import org.springframework.test.context.transaction.BeforeTransaction;
 import static com.icegreen.greenmail.util.ServerSetupTest.SMTP_IMAP;
 
 /**
- * For transactional tests that receive the sent mails with GreenMail. Only their contexts send the mails of the outbox.
+ * For tests that receive the sent mails with GreenMail. Only their contexts send the mails of the outbox. A test that is
+ * not transactional has to delete the mails of other tests itself.
  */
 @TestPropertySource(properties = {"spring.mail.port=3025", "spring.mail.host=localhost", "uv.mail.sendInterval=100ms", "uv.mail.maxPerMinute=60000"})
 public abstract class MailTestContainersBase extends SingleTenantTestContainersBase {

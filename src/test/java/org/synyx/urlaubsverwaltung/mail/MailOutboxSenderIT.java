@@ -5,6 +5,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.data.domain.Limit;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.synyx.urlaubsverwaltung.MailTestContainersBase;
 
@@ -12,6 +13,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.stream.IntStream;
 
 import static java.time.ZoneOffset.UTC;
 import static org.assertj.core.api.Assertions.assertThat;
@@ -57,6 +59,28 @@ class MailOutboxSenderIT extends MailTestContainersBase {
         final MimeMessage[] receivedMails = greenMail.getReceivedMessagesForDomain("hans@example.org");
         assertThat(receivedMails).hasSize(1);
         assertThat(receivedMails[0].getSubject()).isEqualTo("subject");
+    }
+
+    @Test
+    void leavesMailsNotTriedDueWhenTheMailServerIsDown() {
+        final List<MailOutboxEntity> mails = IntStream.range(0, 12).mapToObj(MailOutboxSenderIT::mail).toList();
+        mailOutboxRepository.saveAll(mails);
+
+        greenMail.stop();
+        final MailOutboxSendResult resultWhileDown = senderAt(FUTURE).sendDue(100);
+
+        assertThat(resultWhileDown).isEqualTo(new MailOutboxSendResult(5, true));
+        assertThat(mailOutboxRepository.findDueIds(FUTURE, Limit.of(100))).hasSize(7);
+
+        greenMail.start();
+        assertThat(senderAt(FUTURE).sendDue(100)).isEqualTo(new MailOutboxSendResult(7, false));
+        assertThat(senderAt(RETRY_AT).sendDue(100)).isEqualTo(new MailOutboxSendResult(5, false));
+        assertThat(greenMail.getReceivedMessages()).hasSize(12);
+        assertThat(mailOutboxRepository.count()).isZero();
+    }
+
+    private static MailOutboxEntity mail(int number) {
+        return new MailOutboxEntity("from@example.org", "replyTo@example.org", "hans" + number + "@example.org", "subject", "text", List.of(), FUTURE);
     }
 
     private MailOutboxSender senderAt(Instant instant) {

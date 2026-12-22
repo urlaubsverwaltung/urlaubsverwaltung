@@ -11,7 +11,7 @@ import org.springframework.mail.javamail.JavaMailSender;
 import org.springframework.mail.javamail.MimeMessageHelper;
 import org.springframework.stereotype.Service;
 
-import java.net.SocketTimeoutException;
+import java.io.IOException;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -56,15 +56,16 @@ class MailSenderService {
             return new MailSenderResult(failedMails, false);
         } catch (MailSendException e) {
             e.getFailedMessages().forEach((message, exception) -> failedMails.put(mailsByMessage.get(message), exception));
-            // with a cause the connection failed, without one the server rejected single mails or did not answer
+            // with a cause the connection failed, without one the server rejected single mails or the connection broke while sending
             final boolean connectionFailed = e.getCause() != null && !e.getFailedMessages().isEmpty();
-            final boolean timedOut = e.getFailedMessages().values().stream().anyMatch(MailSenderService::isTimeout);
-            return new MailSenderResult(failedMails, connectionFailed || timedOut);
+            final boolean connectionBroke = e.getFailedMessages().values().stream().anyMatch(MailSenderService::isConnectionFailure);
+            return new MailSenderResult(failedMails, connectionFailed || connectionBroke);
         }
     }
 
-    private static boolean isTimeout(Exception exception) {
-        return getMostSpecificCause(exception) instanceof SocketTimeoutException;
+    private static boolean isConnectionFailure(Exception exception) {
+        // not only a SocketTimeoutException: a write timeout closes the socket and ends in a SocketException
+        return getMostSpecificCause(exception) instanceof IOException;
     }
 
     private MimeMessage toMimeMessage(MailOutboxEntity mail) {

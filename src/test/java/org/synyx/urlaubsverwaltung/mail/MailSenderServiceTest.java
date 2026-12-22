@@ -22,11 +22,10 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import java.io.OutputStream;
-import java.io.UncheckedIOException;
-import java.io.Writer;
 import java.net.InetAddress;
 import java.net.ServerSocket;
 import java.net.Socket;
+import java.net.SocketException;
 import java.net.SocketTimeoutException;
 import java.time.Instant;
 import java.util.List;
@@ -155,18 +154,30 @@ class MailSenderServiceTest {
     @Test
     void returnsServerFailureWhenTheServerStopsAnswering() throws Exception {
         try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
-            Thread.startVirtualThread(() -> greetAndFallSilent(server));
-            final JavaMailSenderImpl realMailSender = new JavaMailSenderImpl();
-            realMailSender.setHost(server.getInetAddress().getHostAddress());
-            realMailSender.setPort(server.getLocalPort());
-            realMailSender.getJavaMailProperties().setProperty("mail.smtp.timeout", "500");
+            Thread.startVirtualThread(() -> answerAndFallSilent(server, "220 ready", "250 hello"));
             final MailOutboxEntity mail = mail("hans@dampf.com", "subject", "text");
 
-            final MailSenderResult result = new MailSenderService(realMailSender).send(List.of(mail));
+            final MailSenderResult result = new MailSenderService(mailSenderFor(server)).send(List.of(mail));
 
             assertThat(result.serverFailed()).isTrue();
             assertThat(result.failedMails()).containsOnlyKeys(mail);
             assertThat(result.failedMails().get(mail)).hasRootCauseInstanceOf(SocketTimeoutException.class);
+        }
+    }
+
+    @Test
+    void returnsServerFailureWhenTheServerStopsReading() throws Exception {
+        try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            Thread.startVirtualThread(() -> answerAndFallSilent(server, "220 ready", "250 hello", "250 sender ok", "250 recipient ok", "354 go ahead"));
+            // more than fits into the buffers of the sockets
+            final List<MailOutboxAttachment> attachments = List.of(new MailOutboxAttachment("big.csv", new byte[20_000_000]));
+            final MailOutboxEntity mail = new MailOutboxEntity("from@example.org", "replyTo@example.org", "hans@dampf.com", "subject", "text", attachments, Instant.now());
+
+            final MailSenderResult result = new MailSenderService(mailSenderFor(server)).send(List.of(mail));
+
+            assertThat(result.serverFailed()).isTrue();
+            assertThat(result.failedMails()).containsOnlyKeys(mail);
+            assertThat(result.failedMails().get(mail)).hasRootCauseInstanceOf(SocketException.class);
         }
     }
 
@@ -198,17 +209,28 @@ class MailSenderServiceTest {
         verifyNoInteractions(javaMailSender);
     }
 
-    private static void greetAndFallSilent(ServerSocket server) {
+    private static JavaMailSender mailSenderFor(ServerSocket server) {
+        final JavaMailSenderImpl mailSender = new JavaMailSenderImpl();
+        mailSender.setHost(server.getInetAddress().getHostAddress());
+        mailSender.setPort(server.getLocalPort());
+        mailSender.getJavaMailProperties().setProperty("mail.smtp.timeout", "500");
+        mailSender.getJavaMailProperties().setProperty("mail.smtp.writetimeout", "500");
+        return mailSender;
+    }
+
+    private static void answerAndFallSilent(ServerSocket server, String greeting, String... answers) {
         try (Socket socket = server.accept()) {
             final OutputStream out = socket.getOutputStream();
             final BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), US_ASCII));
-            out.write("220 ready\r\n".getBytes(US_ASCII));
-            in.readLine();
-            out.write("250 hello\r\n".getBytes(US_ASCII));
-            // keeps the connection open until the client gives up
-            in.transferTo(Writer.nullWriter());
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            out.write((greeting + "\r\n").getBytes(US_ASCII));
+            for (String answer : answers) {
+                in.readLine();
+                out.write((answer + "\r\n").getBytes(US_ASCII));
+            }
+            // keeps the connection open without reading until the test closes the server
+            server.accept();
+        } catch (IOException _) {
+            // the test is over
         }
     }
 
