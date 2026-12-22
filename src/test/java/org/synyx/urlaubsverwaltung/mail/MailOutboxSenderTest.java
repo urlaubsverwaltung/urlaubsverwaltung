@@ -22,6 +22,7 @@ import static java.time.ZoneOffset.UTC;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -58,7 +59,7 @@ class MailOutboxSenderTest {
 
         assertThat(result).isEqualTo(new MailOutboxSendResult(2, false));
         verify(mailOutboxRepository).deleteAllWithIds(List.of(1L, 2L));
-        verify(mailOutboxRepository).reschedule(List.of(), RETRY_AT);
+        verify(mailOutboxRepository).rescheduleFailed(List.of(), NOW, RETRY_AT);
     }
 
     @Test
@@ -108,7 +109,7 @@ class MailOutboxSenderTest {
 
         assertThat(result).isEqualTo(new MailOutboxSendResult(10, true));
         verify(mailSenderService).send(any());
-        verify(mailOutboxRepository).reschedule(firstIds, RETRY_AT);
+        verify(mailOutboxRepository).rescheduleFailed(firstIds, NOW, RETRY_AT);
         verify(mailOutboxRepository).reschedule(List.of(11L, 12L), RETRY_AT);
     }
 
@@ -134,12 +135,12 @@ class MailOutboxSenderTest {
 
         assertThat(result).isEqualTo(new MailOutboxSendResult(2, false));
         verify(mailOutboxRepository).deleteAllWithIds(List.of(2L));
-        verify(mailOutboxRepository).reschedule(List.of(1L), RETRY_AT);
+        verify(mailOutboxRepository).rescheduleFailed(List.of(1L), NOW, RETRY_AT);
     }
 
     @Test
-    void givesUpOnRejectedMailOlderThan24Hours() {
-        final MailOutboxEntity old = mail(1L, NOW.minus(Duration.ofHours(24)).minusSeconds(1));
+    void givesUpOnRejectedMailFailingForMoreThan24Hours() {
+        final MailOutboxEntity old = failingMail(1L, NOW.minus(Duration.ofHours(24)).minusSeconds(1));
         when(mailOutboxRepository.findDueIds(NOW, Limit.of(10))).thenReturn(List.of(1L));
         when(mailOutboxRepository.findByIdInOrderByIdAsc(List.of(1L))).thenReturn(List.of(old));
         when(mailSenderService.send(List.of(old))).thenReturn(rejected(old));
@@ -148,20 +149,53 @@ class MailOutboxSenderTest {
 
         assertThat(result).isEqualTo(new MailOutboxSendResult(1, false));
         verify(mailOutboxRepository).deleteAllWithIds(List.of(1L));
-        verify(mailOutboxRepository).reschedule(List.of(), RETRY_AT);
+        verify(mailOutboxRepository).rescheduleFailed(List.of(), NOW, RETRY_AT);
     }
 
     @Test
-    void retriesRejectedMailOf24HoursExactly() {
-        final MailOutboxEntity mail = mail(1L, NOW.minus(Duration.ofHours(24)));
+    void retriesRejectedMailFailingFor24HoursExactly() {
+        final MailOutboxEntity mail = failingMail(1L, NOW.minus(Duration.ofHours(24)));
         when(mailOutboxRepository.findDueIds(NOW, Limit.of(10))).thenReturn(List.of(1L));
         when(mailOutboxRepository.findByIdInOrderByIdAsc(List.of(1L))).thenReturn(List.of(mail));
         when(mailSenderService.send(List.of(mail))).thenReturn(rejected(mail));
 
         sut.sendDue(10);
 
-        verify(mailOutboxRepository).reschedule(List.of(1L), RETRY_AT);
+        verify(mailOutboxRepository).rescheduleFailed(List.of(1L), NOW, RETRY_AT);
         verify(mailOutboxRepository, never()).deleteAllWithIds(List.of(1L));
+    }
+
+    @Test
+    void retriesOldMailThatFailsForTheFirstTime() {
+        final MailOutboxEntity mail = mail(1L, NOW.minus(Duration.ofDays(3)));
+        when(mailOutboxRepository.findDueIds(NOW, Limit.of(10))).thenReturn(List.of(1L));
+        when(mailOutboxRepository.findByIdInOrderByIdAsc(List.of(1L))).thenReturn(List.of(mail));
+        when(mailSenderService.send(List.of(mail))).thenReturn(rejected(mail));
+
+        sut.sendDue(10);
+
+        verify(mailOutboxRepository).deleteAllWithIds(List.of());
+        verify(mailOutboxRepository).rescheduleFailed(List.of(1L), NOW, RETRY_AT);
+    }
+
+    @Test
+    void stopsRunThatTakesTooLongAndLeavesTheOtherGroupsForLater() {
+        final Instant late = NOW.plus(Duration.ofMinutes(15)).plusSeconds(1);
+        final Clock clock = mock(Clock.class);
+        when(clock.instant()).thenReturn(NOW, late);
+        sut = new MailOutboxSender(mailOutboxRepository, mailSenderService, clock);
+
+        final List<Long> firstIds = ids(1, 10);
+        final List<MailOutboxEntity> firstGroup = mails(firstIds);
+        when(mailOutboxRepository.findDueIds(NOW, Limit.of(20))).thenReturn(ids(1, 12));
+        when(mailOutboxRepository.findByIdInOrderByIdAsc(firstIds)).thenReturn(firstGroup);
+        when(mailSenderService.send(firstGroup)).thenReturn(new MailSenderResult(Map.of(), false));
+
+        final MailOutboxSendResult result = sut.sendDue(20);
+
+        assertThat(result).isEqualTo(new MailOutboxSendResult(10, false));
+        verify(mailSenderService).send(any());
+        verify(mailOutboxRepository).reschedule(List.of(11L, 12L), late.plus(Duration.ofMinutes(5)));
     }
 
     @Test
@@ -176,7 +210,7 @@ class MailOutboxSenderTest {
 
         assertThat(result).isEqualTo(new MailOutboxSendResult(2, true));
         verify(mailOutboxRepository).deleteAllWithIds(List.of(1L));
-        verify(mailOutboxRepository).reschedule(List.of(2L), RETRY_AT);
+        verify(mailOutboxRepository).rescheduleFailed(List.of(2L), NOW, RETRY_AT);
     }
 
     @Test
@@ -189,7 +223,7 @@ class MailOutboxSenderTest {
         final MailOutboxSendResult result = sut.sendDue(10);
 
         assertThat(result).isEqualTo(new MailOutboxSendResult(1, true));
-        verify(mailOutboxRepository).reschedule(List.of(1L), RETRY_AT);
+        verify(mailOutboxRepository).rescheduleFailed(List.of(1L), NOW, RETRY_AT);
     }
 
     @Test
@@ -215,6 +249,12 @@ class MailOutboxSenderTest {
 
     private static MailSenderResult rejected(MailOutboxEntity mail) {
         return new MailSenderResult(Map.of(mail, new MessagingException("550 mailbox unavailable")), false);
+    }
+
+    private static MailOutboxEntity failingMail(Long id, Instant firstFailedAt) {
+        final MailOutboxEntity mail = mail(id, firstFailedAt);
+        ReflectionTestUtils.setField(mail, "firstFailedAt", firstFailedAt);
+        return mail;
     }
 
     private static MailOutboxEntity mail(Long id, Instant createdAt) {

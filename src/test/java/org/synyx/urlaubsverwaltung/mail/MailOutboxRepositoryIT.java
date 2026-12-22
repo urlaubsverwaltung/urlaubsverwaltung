@@ -72,6 +72,20 @@ class MailOutboxRepositoryIT extends SingleTenantTestContainersBase {
     }
 
     @Test
+    void keepsTheFirstFailureWhenMailFailsAgain() {
+        final Long failed = sut.save(mail("a@example.org", FUTURE)).getId();
+        final Long other = sut.save(mail("b@example.org", FUTURE)).getId();
+
+        sut.rescheduleFailed(List.of(failed), FUTURE, FUTURE.plusSeconds(300));
+        sut.rescheduleFailed(List.of(failed), FUTURE.plusSeconds(300), FUTURE.plusSeconds(600));
+
+        final MailOutboxEntity loaded = sut.findById(failed).orElseThrow();
+        assertThat(loaded.getFirstFailedAt()).isEqualTo(FUTURE);
+        assertThat(loaded.getSendAfter()).isEqualTo(FUTURE.plusSeconds(600));
+        assertThat(sut.findById(other).orElseThrow().getFirstFailedAt()).isNull();
+    }
+
+    @Test
     void deletesMailsWithIdsAndTheirAttachments() {
         final List<MailOutboxAttachment> attachments = List.of(new MailOutboxAttachment("a.ics", "A".getBytes(UTF_8)));
         final Long deleted = sut.save(new MailOutboxEntity("from", "replyTo", "a@example.org", "subject", "body", attachments, FUTURE)).getId();
@@ -88,6 +102,7 @@ class MailOutboxRepositoryIT extends SingleTenantTestContainersBase {
         final Long id = sut.save(mail("a@example.org", FUTURE)).getId();
 
         sut.reschedule(List.of(), FUTURE.plusSeconds(300));
+        sut.rescheduleFailed(List.of(), FUTURE, FUTURE.plusSeconds(300));
         sut.deleteAllWithIds(List.of());
 
         assertThat(sut.findById(id).orElseThrow().getSendAfter()).isEqualTo(FUTURE);

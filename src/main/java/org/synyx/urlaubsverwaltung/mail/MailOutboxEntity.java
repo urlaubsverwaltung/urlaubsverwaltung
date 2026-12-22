@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.OrderColumn;
 import jakarta.persistence.SequenceGenerator;
+import org.jspecify.annotations.Nullable;
 import org.synyx.urlaubsverwaltung.tenancy.tenant.AbstractTenantAwareEntity;
 
 import java.time.Instant;
@@ -42,6 +43,7 @@ public class MailOutboxEntity extends AbstractTenantAwareEntity {
 
     private Instant createdAt;
     private Instant sendAfter;
+    private Instant firstFailedAt;
 
     protected MailOutboxEntity() {
         // for JPA
@@ -92,5 +94,13 @@ public class MailOutboxEntity extends AbstractTenantAwareEntity {
 
     Instant getSendAfter() {
         return sendAfter;
+    }
+
+    /**
+     * @return when sending the mail failed for the first time, {@code null} when it did not fail yet
+     */
+    @Nullable
+    Instant getFirstFailedAt() {
+        return firstFailedAt;
     }
 }

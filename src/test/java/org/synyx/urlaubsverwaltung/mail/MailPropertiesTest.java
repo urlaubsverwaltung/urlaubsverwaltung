@@ -49,6 +49,16 @@ class MailPropertiesTest {
     }
 
     @Test
+    void sendsNoMoreThanTheRateOfOneMinutePerRunForLongIntervals() {
+        final MailProperties mailProperties = validMailProperties();
+        mailProperties.setMaxPerMinute(60);
+        mailProperties.setSendInterval(Duration.ofMinutes(5));
+
+        assertThat(mailProperties.getMailsPerSendInterval()).isEqualTo(60);
+        assertThat(validator.validate(mailProperties)).isEmpty();
+    }
+
+    @Test
     void rejectsRateBelowOneMailPerInterval() {
         final MailProperties mailProperties = validMailProperties();
         mailProperties.setMaxPerMinute(5);

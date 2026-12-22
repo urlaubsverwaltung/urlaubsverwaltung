@@ -16,13 +16,25 @@ import org.springframework.mail.MailAuthenticationException;
 import org.springframework.mail.MailPreparationException;
 import org.springframework.mail.MailSendException;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.mail.javamail.JavaMailSenderImpl;
 
+import java.io.BufferedReader;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.io.OutputStream;
+import java.io.UncheckedIOException;
+import java.io.Writer;
+import java.net.InetAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
+import java.net.SocketTimeoutException;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 
 import static jakarta.mail.Session.getInstance;
+import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -141,6 +153,24 @@ class MailSenderServiceTest {
     }
 
     @Test
+    void returnsServerFailureWhenTheServerStopsAnswering() throws Exception {
+        try (ServerSocket server = new ServerSocket(0, 1, InetAddress.getLoopbackAddress())) {
+            Thread.startVirtualThread(() -> greetAndFallSilent(server));
+            final JavaMailSenderImpl realMailSender = new JavaMailSenderImpl();
+            realMailSender.setHost(server.getInetAddress().getHostAddress());
+            realMailSender.setPort(server.getLocalPort());
+            realMailSender.getJavaMailProperties().setProperty("mail.smtp.timeout", "500");
+            final MailOutboxEntity mail = mail("hans@dampf.com", "subject", "text");
+
+            final MailSenderResult result = new MailSenderService(realMailSender).send(List.of(mail));
+
+            assertThat(result.serverFailed()).isTrue();
+            assertThat(result.failedMails()).containsOnlyKeys(mail);
+            assertThat(result.failedMails().get(mail)).hasRootCauseInstanceOf(SocketTimeoutException.class);
+        }
+    }
+
+    @Test
     void treatsAllMailsAsSentWhenOnlyClosingTheConnectionFails() {
         givenMimeMessages();
         doThrow(new MailSendException("Failed to close server connection after message sending", new MessagingException("closed")))
@@ -166,6 +196,20 @@ class MailSenderServiceTest {
 
         assertThat(result).isEqualTo(new MailSenderResult(Map.of(), false));
         verifyNoInteractions(javaMailSender);
+    }
+
+    private static void greetAndFallSilent(ServerSocket server) {
+        try (Socket socket = server.accept()) {
+            final OutputStream out = socket.getOutputStream();
+            final BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), US_ASCII));
+            out.write("220 ready\r\n".getBytes(US_ASCII));
+            in.readLine();
+            out.write("250 hello\r\n".getBytes(US_ASCII));
+            // keeps the connection open until the client gives up
+            in.transferTo(Writer.nullWriter());
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     private void givenMimeMessages() {

@@ -40,6 +40,7 @@
       <column name="send_after" type="timestamptz">
         <constraints nullable="false"/>
       </column>
+      <column name="first_failed_at" type="timestamptz"/>
     </createTable>
 
     <createIndex tableName="mail_outbox" indexName="idx_mail_outbox_send_after">

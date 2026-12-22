@@ -27,6 +27,11 @@ interface MailOutboxRepository extends CrudRepository<MailOutboxEntity, Long> {
 
     @Transactional
     @Modifying
+    @Query("update mail_outbox m set m.sendAfter = :sendAfter, m.firstFailedAt = coalesce(m.firstFailedAt, :failedAt) where m.id in :ids")
+    void rescheduleFailed(@Param("ids") Collection<Long> ids, @Param("failedAt") Instant failedAt, @Param("sendAfter") Instant sendAfter);
+
+    @Transactional
+    @Modifying
     @Query("delete from mail_outbox m where m.id in :ids")
     void deleteAllWithIds(@Param("ids") Collection<Long> ids);
 }

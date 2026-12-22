@@ -102,10 +102,11 @@ public class MailProperties {
     }
 
     /**
-     * @return the most mails one run may send, the share of {@code maxPerMinute} of one send interval
+     * @return the most mails one run may send, the share of {@code maxPerMinute} of one send interval. A run sends at
+     * full speed, so it is never more than {@code maxPerMinute}, however long the interval is.
      */
     public int getMailsPerSendInterval() {
-        return Math.toIntExact(maxPerMinute * sendInterval.toMillis() / Duration.ofMinutes(1).toMillis());
+        return (int) Math.min(maxPerMinute, maxPerMinute * sendInterval.toMillis() / Duration.ofMinutes(1).toMillis());
     }
 
     @AssertTrue(message = "maxPerMinute and sendInterval must allow at least one mail per send interval")
