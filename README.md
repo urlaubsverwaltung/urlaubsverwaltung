@@ -156,6 +156,11 @@ uv:
 
 ```
 
+`uv.scheduling.time-zone` legt die Zeitzone aller `cron` Ausdrücke fest, z.B. `Europe/Berlin`. Damit laufen die Jobs im
+Sommer und im Winter zur gleichen Uhrzeit und E-Mails kommen immer zur gleichen Zeit an. Ohne Angabe gilt die Zeitzone
+des Systems, im Docker Container ist das UTC. Das Datum eines Jobs wird immer in UTC bestimmt. Wähle bei einer Zeitzone
+östlich von UTC deshalb Uhrzeiten, die nach Mitternacht UTC liegen, für `Europe/Berlin` also ab 2 Uhr.
+
 #### Security Provider konfigurieren
 
 Siehe die [Spring Boot oAuth2](https://docs.spring.io/spring-security/reference/servlet/oauth2/login/core.html#oauth2login-boot-property-mappings) konfiguration und für die Konfiguration des [Resource Servers via JWT](https://docs.spring.io/spring-security/reference/servlet/oauth2/resource-server/jwt.html) z.B.
