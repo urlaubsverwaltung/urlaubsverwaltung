@@ -179,13 +179,32 @@ class CompanyClosureServiceImplIT extends SingleTenantTestContainersBase {
     void lockedClosureCannotBeLockedByAnotherTransaction() {
         final Long id = christmasEveId();
 
-        sut.lockCompanyClosures(List.of(id));
+        sut.lockAndReadCompanyClosures(List.of(id));
 
         // the test runs in a transaction, another thread gets its own connection
         try (ExecutorService otherThread = Executors.newSingleThreadExecutor()) {
             final Future<?> lockByOtherTransaction = otherThread.submit(() ->
                 jdbcTemplate.queryForList("select id from company_closure where id = ? for update nowait", Long.class, id));
             assertThatThrownBy(lockByOtherTransaction::get).hasStackTraceContaining("could not obtain lock");
+        }
+    }
+
+    @Test
+    void lockReadsTheClosuresAnotherTransactionChangedSinceThisOneReadThem() throws Exception {
+        final Long id = christmasEveId();
+
+        // the test runs in a transaction, another thread gets its own connection and commits
+        final String setDayLength = "update company_closure_version set day_length = ? where company_closure_id = ?";
+        try (ExecutorService otherThread = Executors.newSingleThreadExecutor()) {
+            otherThread.submit(() -> jdbcTemplate.update(setDayLength, "FULL", id)).get();
+            try {
+                assertThat(sut.lockAndReadCompanyClosures(List.of(id)))
+                    .flatExtracting(CompanyClosureEntry::versions)
+                    .extracting(CompanyClosureVersion::dayLength)
+                    .containsOnly(FULL);
+            } finally {
+                otherThread.submit(() -> jdbcTemplate.update(setDayLength, "NOON", id)).get();
+            }
         }
     }
 

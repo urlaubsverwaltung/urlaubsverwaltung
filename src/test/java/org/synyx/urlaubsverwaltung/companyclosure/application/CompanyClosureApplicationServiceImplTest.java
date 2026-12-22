@@ -193,16 +193,29 @@ class CompanyClosureApplicationServiceImplTest {
     }
 
     @Test
-    void syncEntryLocksTheEntryBeforeReadingTheApplications() {
+    void syncEntryLocksTheEntryBeforeReadingThePersonsAndApplications() {
         final Person anne = person(1L);
         givenClosureAndTypes();
         givenWorkingMondayToFriday(List.of(anne));
 
         sut.syncEntry(1L, person(10L), JANUARY_FIRST);
 
-        final InOrder inOrder = inOrder(companyClosureService, applicationService);
-        inOrder.verify(companyClosureService).lockCompanyClosures(List.of(1L));
+        final InOrder inOrder = inOrder(companyClosureService, personService, applicationService);
+        inOrder.verify(companyClosureService).lockAndReadCompanyClosures(List.of(1L));
+        inOrder.verify(personService).getActivePersons();
         inOrder.verify(applicationService).getForStatesAndPerson(any(), eq(List.of(anne)), any(), any());
+    }
+
+    @Test
+    void syncAllLocksTheTypedEntriesBeforeReadingThePersons() {
+        givenTypedClosureAndTypes();
+        givenWorkingMondayToFriday(List.of(person(1L)));
+
+        sut.syncAll();
+
+        final InOrder inOrder = inOrder(companyClosureService, personService);
+        inOrder.verify(companyClosureService).lockAndReadCompanyClosures(List.of(1L));
+        inOrder.verify(personService).getActivePersons();
     }
 
     @Test
@@ -222,7 +235,7 @@ class CompanyClosureApplicationServiceImplTest {
     @Test
     void syncPersonKeepsThePersistenceContextOfItsCaller() {
         final Person anne = person(1L);
-        givenClosureAndTypes();
+        givenTypedClosureAndTypes();
         givenCalendars(List.of(anne), Instant.parse("2020-01-01T00:00:00Z"));
 
         sut.syncPerson(anne, JANUARY_FIRST, TODAY, TODAY);
@@ -237,14 +250,35 @@ class CompanyClosureApplicationServiceImplTest {
         final CompanyClosureEntry untyped = new CompanyClosureEntry(2L, locale -> "Ohne Typ", Map.of(),
             List.of(new CompanyClosureVersion(new CompanyClosurePeriod(MonthDay.of(AUGUST, 10), MonthDay.of(AUGUST, 14)), FULL, null)));
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(untyped, ENTRY));
+        when(companyClosureService.lockAndReadCompanyClosures(List.of(1L))).thenReturn(List.of(ENTRY));
         when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
         givenCalendars(List.of(anne), Instant.parse("2020-01-01T00:00:00Z"));
 
         sut.syncPerson(anne, JANUARY_FIRST, TODAY, TODAY);
 
         final InOrder inOrder = inOrder(companyClosureService, applicationService);
-        inOrder.verify(companyClosureService).lockCompanyClosures(List.of(1L));
+        inOrder.verify(companyClosureService).lockAndReadCompanyClosures(List.of(1L));
         inOrder.verify(applicationService).getForStatesAndPerson(any(), eq(List.of(anne)), any(), any());
+    }
+
+    @Test
+    void syncPersonPlansOnTheEntryAsReadAfterTheLock() {
+        final Person anne = person(1L);
+        final CompanyClosurePeriod summer = new CompanyClosurePeriod(MonthDay.of(AUGUST, 10), MonthDay.of(AUGUST, 14));
+        final CompanyClosureEntry savedWhileWaiting = new CompanyClosureEntry(1L, locale -> "Sommerpause", Map.of(),
+            List.of(new CompanyClosureVersion(summer, FULL, JANUARY_FIRST, 42L)));
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(ENTRY));
+        when(companyClosureService.lockAndReadCompanyClosures(List.of(1L))).thenReturn(List.of(savedWhileWaiting));
+        when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
+        givenCalendars(List.of(anne), Instant.parse("2020-01-01T00:00:00Z"));
+
+        sut.syncPerson(anne, JANUARY_FIRST, TODAY, TODAY);
+
+        assertThat(createdApplications(2))
+            .extracting(Application::getStartDate, Application::getEndDate)
+            .containsExactlyInAnyOrder(
+                tuple(LocalDate.of(2026, AUGUST, 10), LocalDate.of(2026, AUGUST, 14)),
+                tuple(LocalDate.of(2027, AUGUST, 10), LocalDate.of(2027, AUGUST, 14)));
     }
 
     @Test
@@ -316,7 +350,7 @@ class CompanyClosureApplicationServiceImplTest {
     void syncAllAppliesAsLastModifierOfTheVersion() {
         final Person modifier = person(10L);
         final Person anne = person(1L);
-        givenClosureAndTypes();
+        givenTypedClosureAndTypes();
         givenWorkingMondayToFriday(List.of(anne));
         when(companyClosureService.lastModifierOfVersionAt(eq(1L), any(LocalDate.class))).thenReturn(Optional.of(modifier.getIdAsPersonId()));
         when(personService.getPersonByID(10L)).thenReturn(Optional.of(modifier));
@@ -335,6 +369,7 @@ class CompanyClosureApplicationServiceImplTest {
         // equal versions of two closures, each changed by another person
         final CompanyClosureEntry second = new CompanyClosureEntry(2L, locale -> "Auch zwischen den Jahren", Map.of(), ENTRY.versions());
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(ENTRY, second));
+        when(companyClosureService.lockAndReadCompanyClosures(List.of(1L, 2L))).thenReturn(List.of(ENTRY, second));
         when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
         givenWorkingMondayToFriday(List.of(anne, bert));
         when(companyClosureService.lastModifierOfVersionAt(eq(1L), any(LocalDate.class))).thenReturn(Optional.of(modifierOfFirst.getIdAsPersonId()));
@@ -404,7 +439,7 @@ class CompanyClosureApplicationServiceImplTest {
         final CompanyClosurePeriod summer = new CompanyClosurePeriod(MonthDay.of(AUGUST, 10), MonthDay.of(AUGUST, 14));
         final CompanyClosureEntry summerBreak = new CompanyClosureEntry(1L, locale -> "Sommerpause", Map.of(),
             List.of(new CompanyClosureVersion(summer, FULL, JANUARY_FIRST, 42L)));
-        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(summerBreak));
+        when(companyClosureService.lockAndReadCompanyClosures(List.of(1L))).thenReturn(List.of(summerBreak));
         when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
         final Person anne = person(1L);
         givenWorkingMondayToFriday(List.of(anne), LocalDate.of(2026, SEPTEMBER, 1).atStartOfDay(ZoneId.of("UTC")).toInstant());
@@ -420,7 +455,7 @@ class CompanyClosureApplicationServiceImplTest {
     void typeOfAnotherCategoryCreatesNothingAndCancelsTheFutureApplication() {
         final StaticMessageSource messageSource = new StaticMessageSource();
         final VacationType<?> special = ProvidedVacationType.builder(messageSource).id(42L).category(OTHER).build();
-        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(ENTRY));
+        when(companyClosureService.lockAndReadCompanyClosures(List.of(1L))).thenReturn(List.of(ENTRY));
         when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(special));
         final Person anne = person(1L);
         givenWorkingMondayToFriday(List.of(anne));
@@ -488,7 +523,7 @@ class CompanyClosureApplicationServiceImplTest {
         ofOccurrence2025.setVacationType(companyVacation);
         final Application ofOccurrence2026 = linkedApplicationOfLastOccurrence(anne);
         ofOccurrence2026.setVacationType(companyVacation);
-        givenClosureAndTypes();
+        givenTypedClosureAndTypes();
         givenCalendars(List.of(anne), Instant.parse("2020-01-01T00:00:00Z"));
         when(applicationService.getForStatesAndPerson(any(), eq(List.of(anne)), any(), any())).thenReturn(List.of(ofOccurrence2025, ofOccurrence2026));
         when(sickNoteService.getForStatesAndPerson(any(), eq(List.of(anne)), any(), any()))
@@ -522,7 +557,7 @@ class CompanyClosureApplicationServiceImplTest {
         final Person anne = person(1L);
         final Application application = linkedApplicationOfLastOccurrence(anne);
         application.setVacationType(companyVacation);
-        givenClosureAndTypes();
+        givenTypedClosureAndTypes();
         givenCalendars(List.of(anne), Instant.parse("2020-01-01T00:00:00Z"));
         when(applicationService.getForStatesAndPerson(any(), eq(List.of(anne)), any(), any())).thenReturn(List.of(application));
 
@@ -542,6 +577,7 @@ class CompanyClosureApplicationServiceImplTest {
             new CompanyClosureVersion(new CompanyClosurePeriod(MonthDay.of(AUGUST, 3), MonthDay.of(AUGUST, 14)), FULL, LocalDate.of(2026, JANUARY, 1), 42L),
             new CompanyClosureVersion(BETWEEN_THE_YEARS, FULL, LocalDate.of(2027, JANUARY, 1), 42L)));
         when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(movedToNewYear));
+        when(companyClosureService.lockAndReadCompanyClosures(List.of(1L))).thenReturn(List.of(movedToNewYear));
         when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
         givenCalendars(List.of(anne), Instant.parse("2020-01-01T00:00:00Z"));
         final Application newYearPart = linkedApplication(anne, LocalDate.of(2027, JANUARY, 1));
@@ -572,7 +608,7 @@ class CompanyClosureApplicationServiceImplTest {
      */
     private void givenSickAfterNewYear(Person person, Application application, LocalDate sickFrom) {
         application.setVacationType(companyVacation);
-        givenClosureAndTypes();
+        givenTypedClosureAndTypes();
         givenCalendars(List.of(person), Instant.parse("2020-01-01T00:00:00Z"));
         when(applicationService.getForStatesAndPerson(any(), eq(List.of(person)), any(), any())).thenReturn(List.of(application));
         when(sickNoteService.getForStatesAndPerson(any(), eq(List.of(person)), any(), any()))
@@ -801,8 +837,16 @@ class CompanyClosureApplicationServiceImplTest {
     }
 
     private void givenClosureAndTypes() {
-        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(ENTRY));
+        when(companyClosureService.lockAndReadCompanyClosures(List.of(1L))).thenReturn(List.of(ENTRY));
         when(vacationTypeService.getAllVacationTypes()).thenReturn(List.of(companyVacation));
+    }
+
+    /**
+     * For a sync of all typed entries, which tells them from all entries before it locks them.
+     */
+    private void givenTypedClosureAndTypes() {
+        when(companyClosureService.getCompanyClosureEntries()).thenReturn(List.of(ENTRY));
+        givenClosureAndTypes();
     }
 
     private void givenWorkingMondayToFriday(List<Person> persons) {

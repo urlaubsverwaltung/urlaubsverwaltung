@@ -1,5 +1,6 @@
 package org.synyx.urlaubsverwaltung.companyclosure;
 
+import jakarta.persistence.EntityManager;
 import org.jspecify.annotations.Nullable;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.MessageSource;
@@ -58,17 +59,20 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     private final ApplicationEventPublisher applicationEventPublisher;
     private final MessageSource messageSource;
     private final VacationTypeService vacationTypeService;
+    private final EntityManager entityManager;
 
     CompanyClosureServiceImpl(CompanyClosureRepository companyClosureRepository,
                               CompanyClosureVersionRepository companyClosureVersionRepository,
                               Clock clock, ApplicationEventPublisher applicationEventPublisher,
-                              MessageSource messageSource, VacationTypeService vacationTypeService) {
+                              MessageSource messageSource, VacationTypeService vacationTypeService,
+                              EntityManager entityManager) {
         this.companyClosureRepository = companyClosureRepository;
         this.companyClosureVersionRepository = companyClosureVersionRepository;
         this.clock = clock;
         this.applicationEventPublisher = applicationEventPublisher;
         this.messageSource = messageSource;
         this.vacationTypeService = vacationTypeService;
+        this.entityManager = entityManager;
     }
 
     @Override
@@ -224,12 +228,7 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
     @Override
     @Transactional(readOnly = true)
     public List<CompanyClosureEntry> getCompanyClosureEntries() {
-        final LocalDate today = LocalDate.now(clock);
-        final Map<Long, List<CompanyClosureVersion>> versionsByClosureId = versionsByClosureId();
-        return companyClosureRepository.findAll().stream()
-            .map(entity -> entryOf(entity, versionsByClosureId))
-            .sorted(comparing(entry -> entry.periodAt(today).start()))
-            .toList();
+        return entries();
     }
 
     @Override
@@ -242,10 +241,33 @@ class CompanyClosureServiceImpl implements CompanyClosureService {
 
     @Override
     @Transactional
-    public void lockCompanyClosures(Collection<Long> ids) {
-        if (!ids.isEmpty()) {
-            companyClosureRepository.lockByIds(ids);
+    public List<CompanyClosureEntry> lockAndReadCompanyClosures(Collection<Long> ids) {
+        if (ids.isEmpty()) {
+            return List.of();
         }
+        companyClosureRepository.lockByIds(ids);
+        forgetLoadedClosures();
+        return entries().stream()
+            .filter(entry -> ids.contains(entry.id()))
+            .toList();
+    }
+
+    /**
+     * Hibernate returns entities this transaction already loaded with their old values. Detached, they are read from
+     * the database again.
+     */
+    private void forgetLoadedClosures() {
+        companyClosureRepository.findAll().forEach(entityManager::detach);
+        companyClosureVersionRepository.findAll().forEach(entityManager::detach);
+    }
+
+    private List<CompanyClosureEntry> entries() {
+        final LocalDate today = LocalDate.now(clock);
+        final Map<Long, List<CompanyClosureVersion>> versionsByClosureId = versionsByClosureId();
+        return companyClosureRepository.findAll().stream()
+            .map(entity -> entryOf(entity, versionsByClosureId))
+            .sorted(comparing(entry -> entry.periodAt(today).start()))
+            .toList();
     }
 
     private CompanyClosureEntry entryOf(CompanyClosureEntity entity, Map<Long, List<CompanyClosureVersion>> versionsByClosureId) {
