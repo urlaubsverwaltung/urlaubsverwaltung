@@ -1,11 +1,9 @@
 package org.synyx.urlaubsverwaltung.account;
 
-import com.icegreen.greenmail.junit5.GreenMailExtension;
 import jakarta.mail.MessagingException;
 import jakarta.mail.internet.InternetAddress;
 import jakarta.mail.internet.MimeMessage;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.extension.RegisterExtension;
 import org.simplejavamail.api.email.AttachmentResource;
 import org.simplejavamail.api.email.Email;
 import org.simplejavamail.converter.EmailConverter;
@@ -13,7 +11,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.transaction.annotation.Transactional;
-import org.synyx.urlaubsverwaltung.SingleTenantTestContainersBase;
+import org.synyx.urlaubsverwaltung.MailTestContainersBase;
 import org.synyx.urlaubsverwaltung.department.DepartmentService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonId;
@@ -28,7 +26,6 @@ import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
-import static com.icegreen.greenmail.util.ServerSetupTest.SMTP_IMAP;
 import static java.math.BigDecimal.ONE;
 import static java.math.BigDecimal.ZERO;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -40,12 +37,9 @@ import static org.synyx.urlaubsverwaltung.person.MailNotification.NOTIFICATION_E
 import static org.synyx.urlaubsverwaltung.person.Role.OFFICE;
 import static org.synyx.urlaubsverwaltung.person.Role.USER;
 
-@SpringBootTest(properties = {"spring.mail.port=3025", "spring.mail.host=localhost"})
+@SpringBootTest
 @Transactional
-class ExpiredRemainingVacationDaysManagementMailServiceIT extends SingleTenantTestContainersBase {
-
-    @RegisterExtension
-    static final GreenMailExtension greenMail = new GreenMailExtension(SMTP_IMAP);
+class ExpiredRemainingVacationDaysManagementMailServiceIT extends MailTestContainersBase {
 
     @MockitoBean
     private PersonService personService;
