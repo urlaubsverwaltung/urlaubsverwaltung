@@ -11,6 +11,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.synyx.urlaubsverwaltung.absence.DateRange;
 import org.synyx.urlaubsverwaltung.application.application.Application;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationForLeave;
 import org.synyx.urlaubsverwaltung.application.application.ApplicationService;
@@ -18,10 +19,10 @@ import org.synyx.urlaubsverwaltung.department.DepartmentService;
 import org.synyx.urlaubsverwaltung.person.Person;
 import org.synyx.urlaubsverwaltung.person.PersonId;
 import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
-import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.Role;
 import org.synyx.urlaubsverwaltung.person.basedata.PersonBasedata;
 import org.synyx.urlaubsverwaltung.person.basedata.PersonBasedataService;
+import org.synyx.urlaubsverwaltung.reporting.ReportingPersonService;
 import org.synyx.urlaubsverwaltung.search.PageableSearchQuery;
 import org.synyx.urlaubsverwaltung.workingtime.WorkDaysCountService;
 
@@ -34,7 +35,6 @@ import static java.time.Month.JANUARY;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.ALLOWED;
 import static org.synyx.urlaubsverwaltung.application.application.ApplicationStatus.ALLOWED_CANCELLATION_REQUESTED;
@@ -52,16 +52,18 @@ class ApplicationForLeaveExportServiceTest {
     @Mock
     private PersonBasedataService personBasedataService;
     @Mock
-    private PersonService personService;
+    private ReportingPersonService reportingPersonService;
     @Mock
     private WorkDaysCountService workDaysCountService;
 
+
+    private static final DateRange JANUARY_2023 = new DateRange(LocalDate.of(2023, JANUARY, 1), LocalDate.of(2023, JANUARY, 31));
 
     private ApplicationForLeaveExportService sut;
 
     @BeforeEach
     void setUp() {
-        sut = new ApplicationForLeaveExportService(applicationService, departmentService, personBasedataService, personService, workDaysCountService);
+        sut = new ApplicationForLeaveExportService(applicationService, departmentService, personBasedataService, reportingPersonService, workDaysCountService);
     }
 
     @ParameterizedTest
@@ -81,8 +83,7 @@ class ApplicationForLeaveExportServiceTest {
         final PersonId userId = new PersonId(user.getId());
 
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.unsorted());
-        when(personService.getActivePersons(personPageRequest, "")).thenReturn(new PageImpl<>(personsForExport));
-
+        when(reportingPersonService.getAbsenceReportingPersons(person, JANUARY_2023, personPageRequest, "")).thenReturn(new PageImpl<>(personsForExport));
         final LocalDate from = LocalDate.of(2023, JANUARY, 1);
         final LocalDate to = LocalDate.of(2023, JANUARY, 31);
         final ApplicationForLeave app = new ApplicationForLeave(new Application(), new TreeMap<>());
@@ -126,8 +127,7 @@ class ApplicationForLeaveExportServiceTest {
         final List<Person> personsForExport = List.of(departmentMember);
 
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10);
-        when(departmentService.getManagedActiveMembersOfPerson(person, personPageRequest, ""))
-            .thenReturn(new PageImpl<>(List.of(departmentMember)));
+        when(reportingPersonService.getAbsenceReportingPersons(person, JANUARY_2023, personPageRequest, "")).thenReturn(new PageImpl<>(personsForExport));
 
         final LocalDate from = LocalDate.of(2023, JANUARY, 1);
         final LocalDate to = LocalDate.of(2023, JANUARY, 31);
@@ -161,14 +161,12 @@ class ApplicationForLeaveExportServiceTest {
         person.setPermissions(List.of(USER));
 
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.unsorted());
-        when(departmentService.getManagedActiveMembersOfPerson(person, personPageRequest, ""))
-            .thenReturn(new PageImpl<>(List.of()));
+        when(reportingPersonService.getAbsenceReportingPersons(person, JANUARY_2023, personPageRequest, "")).thenReturn(new PageImpl<>(List.of()));
 
         final PageableSearchQuery personSearchQuery = new PageableSearchQuery(PageRequest.of(0, 10), "");
         final Page<ApplicationForLeaveExport> export = sut.getAll(person, LocalDate.of(2023, JANUARY, 1), LocalDate.of(2023, JANUARY, 31), personSearchQuery);
 
-        verifyNoMoreInteractions(departmentService);
-        verifyNoInteractions(applicationService, personBasedataService);
+        verifyNoInteractions(applicationService, personBasedataService, departmentService);
 
         assertThat(export.getContent()).isEmpty();
     }
@@ -189,8 +187,7 @@ class ApplicationForLeaveExportServiceTest {
         final PersonId userId = new PersonId(user.getId());
 
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-        when(personService.getActivePersons(personPageRequest, "")).thenReturn(new PageImpl<>(personsForExport));
-
+        when(reportingPersonService.getAbsenceReportingPersons(office, JANUARY_2023, personPageRequest, "")).thenReturn(new PageImpl<>(personsForExport));
         final LocalDate from = LocalDate.of(2023, JANUARY, 1);
         final LocalDate to = LocalDate.of(2023, JANUARY, 31);
         final ApplicationForLeave app = new ApplicationForLeave(new Application(), new TreeMap<>());
@@ -239,8 +236,7 @@ class ApplicationForLeaveExportServiceTest {
 
         // TODO #5850 this is actually wrong! the sut search sorts by statistics, persons must be fetched to the absence entity result set
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10);
-        when(personService.getActivePersons(personPageRequest, "")).thenReturn(new PageImpl<>(personsForExport));
-
+        when(reportingPersonService.getAbsenceReportingPersons(office, JANUARY_2023, personPageRequest, "")).thenReturn(new PageImpl<>(personsForExport));
         final LocalDate from = LocalDate.of(2023, JANUARY, 1);
         final LocalDate to = LocalDate.of(2023, JANUARY, 31);
         final ApplicationForLeave app = new ApplicationForLeave(new Application(), new TreeMap<>());
