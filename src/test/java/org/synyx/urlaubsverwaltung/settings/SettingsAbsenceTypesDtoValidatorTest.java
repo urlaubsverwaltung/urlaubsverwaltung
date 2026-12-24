@@ -139,6 +139,7 @@ class SettingsAbsenceTypesDtoValidatorTest {
                 case GERMAN, GERMAN_AUSTRIA -> "Erholungsurlaub";
                 case ENGLISH -> "Holiday";
                 case GREEK -> "Διακοπές";
+                case FRENCH -> "Vacances";
             };
             when(messageSource.getMessage("provided.messagekey", new Object[]{}, supportedLanguage.getLocale())).thenReturn(message);
         }
@@ -179,6 +180,7 @@ class SettingsAbsenceTypesDtoValidatorTest {
                 case GERMAN, GERMAN_AUSTRIA -> "Erholungsurlaub";
                 case ENGLISH -> "Holiday";
                 case GREEK -> "Διακοπές";
+                case FRENCH -> "Vacances";
             };
             when(messageSource.getMessage("provided.messagekey", new Object[]{}, supportedLanguage.getLocale())).thenReturn(message);
         }

@@ -27,6 +27,11 @@ async function loadLocale() {
       setLocale(el);
       break;
     }
+    case "fr": {
+      const { fr } = await import("date-fns/locale/fr");
+      setLocale(fr);
+      break;
+    }
   }
 }
 

@@ -206,7 +206,8 @@ class SettingsAbsenceTypesViewControllerTest {
             new AbsenceTypeSettingsItemLabelDto(GERMAN, ""),
             new AbsenceTypeSettingsItemLabelDto(LOCALE_DE_AT, ""),
             new AbsenceTypeSettingsItemLabelDto(ENGLISH, ""),
-            new AbsenceTypeSettingsItemLabelDto(LOCALE_EL, "")
+            new AbsenceTypeSettingsItemLabelDto(LOCALE_EL, ""),
+            new AbsenceTypeSettingsItemLabelDto(Locale.FRENCH, "")
         ));
         newAbsenceType.setRequiresApprovalToApply(true);
         newAbsenceType.setRequiresApprovalToCancel(true);
@@ -265,7 +266,8 @@ class SettingsAbsenceTypesViewControllerTest {
             new AbsenceTypeSettingsItemLabelDto(GERMAN, ""),
             new AbsenceTypeSettingsItemLabelDto(LOCALE_DE_AT, ""),
             new AbsenceTypeSettingsItemLabelDto(ENGLISH, ""),
-            new AbsenceTypeSettingsItemLabelDto(LOCALE_EL, "")
+            new AbsenceTypeSettingsItemLabelDto(LOCALE_EL, ""),
+            new AbsenceTypeSettingsItemLabelDto(Locale.FRENCH, "")
         ));
         newAbsenceType.setRequiresApprovalToApply(true);
         newAbsenceType.setRequiresApprovalToCancel(true);

@@ -13,7 +13,8 @@ public enum SupportedLanguages {
     GERMAN(Locale.GERMAN),
     GERMAN_AUSTRIA(forLanguageTag("de-AT")),
     ENGLISH(Locale.ENGLISH),
-    GREEK(forLanguageTag("el"));
+    GREEK(forLanguageTag("el")),
+    FRENCH(Locale.FRENCH);
 
     private final Locale locale;
 
