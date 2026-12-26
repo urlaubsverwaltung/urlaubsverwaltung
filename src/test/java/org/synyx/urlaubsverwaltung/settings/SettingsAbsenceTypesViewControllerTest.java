@@ -55,6 +55,7 @@ class SettingsAbsenceTypesViewControllerTest {
 
     private static final Locale LOCALE_DE_AT = Locale.forLanguageTag("de-AT");
     private static final Locale LOCALE_EL = Locale.forLanguageTag("el");
+    private static final Locale LOCALE_SL = Locale.forLanguageTag("sl");
 
     private SettingsAbsenceTypesViewController sut;
 
@@ -186,6 +187,35 @@ class SettingsAbsenceTypesViewControllerTest {
     }
 
     @Test
+    void savesSlovenianTranslationForExistingCustomAbsenceType() throws Exception {
+
+        perform(post("/web/settings/absence-types")
+            .param("id", "1337")
+            .param("absenceTypeSettings.items[0].id", "1")
+            .param("absenceTypeSettings.items[0].active", "true")
+            .param("absenceTypeSettings.items[0].requiresApprovalToApply", "true")
+            .param("absenceTypeSettings.items[0].requiresApprovalToCancel", "true")
+            .param("absenceTypeSettings.items[0].color", "CYAN")
+            .param("absenceTypeSettings.items[0].visibleToEveryone", "true")
+            .param("absenceTypeSettings.items[0].labels[0].locale", "de")
+            .param("absenceTypeSettings.items[0].labels[0].label", "Sonderurlaub")
+            .param("absenceTypeSettings.items[0].labels[1].locale", "sl")
+            .param("absenceTypeSettings.items[0].labels[1].label", "Izredni dopust")
+            .param("specialLeaveSettings.specialLeaveSettingsItems[0].id", "2")
+            .param("specialLeaveSettings.specialLeaveSettingsItems[0].messageKey", "message-key-2")
+            .param("specialLeaveSettings.specialLeaveSettingsItems[0].days", "3")
+        )
+            .andExpect(status().is3xxRedirection());
+
+        verify(vacationTypeService).updateVacationTypes(List.of(
+            new VacationTypeUpdate(1L, true, true, true, CYAN, true, List.of(
+                new VacationTypeLabel(GERMAN, "Sonderurlaub"),
+                new VacationTypeLabel(LOCALE_SL, "Izredni dopust")
+            ))
+        ));
+    }
+
+    @Test
     void ensureAddAbsenceType() throws Exception {
 
         final AbsenceTypeSettingsItemDto existingAbsenceType = new AbsenceTypeSettingsItemDto();
@@ -206,7 +236,8 @@ class SettingsAbsenceTypesViewControllerTest {
             new AbsenceTypeSettingsItemLabelDto(GERMAN, ""),
             new AbsenceTypeSettingsItemLabelDto(LOCALE_DE_AT, ""),
             new AbsenceTypeSettingsItemLabelDto(ENGLISH, ""),
-            new AbsenceTypeSettingsItemLabelDto(LOCALE_EL, "")
+            new AbsenceTypeSettingsItemLabelDto(LOCALE_EL, ""),
+            new AbsenceTypeSettingsItemLabelDto(LOCALE_SL, "")
         ));
         newAbsenceType.setRequiresApprovalToApply(true);
         newAbsenceType.setRequiresApprovalToCancel(true);
@@ -265,7 +296,8 @@ class SettingsAbsenceTypesViewControllerTest {
             new AbsenceTypeSettingsItemLabelDto(GERMAN, ""),
             new AbsenceTypeSettingsItemLabelDto(LOCALE_DE_AT, ""),
             new AbsenceTypeSettingsItemLabelDto(ENGLISH, ""),
-            new AbsenceTypeSettingsItemLabelDto(LOCALE_EL, "")
+            new AbsenceTypeSettingsItemLabelDto(LOCALE_EL, ""),
+            new AbsenceTypeSettingsItemLabelDto(LOCALE_SL, "")
         ));
         newAbsenceType.setRequiresApprovalToApply(true);
         newAbsenceType.setRequiresApprovalToCancel(true);
