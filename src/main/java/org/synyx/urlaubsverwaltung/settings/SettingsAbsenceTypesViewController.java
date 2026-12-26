@@ -105,7 +105,8 @@ public class SettingsAbsenceTypesViewController implements HasLaunchpad, HasPers
             new AbsenceTypeSettingsItemLabelDto(Locale.GERMAN, ""),
             new AbsenceTypeSettingsItemLabelDto(Locale.forLanguageTag("de-AT"), ""),
             new AbsenceTypeSettingsItemLabelDto(Locale.ENGLISH, ""),
-            new AbsenceTypeSettingsItemLabelDto(Locale.forLanguageTag("el"), "")
+            new AbsenceTypeSettingsItemLabelDto(Locale.forLanguageTag("el"), ""),
+            new AbsenceTypeSettingsItemLabelDto(Locale.FRENCH, "")
         ));
         newAbsenceType.setRequiresApprovalToApply(true);
         newAbsenceType.setRequiresApprovalToCancel(true);
