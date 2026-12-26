@@ -35,6 +35,7 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.Year;
@@ -77,6 +78,8 @@ class ApplicationForLeaveFormValidatorTest {
 
     private ApplicationForLeaveFormValidator sut;
 
+    private static final Clock CLOCK = Clock.fixed(Instant.parse("2026-11-06T00:00:00.00Z"), UTC);
+
     @Mock
     private WorkingTimeService workingTimeService;
     @Mock
@@ -108,7 +111,7 @@ class ApplicationForLeaveFormValidatorTest {
     void setUp() {
         sut = new ApplicationForLeaveFormValidator(workingTimeService, workDaysCountService, overlapService, calculationService,
             settingsService, overtimeService, vacationTypeService, new ApplicationMapper(vacationTypeService),
-            blackoutPeriodService, personService, companyClosureService, permissionEvaluator, applicationService, Clock.systemUTC());
+            blackoutPeriodService, personService, companyClosureService, permissionEvaluator, applicationService, CLOCK);
     }
 
     // Supports --------------------------------------------------------------------------------------------------------
@@ -253,7 +256,7 @@ class ApplicationForLeaveFormValidatorTest {
 
         final Settings settings = setupOvertimeSettings();
 
-        final LocalDate pastDate = LocalDate.now(UTC).minusYears(10);
+        final LocalDate pastDate = LocalDate.now(CLOCK).minusYears(10);
 
         final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
             .startDate(pastDate)
@@ -273,7 +276,7 @@ class ApplicationForLeaveFormValidatorTest {
         final Settings settings = setupOvertimeSettings();
         when(vacationTypeService.getById(1L)).thenReturn(Optional.of(anyVacationType()));
 
-        final LocalDate futureDate = LocalDate.now(UTC).plusYears(10);
+        final LocalDate futureDate = LocalDate.now(CLOCK).plusYears(10);
 
         final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
             .startDate(futureDate)
@@ -295,8 +298,8 @@ class ApplicationForLeaveFormValidatorTest {
 
         final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
             .dayLength(MORNING)
-            .startDate(LocalDate.now(UTC))
-            .endDate(LocalDate.now(UTC).plusDays(1))
+            .startDate(LocalDate.now(CLOCK))
+            .endDate(LocalDate.now(CLOCK).plusDays(1))
             .build();
 
         sut.validate(appForm, errors);
@@ -312,8 +315,8 @@ class ApplicationForLeaveFormValidatorTest {
 
         final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
             .dayLength(NOON)
-            .startDate(LocalDate.now(UTC))
-            .endDate(LocalDate.now(UTC).plusDays(1))
+            .startDate(LocalDate.now(CLOCK))
+            .endDate(LocalDate.now(CLOCK).plusDays(1))
             .build();
 
         sut.validate(appForm, errors);
@@ -333,7 +336,7 @@ class ApplicationForLeaveFormValidatorTest {
         when(calculationService.checkApplication(any(Application.class))).thenReturn(TRUE);
         when(vacationTypeService.getById(1L)).thenReturn(Optional.of(anyVacationType()));
 
-        final LocalDate date = LocalDate.now(UTC);
+        final LocalDate date = LocalDate.now(CLOCK);
 
         final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
             .dayLength(FULL)
@@ -358,7 +361,7 @@ class ApplicationForLeaveFormValidatorTest {
         when(calculationService.checkApplication(any(Application.class))).thenReturn(TRUE);
         when(vacationTypeService.getById(1L)).thenReturn(Optional.of(anyVacationType()));
 
-        final LocalDate date = LocalDate.now(UTC);
+        final LocalDate date = LocalDate.now(CLOCK);
 
         final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
             .dayLength(MORNING)
@@ -383,7 +386,7 @@ class ApplicationForLeaveFormValidatorTest {
         when(calculationService.checkApplication(any(Application.class))).thenReturn(TRUE);
         when(vacationTypeService.getById(1L)).thenReturn(Optional.of(anyVacationType()));
 
-        final LocalDate date = LocalDate.of(Year.now(UTC).getValue(), OCTOBER, 10);
+        final LocalDate date = LocalDate.of(Year.now(CLOCK).getValue(), OCTOBER, 10);
 
         final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
             .dayLength(NOON)
@@ -475,7 +478,7 @@ class ApplicationForLeaveFormValidatorTest {
         when(calculationService.checkApplication(any(Application.class))).thenReturn(TRUE);
         when(vacationTypeService.getById(1L)).thenReturn(Optional.of(anyVacationType()));
 
-        final LocalDate date = LocalDate.now(UTC);
+        final LocalDate date = LocalDate.now(CLOCK);
 
         final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
             .dayLength(MORNING)
@@ -502,7 +505,7 @@ class ApplicationForLeaveFormValidatorTest {
         when(calculationService.checkApplication(any(Application.class))).thenReturn(TRUE);
         when(vacationTypeService.getById(1L)).thenReturn(Optional.of(anyVacationType()));
 
-        final LocalDate date = LocalDate.now(UTC);
+        final LocalDate date = LocalDate.now(CLOCK);
         final LocalTime time = LocalTime.of(13, 30, 0);
 
         final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
@@ -530,7 +533,7 @@ class ApplicationForLeaveFormValidatorTest {
         when(calculationService.checkApplication(any(Application.class))).thenReturn(TRUE);
         when(vacationTypeService.getById(1L)).thenReturn(Optional.of(anyVacationType()));
 
-        final LocalDate date = LocalDate.now(UTC);
+        final LocalDate date = LocalDate.now(CLOCK);
 
         final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
             .dayLength(FULL)
@@ -557,8 +560,8 @@ class ApplicationForLeaveFormValidatorTest {
 
         final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
             .dayLength(MORNING)
-            .startDate(LocalDate.now(UTC))
-            .endDate(LocalDate.now(UTC))
+            .startDate(LocalDate.now(CLOCK))
+            .endDate(LocalDate.now(CLOCK))
             .build();
 
         sut.validate(appForm, errors);
@@ -724,8 +727,8 @@ class ApplicationForLeaveFormValidatorTest {
 
         final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
             .vacationType(vacationTypeDto)
-            .startDate(LocalDate.now(UTC))
-            .endDate(LocalDate.now(UTC))
+            .startDate(LocalDate.now(CLOCK))
+            .endDate(LocalDate.now(CLOCK))
             .build();
 
         when(workDaysCountService.getWorkDaysCount(any(DayLength.class), any(LocalDate.class), any(LocalDate.class), any(Person.class))).thenReturn(ONE);
@@ -756,8 +759,8 @@ class ApplicationForLeaveFormValidatorTest {
         final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
             .dayLength(NOON)
             .vacationType(vacationTypeDto)
-            .startDate(LocalDate.now(UTC))
-            .endDate(LocalDate.now(UTC))
+            .startDate(LocalDate.now(CLOCK))
+            .endDate(LocalDate.now(CLOCK))
             .build();
 
         when(workDaysCountService.getWorkDaysCount(appForm.getDayLength(), appForm.getStartDate(), appForm.getEndDate(), appForm.getPerson()))
@@ -1269,8 +1272,8 @@ class ApplicationForLeaveFormValidatorTest {
 
         final ApplicationForLeaveForm appForm = appFormBuilderWithDefaults()
             .dayLength(MORNING)
-            .startDate(LocalDate.now(UTC))
-            .endDate(LocalDate.now(UTC))
+            .startDate(LocalDate.now(CLOCK))
+            .endDate(LocalDate.now(CLOCK))
             .build();
 
         when(errors.hasErrors()).thenReturn(FALSE);
@@ -1432,8 +1435,8 @@ class ApplicationForLeaveFormValidatorTest {
         final ApplicationForLeaveForm form = new ApplicationForLeaveForm();
         form.setPerson(person);
         form.setDayLength(FULL);
-        form.setStartDate(LocalDate.now());
-        form.setEndDate(LocalDate.now().plusDays(1));
+        form.setStartDate(LocalDate.now(CLOCK));
+        form.setEndDate(LocalDate.now(CLOCK).plusDays(1));
         form.setVacationType(vacationTypeDto);
         form.setHours(null);
         form.setMinutes(null);
@@ -1593,8 +1596,8 @@ class ApplicationForLeaveFormValidatorTest {
             .person(new Person("muster", "Muster", "Marlene", "muster@example.org"))
             .vacationType(vacationTypeDto)
             .dayLength(FULL)
-            .startDate(LocalDate.now(UTC))
-            .endDate(LocalDate.now(UTC).plusDays(2))
+            .startDate(LocalDate.now(CLOCK))
+            .endDate(LocalDate.now(CLOCK).plusDays(2))
             .holidayReplacements(new ArrayList<>());
     }
 }
