@@ -164,7 +164,7 @@
     <dependency>
       <groupId>org.simplejavamail</groupId>
       <artifactId>simple-java-mail</artifactId>
-      <version>9.3.12</version>
+      <version>9.3.13</version>
       <scope>test</scope>
     </dependency>
 
@@ -196,7 +196,7 @@
     <dependency>
       <groupId>org.mnode.ical4j</groupId>
       <artifactId>ical4j</artifactId>
-      <version>4.5.0</version>
+      <version>4.5.1</version>
     </dependency>
 
     <!-- GOOGLE CALENDAR SYNC -->
