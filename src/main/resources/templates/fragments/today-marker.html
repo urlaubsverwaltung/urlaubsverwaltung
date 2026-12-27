@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+  <head>
+    <meta charset="UTF-8" />
+    <title>today-marker</title>
+  </head>
+  <body>
+    <tr th:fragment="row(marker, colspan)" class="today-marker">
+      <td th:colspan="${colspan}">
+        <div th:replace="~{fragments/today-marker::content(marker=${marker}, className='')}"></div>
+      </td>
+    </tr>
+
+    <!--/* the list only holds the item in this file, a page includes the item alone into its own list */-->
+    <ul>
+      <li th:fragment="item(marker)" role="presentation" class="today-marker">
+        <div th:replace="~{fragments/today-marker::content(marker=${marker}, className='col-span-full')}"></div>
+      </li>
+    </ul>
+
+    <!--/* like today in the timeline of the company closures: the date, an inverted label and a rule across. the size
+           of the text is its own, a list would give it a larger one than a table */-->
+    <div th:fragment="content(marker, className)" class="flex items-center gap-2 text-sm" th:classappend="${className}">
+      <span class="font-bold text-zinc-900 whitespace-nowrap dark:text-zinc-100">
+        <th:block
+          th:replace="~{fragments/date::date(date=${marker.today}, pattern=#{pattern.date.day-of-week.short})}"
+        ></th:block>
+      </span>
+      <span
+        class="rounded-full bg-zinc-900 px-2.5 font-bold text-white whitespace-nowrap dark:bg-zinc-100 dark:text-zinc-900"
+        th:text="#{overview.today.label}"
+        >Heute</span
+      >
+      <span class="h-0.5 grow bg-zinc-900 dark:bg-zinc-100" aria-hidden="true"></span>
+    </div>
+  </body>
+</html>
