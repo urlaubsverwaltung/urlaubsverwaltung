@@ -27,7 +27,9 @@ class HealthVacationDaysStatisticService {
         final FilterPeriod period = new FilterPeriod(from, to);
         final Page<ApplicationForLeaveStatistics> stats = applicationForLeaveStatisticsService.getStatisticsSortedByStatistics(viewer, period);
 
+        // the overview shows the staff of today, the statistics also contain persons who left during the period
         final Map<Person, ApplicationForLeaveStatistics> byPerson = stats.stream()
+            .filter(statistics -> statistics.getPerson().isActive())
             .collect(toMap(ApplicationForLeaveStatistics::getPerson, identity()));
 
         return new VacationDaysStatistic(byPerson);

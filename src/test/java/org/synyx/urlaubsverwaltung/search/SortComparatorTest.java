@@ -56,6 +56,28 @@ class SortComparatorTest {
     }
 
     @Test
+    void ensureSortingAscByStringPutsUmlautsNextToTheirBaseLetter() {
+        final Sort sort = Sort.by("value");
+        final SortComparator<StringBox> sut = new SortComparator<>(StringBox.class, sort);
+
+        final List<StringBox> list = List.of(
+            new StringBox("Zoe"),
+            new StringBox("Özlem"),
+            new StringBox("Oskar"),
+            new StringBox("Paul")
+        );
+
+        final List<StringBox> actual = list.stream().sorted(sut).toList();
+
+        assertThat(actual).containsExactly(
+            new StringBox("Oskar"),
+            new StringBox("Özlem"),
+            new StringBox("Paul"),
+            new StringBox("Zoe")
+        );
+    }
+
+    @Test
     void ensureSortingDesc() {
         final Sort sort = Sort.by(Sort.Direction.ASC, "integer").and(Sort.by(Sort.Direction.DESC, "string"));
         final SortComparator<SomeClassToSort> sut = new SortComparator<>(SomeClassToSort.class, sort);

@@ -24,6 +24,7 @@ import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.Role;
 import org.synyx.urlaubsverwaltung.person.basedata.PersonBasedata;
 import org.synyx.urlaubsverwaltung.person.basedata.PersonBasedataService;
+import org.synyx.urlaubsverwaltung.reporting.ReportingPersonService;
 import org.synyx.urlaubsverwaltung.search.PageableSearchQuery;
 import org.synyx.urlaubsverwaltung.settings.SettingsService;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNote;
@@ -74,11 +75,13 @@ class SickDaysStatisticsServiceTest {
     private PersonService personService;
     @Mock
     private WorkingTimeService workingTimeService;
+    @Mock
+    private ReportingPersonService reportingPersonService;
 
     @BeforeEach
     void setUp() {
         sut = new SickDaysStatisticsService(sickNoteService, departmentService, personBasedataService, personService,
-            new SickNotePermissionEvaluator(departmentService, mock(SettingsService.class)), workingTimeService);
+            reportingPersonService, new SickNotePermissionEvaluator(departmentService, mock(SettingsService.class)), workingTimeService);
     }
 
     @Test
@@ -105,7 +108,7 @@ class SickDaysStatisticsServiceTest {
             .build();
 
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-        when(departmentService.getManagedActiveMembersOfPerson(departmentHead, personPageRequest, ""))
+        when(reportingPersonService.getSickNoteReportingPersons(departmentHead, new DateRange(startDate, endDate), personPageRequest, ""))
             .thenReturn(new PageImpl<>(List.of(departmentHead, member)));
 
         when(sickNoteService.getForStatesAndPerson(List.of(ACTIVE), List.of(departmentHead, member), startDate, endDate)).thenReturn(List.of(sickNote));
@@ -150,7 +153,7 @@ class SickDaysStatisticsServiceTest {
         departmentHead.setId(42L);
 
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-        when(departmentService.getManagedActiveMembersOfPerson(departmentHead, personPageRequest, ""))
+        when(reportingPersonService.getSickNoteReportingPersons(departmentHead, new DateRange(startDate, endDate), personPageRequest, ""))
             .thenReturn(new PageImpl<>(List.of(departmentHead)));
 
         final PageableSearchQuery pageableSearchQuery = new PageableSearchQuery(PageRequest.of(0, 10, Sort.by("person.firstName")), "");
@@ -184,7 +187,7 @@ class SickDaysStatisticsServiceTest {
             .build();
 
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-        when(departmentService.getManagedActiveMembersOfPerson(secondStageAuthority, personPageRequest, ""))
+        when(reportingPersonService.getSickNoteReportingPersons(secondStageAuthority, new DateRange(startDate, endDate), personPageRequest, ""))
             .thenReturn(new PageImpl<>(List.of(member, secondStageAuthority)));
 
         when(sickNoteService.getForStatesAndPerson(List.of(ACTIVE), List.of(member, secondStageAuthority), startDate, endDate)).thenReturn(List.of(sickNote));
@@ -230,7 +233,7 @@ class SickDaysStatisticsServiceTest {
         secondStageAuthority.setId(42L);
 
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-        when(departmentService.getManagedActiveMembersOfPerson(secondStageAuthority, personPageRequest, ""))
+        when(reportingPersonService.getSickNoteReportingPersons(secondStageAuthority, new DateRange(startDate, endDate), personPageRequest, ""))
             .thenReturn(new PageImpl<>(List.of(secondStageAuthority)));
 
         final PageableSearchQuery pageableSearchQuery = new PageableSearchQuery(PageRequest.of(0, 10, Sort.by("person.firstName")), "");
@@ -267,7 +270,7 @@ class SickDaysStatisticsServiceTest {
         when(personBasedataService.getBasedataByPersonId(List.of(office.getId()))).thenReturn(personIdBasedatamap);
 
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-        when(personService.getActivePersons(personPageRequest, "")).thenReturn(new PageImpl<>(List.of(office)));
+        when(reportingPersonService.getSickNoteReportingPersons(office, new DateRange(startDate, endDate), personPageRequest, "")).thenReturn(new PageImpl<>(List.of(office)));
 
         when(departmentService.getDepartmentNamesByMembers(List.of(office))).thenReturn(Map.of(new PersonId(office.getId()), List.of("Kitchen", "Service")));
 
@@ -314,7 +317,7 @@ class SickDaysStatisticsServiceTest {
         when(personBasedataService.getBasedataByPersonId(List.of(office.getId()))).thenReturn(personIdBasedatamap);
 
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-        when(personService.getActivePersons(personPageRequest, "")).thenReturn(new PageImpl<>(List.of(office)));
+        when(reportingPersonService.getSickNoteReportingPersons(office, new DateRange(startDate, endDate), personPageRequest, "")).thenReturn(new PageImpl<>(List.of(office)));
 
         when(departmentService.getDepartmentNamesByMembers(List.of(office))).thenReturn(Map.of(new PersonId(office.getId()), List.of("Kitchen", "Service")));
 
@@ -359,7 +362,7 @@ class SickDaysStatisticsServiceTest {
         when(personBasedataService.getBasedataByPersonId(List.of(boss.getId()))).thenReturn(personIdBasedatamap);
 
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-        when(personService.getActivePersons(personPageRequest, "")).thenReturn(new PageImpl<>(List.of(boss)));
+        when(reportingPersonService.getSickNoteReportingPersons(boss, new DateRange(startDate, endDate), personPageRequest, "")).thenReturn(new PageImpl<>(List.of(boss)));
 
         when(departmentService.getDepartmentNamesByMembers(List.of(boss)))
             .thenReturn(Map.of(new PersonId(boss.getId()), List.of("Kitchen", "Service")));
@@ -406,7 +409,7 @@ class SickDaysStatisticsServiceTest {
         when(personBasedataService.getBasedataByPersonId(List.of(boss.getId()))).thenReturn(personIdBasedatamap);
 
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-        when(personService.getActivePersons(personPageRequest, "")).thenReturn(new PageImpl<>(List.of(boss)));
+        when(reportingPersonService.getSickNoteReportingPersons(boss, new DateRange(startDate, endDate), personPageRequest, "")).thenReturn(new PageImpl<>(List.of(boss)));
 
         when(departmentService.getDepartmentNamesByMembers(List.of(boss)))
             .thenReturn(Map.of(new PersonId(boss.getId()), List.of("Kitchen", "Service")));
@@ -438,7 +441,7 @@ class SickDaysStatisticsServiceTest {
         boss.setId(42L);
 
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-        when(departmentService.getManagedActiveMembersOfPerson(boss, personPageRequest, "")).thenReturn(new PageImpl<>(List.of(boss)));
+        when(reportingPersonService.getSickNoteReportingPersons(boss, new DateRange(startDate, endDate), personPageRequest, "")).thenReturn(new PageImpl<>(List.of(boss)));
 
         final PageableSearchQuery pageableSearchQuery = new PageableSearchQuery(PageRequest.of(0, 10, Sort.by("person.firstName")), "");
         final Page<SickDaysDetailedStatistics> allSicknotesPage = sut.getAll(boss, startDate, endDate, pageableSearchQuery);
@@ -471,7 +474,7 @@ class SickDaysStatisticsServiceTest {
             .build();
 
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-        when(departmentService.getManagedActiveMembersOfPerson(departmentHead, personPageRequest, ""))
+        when(reportingPersonService.getSickNoteReportingPersons(departmentHead, new DateRange(startDate, endDate), personPageRequest, ""))
             .thenReturn(new PageImpl<>(List.of(departmentHead, member)));
 
         when(sickNoteService.getForStatesAndPerson(List.of(ACTIVE), List.of(departmentHead, member), startDate, endDate)).thenReturn(List.of(sickNote));
@@ -528,7 +531,7 @@ class SickDaysStatisticsServiceTest {
             .build();
 
         final PersonPageRequest personPageRequest = PersonPageRequest.of(0, 10, Sort.by("firstName"));
-        when(departmentService.getManagedActiveMembersOfPerson(departmentHead, personPageRequest, ""))
+        when(reportingPersonService.getSickNoteReportingPersons(departmentHead, new DateRange(startDate, endDate), personPageRequest, ""))
             .thenReturn(new PageImpl<>(List.of(departmentHead, member)));
 
         when(sickNoteService.getForStatesAndPerson(List.of(ACTIVE), List.of(departmentHead, member), startDate, endDate)).thenReturn(List.of(sickNote));
@@ -572,7 +575,7 @@ class SickDaysStatisticsServiceTest {
         final Person carl = person(3L, "Carl", USER);
 
         // persons come in no particular order without a person sort
-        when(personService.getActivePersons(PersonPageRequest.unpaged(), "")).thenReturn(new PageImpl<>(List.of(carl, office, anna, bert)));
+        when(reportingPersonService.getSickNoteReportingPersons(office, new DateRange(startDate, endDate), PersonPageRequest.unpaged(), "")).thenReturn(new PageImpl<>(List.of(carl, office, anna, bert)));
         when(sickNoteService.getForStatesAndPerson(List.of(ACTIVE), List.of(carl, office, anna, bert), startDate, endDate)).thenReturn(List.of(
             sickNote(anna, SICK_NOTE, LocalDate.of(2022, MARCH, 1), LocalDate.of(2022, MARCH, 3)),
             sickNote(bert, SICK_NOTE, LocalDate.of(2022, MARCH, 1), LocalDate.of(2022, MARCH, 1)),
@@ -598,7 +601,7 @@ class SickDaysStatisticsServiceTest {
         final Person anna = person(1L, "Anna", USER);
         final Person bert = person(2L, "Bert", USER);
 
-        when(personService.getActivePersons(PersonPageRequest.unpaged(), "")).thenReturn(new PageImpl<>(List.of(office, bert, anna)));
+        when(reportingPersonService.getSickNoteReportingPersons(office, new DateRange(startDate, endDate), PersonPageRequest.unpaged(), "")).thenReturn(new PageImpl<>(List.of(office, bert, anna)));
         when(sickNoteService.getForStatesAndPerson(List.of(ACTIVE), List.of(office, bert, anna), startDate, endDate)).thenReturn(List.of(
             sickNote(anna, SICK_NOTE, LocalDate.of(2022, MARCH, 1), LocalDate.of(2022, MARCH, 10)),
             sickNote(office, SICK_NOTE_CHILD, LocalDate.of(2022, APRIL, 1), LocalDate.of(2022, APRIL, 2))

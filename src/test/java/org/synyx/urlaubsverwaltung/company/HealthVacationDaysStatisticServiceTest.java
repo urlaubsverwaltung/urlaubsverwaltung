@@ -22,6 +22,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 import static org.synyx.urlaubsverwaltung.TestDataCreator.createPerson;
+import static org.synyx.urlaubsverwaltung.person.Role.USER;
 
 @ExtendWith(MockitoExtension.class)
 class HealthVacationDaysStatisticServiceTest {
@@ -46,11 +47,11 @@ class HealthVacationDaysStatisticServiceTest {
             final LocalDate from = LocalDate.of(2026, JANUARY, 1);
             final LocalDate to = LocalDate.of(2026, JANUARY, 31);
 
-            final Person personA = createPerson("personA");
+            final Person personA = createPerson("personA", USER);
             final ApplicationForLeaveStatistics statisticsA = mock(ApplicationForLeaveStatistics.class);
             when(statisticsA.getPerson()).thenReturn(personA);
 
-            final Person personB = createPerson("personB");
+            final Person personB = createPerson("personB", USER);
             final ApplicationForLeaveStatistics statisticsB = mock(ApplicationForLeaveStatistics.class);
             when(statisticsB.getPerson()).thenReturn(personB);
 
@@ -64,6 +65,29 @@ class HealthVacationDaysStatisticServiceTest {
                 personA, statisticsA,
                 personB, statisticsB
             ));
+        }
+
+        @Test
+        void ensureVacationDaysStatisticCountsOnlyPersonsActiveToday() {
+
+            final Person viewer = createPerson("viewer");
+            final LocalDate from = LocalDate.of(2026, JANUARY, 1);
+            final LocalDate to = LocalDate.of(2026, JANUARY, 31);
+
+            final Person active = createPerson("active", USER);
+            final ApplicationForLeaveStatistics statisticsOfActive = mock(ApplicationForLeaveStatistics.class);
+            when(statisticsOfActive.getPerson()).thenReturn(active);
+
+            final Person leftDuringThePeriod = createPerson("left");
+            final ApplicationForLeaveStatistics statisticsOfLeft = mock(ApplicationForLeaveStatistics.class);
+            when(statisticsOfLeft.getPerson()).thenReturn(leftDuringThePeriod);
+
+            final Page<ApplicationForLeaveStatistics> page = new PageImpl<>(List.of(statisticsOfActive, statisticsOfLeft));
+            when(applicationForLeaveStatisticsService.getStatisticsSortedByStatistics(viewer, new FilterPeriod(from, to))).thenReturn(page);
+
+            final VacationDaysStatistic actual = sut.getVacationDaysStatistic(viewer, from, to);
+
+            assertThat(actual.statisticByPerson()).containsExactlyEntriesOf(Map.of(active, statisticsOfActive));
         }
     }
 }

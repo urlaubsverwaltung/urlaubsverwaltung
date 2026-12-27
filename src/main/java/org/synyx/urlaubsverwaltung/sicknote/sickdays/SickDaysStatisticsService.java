@@ -15,6 +15,7 @@ import org.synyx.urlaubsverwaltung.person.PersonPageRequest;
 import org.synyx.urlaubsverwaltung.person.PersonService;
 import org.synyx.urlaubsverwaltung.person.basedata.PersonBasedata;
 import org.synyx.urlaubsverwaltung.person.basedata.PersonBasedataService;
+import org.synyx.urlaubsverwaltung.reporting.ReportingPersonService;
 import org.synyx.urlaubsverwaltung.search.PageableSearchQuery;
 import org.synyx.urlaubsverwaltung.search.SortComparator;
 import org.synyx.urlaubsverwaltung.sicknote.sicknote.SickNote;
@@ -55,17 +56,19 @@ public class SickDaysStatisticsService {
     private final DepartmentService departmentService;
     private final PersonBasedataService personBasedataService;
     private final PersonService personService;
+    private final ReportingPersonService reportingPersonService;
     private final SickNotePermissionEvaluator sickNotePermissionEvaluator;
     private final WorkingTimeService workingTimeService;
 
     @Autowired
     SickDaysStatisticsService(SickNoteService sickNoteService, DepartmentService departmentService, PersonBasedataService personBasedataService,
-                              PersonService personService, SickNotePermissionEvaluator sickNotePermissionEvaluator,
-                              WorkingTimeService workingTimeService) {
+                              PersonService personService, ReportingPersonService reportingPersonService,
+                              SickNotePermissionEvaluator sickNotePermissionEvaluator, WorkingTimeService workingTimeService) {
         this.sickNoteService = sickNoteService;
         this.departmentService = departmentService;
         this.personBasedataService = personBasedataService;
         this.personService = personService;
+        this.reportingPersonService = reportingPersonService;
         this.sickNotePermissionEvaluator = sickNotePermissionEvaluator;
         this.workingTimeService = workingTimeService;
     }
@@ -85,7 +88,8 @@ public class SickDaysStatisticsService {
 
         final Pageable pageable = pageableSearchQuery.getPageable();
 
-        final Page<Person> relevantMembersPage = getMembersForPerson(person, pageableSearchQuery);
+        final DateRange period = new DateRange(from, to);
+        final Page<Person> relevantMembersPage = getMembersForPerson(person, period, pageableSearchQuery);
         final List<Person> relevantMembers = relevantMembersPage.getContent();
         final List<Long> relevantPersonIds = relevantMembers.stream().map(Person::getId).toList();
         final List<SickNote> sickNotes = getSickNotes(person, relevantMembers, from, to);
@@ -232,14 +236,8 @@ public class SickDaysStatisticsService {
         return List.of();
     }
 
-    private Page<Person> getMembersForPerson(Person person, PageableSearchQuery pageableSearchQuery) {
-
+    private Page<Person> getMembersForPerson(Person person, DateRange period, PageableSearchQuery pageableSearchQuery) {
         final PersonPageRequest pageRequest = PersonPageRequest.ofApiPageable(pageableSearchQuery.getPageable());
-
-        if (sickNotePermissionEvaluator.isAllowedToViewSickNotesOfAllPersons(person)) {
-            return personService.getActivePersons(pageRequest, pageableSearchQuery.getQuery());
-        }
-
-        return departmentService.getManagedActiveMembersOfPerson(person, pageRequest, pageableSearchQuery.getQuery());
+        return reportingPersonService.getSickNoteReportingPersons(person, period, pageRequest, pageableSearchQuery.getQuery());
     }
 }
