@@ -147,7 +147,7 @@
     <dependency>
       <groupId>net.javacrumbs.shedlock</groupId>
       <artifactId>shedlock-provider-jdbc-template</artifactId>
-      <version>7.12.0</version>
+      <version>7.13.0</version>
     </dependency>
 
     <!-- MAIL -->
