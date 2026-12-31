@@ -5,6 +5,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.context.MessageSource;
+import org.springframework.context.support.ResourceBundleMessageSource;
 
 import java.time.Duration;
 import java.util.Locale;
@@ -75,5 +76,21 @@ class DurationFormatterTest {
 
         final String durationString = DurationFormatter.toDurationString(Duration.ofSeconds(0), messageSource, GERMAN);
         assertThat(durationString).isEqualTo("keine");
+    }
+
+    @Test
+    void spellsOutDurationUnitsInTheRequestedLanguage() {
+        final ResourceBundleMessageSource messages = new ResourceBundleMessageSource();
+        messages.setBasename("messages");
+        messages.setDefaultEncoding("UTF-8");
+        messages.setFallbackToSystemLocale(false);
+
+        assertThat(DurationFormatter.toDurationStringWithFullUnits(Duration.ofHours(8), messages, GERMAN)).isEqualTo("8 Stunden");
+        assertThat(DurationFormatter.toDurationStringWithFullUnits(Duration.ofMinutes(61), messages, GERMAN)).isEqualTo("1 Stunde 1 Minute");
+        assertThat(DurationFormatter.toDurationStringWithFullUnits(Duration.ofMinutes(30), messages, Locale.forLanguageTag("de-AT"))).isEqualTo("30 Minuten");
+        assertThat(DurationFormatter.toDurationStringWithFullUnits(Duration.ofMinutes(-1501), messages, Locale.ENGLISH)).isEqualTo("-25 hours 1 minute");
+        assertThat(DurationFormatter.toDurationStringWithFullUnits(Duration.ofMinutes(62), messages, Locale.forLanguageTag("el"))).isEqualTo("1 ώρα 2 λεπτά");
+        assertThat(DurationFormatter.toDurationStringWithFullUnits(Duration.ZERO, messages, GERMAN)).isEqualTo("keine");
+        assertThat(DurationFormatter.toDurationStringWithFullUnits(null, messages, GERMAN)).isEmpty();
     }
 }

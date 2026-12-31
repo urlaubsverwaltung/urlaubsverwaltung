@@ -8,6 +8,14 @@ import java.util.Locale;
 public final class DurationFormatter {
 
     public static String toDurationString(Duration javaTimeDuration, MessageSource messageSource, Locale locale) {
+        return format(javaTimeDuration, messageSource, locale, true);
+    }
+
+    public static String toDurationStringWithFullUnits(Duration duration, MessageSource messageSource, Locale locale) {
+        return format(duration, messageSource, locale, false);
+    }
+
+    private static String format(Duration javaTimeDuration, MessageSource messageSource, Locale locale, boolean abbreviate) {
         if (javaTimeDuration == null) {
             return "";
         }
@@ -19,14 +27,20 @@ public final class DurationFormatter {
         String value = "";
 
         if (hours > 0) {
-            value += hours + " " + messageSource.getMessage("hours.abbr", new Object[]{}, locale);
+            final String unit = abbreviate
+                ? messageSource.getMessage("hours.abbr", new Object[]{}, locale)
+                : messageSource.getMessage("duration.hours.unit", new Object[]{hours}, locale);
+            value += hours + " " + unit;
         }
 
         if (minutes > 0) {
             if (hours > 0) {
                 value += " ";
             }
-            value += minutes + " " + messageSource.getMessage("minutes.abbr", new Object[]{}, locale);
+            final String unit = abbreviate
+                ? messageSource.getMessage("minutes.abbr", new Object[]{}, locale)
+                : messageSource.getMessage("duration.minutes.unit", new Object[]{minutes}, locale);
+            value += minutes + " " + unit;
         }
 
         if (hours == 0 && minutes == 0) {

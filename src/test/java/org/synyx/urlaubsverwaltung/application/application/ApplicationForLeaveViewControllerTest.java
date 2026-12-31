@@ -58,6 +58,7 @@ import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -1263,6 +1264,7 @@ class ApplicationForLeaveViewControllerTest {
         applicationOfUser.setPerson(userPerson);
         applicationOfUser.setStatus(WAITING);
         applicationOfUser.setHours(Duration.ofHours(35));
+        when(messageSource.getMessage(eq("duration.hours.unit"), eq(new Object[]{35L}), any())).thenReturn("Stunden");
         applicationOfUser.setStartDate(LocalDate.MAX);
         applicationOfUser.setEndDate(LocalDate.MAX);
 
@@ -1276,7 +1278,7 @@ class ApplicationForLeaveViewControllerTest {
                 allOf(
                     instanceOf(ApplicationForLeaveDto.class),
                     hasProperty("id", is(3L)),
-                    hasProperty("duration", is("35 "))
+                    hasProperty("duration", is("35 Stunden"))
                 ))
             ))
             .andExpect(view().name("application/application-overview"));
