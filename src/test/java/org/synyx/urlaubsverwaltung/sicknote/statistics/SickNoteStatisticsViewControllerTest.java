@@ -162,7 +162,7 @@ class SickNoteStatisticsViewControllerTest {
             .build();
 
         final SickNoteStatistics selectedYearStatistics =
-            new SickNoteStatistics(year, LocalDate.now(clock), List.of(sickNote), List.of(person), Map.of(person, workingTimeCalendar));
+            new SickNoteStatistics(year, to, List.of(sickNote), List.of(person), Map.of(person, workingTimeCalendar));
         when(statisticsService.createStatisticsForPerson(from, to, person)).thenReturn(selectedYearStatistics);
 
         final Year previousSelectedYear = year.minusYears(1);
