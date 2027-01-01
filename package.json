@@ -68,7 +68,7 @@
     "postcss-load-config": "6.0.1",
     "postcss-url": "10.1.4",
     "prettier": "3.10.3",
-    "rimraf": "6.1.5",
+    "rimraf": "6.1.7",
     "rollup": "5.2.1",
     "vitest": "5.1.2"
   },
